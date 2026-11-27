@@ -1,5 +1,6 @@
 import { isInPage, pageName, rootPagePath, screensFolder } from "../../../design/pages";
 import type { ScreenRecord, WorkspaceSnapshot } from "../../../design/snapshot";
+import { LucideIcon } from "../LucideIcon";
 import { provisionalScreenName, useScreenNames } from "./useScreenNames";
 
 interface PagesPanelProps {
@@ -10,6 +11,9 @@ interface PagesPanelProps {
   selectedPage: string | null;
   /** The path of the focused screen, if any. */
   focusedScreen: string | null;
+  /** False when the panel is collapsed to its header button. */
+  open: boolean;
+  onToggle(): void;
   onSelectPage(page: string | null): void;
   onFocusScreen(screen: ScreenRecord): void;
 }
@@ -22,12 +26,15 @@ interface PageEntry {
 /**
  * Lists All pages, every folder page in tree order with its direct screens,
  * and then root-level screens as Uncategorized. Empty pages stay listed.
+ * The header button collapses the panel. Collapsing never changes the canvas view.
  */
 export function PagesPanel({
   snapshot,
   revision,
   selectedPage,
   focusedScreen,
+  open,
+  onToggle,
   onSelectPage,
   onFocusScreen,
 }: PagesPanelProps) {
@@ -47,6 +54,9 @@ export function PagesPanel({
         style={{ paddingLeft: 8 + depth * 12 }}
         onClick={() => onSelectPage(page)}
       >
+        <span className="folder-icon">
+          <LucideIcon name={page === null ? "layout-grid" : "folder"} />
+        </span>
         <span className="row-name">{label}</span>
         <span className="count">{count}</span>
       </button>
@@ -54,8 +64,16 @@ export function PagesPanel({
   };
 
   return (
-    <aside className="page-panel" aria-label="Page navigation">
+    <aside className={open ? "floating page-panel" : "floating page-panel collapsed"} aria-label="Page navigation">
       <div className="panel-heading">
+        <button
+          type="button"
+          aria-label={open ? "Collapse pages panel" : "Expand pages panel"}
+          aria-expanded={open}
+          onClick={onToggle}
+        >
+          <LucideIcon name="panel-left" />
+        </button>
         <strong>Pages</strong>
       </div>
       <nav className="page-list" aria-label="Folder pages">
@@ -75,6 +93,9 @@ export function PagesPanel({
                   style={{ paddingLeft: 29 + entry.depth * 12 }}
                   onClick={() => onFocusScreen(screen)}
                 >
+                  <span className="folder-icon">
+                    <LucideIcon name="file-text" />
+                  </span>
                   <span className="row-name">{names.get(screen.path) ?? provisionalScreenName(screen.path)}</span>
                 </button>
               ))}

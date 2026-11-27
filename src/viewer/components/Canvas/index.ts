@@ -1,1 +1,1 @@
-export { Canvas, type CanvasMessage } from "./Canvas";
+export { Canvas, type CanvasMessage, type ViewRequest } from "./Canvas";

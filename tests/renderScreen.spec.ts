@@ -22,6 +22,10 @@ interface SampleViewer {
   initialTree: Record<string, string>;
 }
 
+// Large enough that Fit shows the single sample screen at 100%, so on-screen
+// boxes equal layout sizes.
+base.use({ viewport: { width: 1600, height: 1200 } });
+
 const test = base.extend<{ sample: SampleViewer }>({
   sample: async ({ page }, use) => {
     const folder = await createDesignFolder(await sampleDesignFiles());
@@ -155,7 +159,7 @@ test("renders the screen like the same file opened directly in the browser", asy
 });
 
 test("keeps screen styles out of the viewer interface", async ({ page, sample }) => {
-  const label = page.getByRole("figure", { name: sampleScreenTitle, exact: true }).locator("figcaption").first();
+  const label = page.getByRole("figure", { name: sampleScreenTitle, exact: true }).locator("figcaption span").first();
   await expect(label).toHaveText(sampleScreenTitle);
   const labelStyle = await label.evaluate((element) => {
     const style = getComputedStyle(element);

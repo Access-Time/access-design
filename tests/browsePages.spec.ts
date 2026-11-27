@@ -71,19 +71,23 @@ function pageRow(page: Page, name: string) {
 }
 
 /**
- * Reads the position and width of every shown screen in canvas pixels, relative
- * to the canvas origin, in document order.
+ * Reads the position and width of every shown screen in canvas pixels, in
+ * document order. On-screen boxes are converted back through the current pan
+ * and zoom: the canvas origin is the top-left of the zero-sized world layer,
+ * and the scale is the ratio of a figure's on-screen and layout widths.
  */
 async function placements(page: Page): Promise<{ name: string; x: number; y: number; width: number }[]> {
   return page.getByRole("main", { name: "Canvas" }).evaluate((canvas) => {
-    const origin = canvas.getBoundingClientRect();
+    const origin = canvas.querySelector(".canvas-world")!.getBoundingClientRect();
+    const round = (value: number): number => Math.round(value * 100) / 100;
     return Array.from(canvas.querySelectorAll("figure"), (figure) => {
       const box = figure.getBoundingClientRect();
+      const scale = box.width / figure.offsetWidth;
       return {
-        name: figure.querySelector("figcaption")?.textContent ?? "",
-        x: box.x - origin.x,
-        y: box.y - origin.y,
-        width: box.width,
+        name: figure.querySelector("figcaption span")?.textContent ?? "",
+        x: round((box.x - origin.x) / scale),
+        y: round((box.y - origin.y) / scale),
+        width: round(box.width / scale),
       };
     });
   });
@@ -171,6 +175,9 @@ test("filters a page with its descendants and shows root-level screens as Uncate
     { name: "Reserve a desk", x: 490, y: 70, width: 400 },
     { name: "A start", x: 980, y: 70, width: 390 },
   ]);
+  // As in the prototype, page groups are labelled on the canvas only for All pages.
+  await expect(page.getByRole("region", { name: "Booking / Mobile" })).toBeAttached();
+  await expect(page.getByRole("main", { name: "Canvas" }).getByText("Booking / Mobile")).toHaveCount(0);
 
   // Uncategorized holds only the root-level screens, not every descendant of the screens folder.
   await pageRow(page, "Uncategorized, 2 screens").click();
@@ -181,19 +188,19 @@ test("filters a page with its descendants and shows root-level screens as Uncate
 
   await pageRow(page, "Drafts, 0 screens").click();
   await expect(page.getByRole("figure")).toHaveCount(0);
-  await expect(page.getByRole("main", { name: "Canvas" })).toContainText("No screens on this page.");
+  await expect(page.getByRole("status")).toHaveText("No screens on this page.Add an HTML file to this folder to see it here.");
 
   await pageRow(page, "All pages, 8 screens").click();
   await expect(page.getByRole("figure")).toHaveCount(8);
+  await expect(page.getByRole("main", { name: "Canvas" }).getByText("Booking / Mobile")).toBeVisible();
 });
 
 test("focuses a screen from navigation and switches to its page when it is filtered out", async ({ page }) => {
   const foundations = screenFigure(page, "Foundations");
-  await expect(foundations).not.toBeInViewport();
 
   await pageRow(page, "Foundations").click();
   await expect(foundations).toHaveAttribute("aria-current", "true");
-  await expect(foundations).toBeInViewport();
+  await expect(foundations).toBeInViewport({ ratio: 0.99 });
   await expect(pageRow(page, "Foundations")).toHaveAttribute("aria-current", "true");
   await expect(pageRow(page, "All pages, 8 screens")).toHaveAttribute("aria-current", "page");
 
@@ -201,7 +208,7 @@ test("focuses a screen from navigation and switches to its page when it is filte
   await pageRow(page, "Standalone notes").click();
   await expect(pageRow(page, "Uncategorized, 2 screens")).toHaveAttribute("aria-current", "page");
   await expect(screenFigure(page, "Standalone notes")).toHaveAttribute("aria-current", "true");
-  await expect(screenFigure(page, "Standalone notes")).toBeInViewport();
+  await expect(screenFigure(page, "Standalone notes")).toBeInViewport({ ratio: 0.99 });
   await expect(screenFigure(page, "About")).not.toHaveAttribute("aria-current");
 
   // Choosing a page clears the focused screen.

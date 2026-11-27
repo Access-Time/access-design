@@ -45,6 +45,10 @@ const test = base.extend<{ openDesign: OpenDesign }>({
   },
 });
 
+// Large enough that Fit shows one or two small screens at 100%, so tests that
+// compare on-screen boxes read layout sizes.
+test.use({ viewport: { width: 1600, height: 1200 } });
+
 test("names screens from the document title, then from the filename", async ({ page, openDesign }) => {
   await openDesign({
     "screens/titled.html": screenHtml({ title: "  Choose a space ·\n Mobile " }),
@@ -145,26 +149,27 @@ test.describe("with a fractional device pixel ratio and a scaled canvas", () => 
   test.use({ deviceScaleFactor: 1.5 });
 
   test("resolves the same sizes regardless of zoom", async ({ page, openDesign }) => {
-    // Stands in for canvas zoom: a transform on an ancestor of every screen, present before screens mount.
-    await page.addInitScript(() => {
-      document.addEventListener("DOMContentLoaded", () => {
-        const style = document.createElement("style");
-        style.textContent = 'main[aria-label="Canvas"] { transform: scale(0.5); transform-origin: 0 0; }';
-        document.head.append(style);
-      });
-    });
     await openDesign({
       "screens/css.html": screenHtml({ title: "CSS sized", css: "body { width: 390.5px; height: 844px; margin: 0; }" }),
       "screens/metadata.html": screenHtml({ title: "Metadata sized", meta: [widthTag("1440"), heightTag("900.25")] }),
     });
 
     expect(await page.evaluate(() => window.devicePixelRatio)).toBe(1.5);
+    // Fit shows both screens below 100%. The frames keep their resolved sizes.
     expect(await frameSize(page, "CSS sized")).toEqual({ width: 390.5, height: 844 });
     expect(await frameSize(page, "Metadata sized")).toEqual({ width: 1440, height: 900.25 });
-    // The canvas transform is applied: the frame appears at half its layout size.
-    const box = await screenElement(page, "CSS sized").boundingBox();
-    expect(box?.width).toBeCloseTo(390.5 / 2, 1);
-    expect(box?.height).toBeCloseTo(844 / 2, 1);
+    const fitted = await screenElement(page, "CSS sized").boundingBox();
+    const zoom = fitted!.width / 390.5;
+    expect(zoom).toBeLessThan(1);
+    expect(fitted!.height).toBeCloseTo(844 * zoom, 1);
+
+    // Zooming in magnifies the same layout.
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    expect(await frameSize(page, "CSS sized")).toEqual({ width: 390.5, height: 844 });
+    expect(await frameSize(page, "Metadata sized")).toEqual({ width: 1440, height: 900.25 });
+    const zoomed = await screenElement(page, "CSS sized").boundingBox();
+    expect(zoomed!.width).toBeCloseTo(390.5 * zoom * 1.2, 1);
+    expect(zoomed!.height).toBeCloseTo(844 * zoom * 1.2, 1);
   });
 });
 

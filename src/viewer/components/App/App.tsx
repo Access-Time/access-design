@@ -1,23 +1,20 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { isInPage } from "../../../design/pages";
 import { workspaceSnapshotPath, type ScreenRecord, type WorkspaceSnapshot } from "../../../design/snapshot";
 import { useDesignRevision } from "../../hooks/useDesignRevision";
-import { Canvas, type CanvasMessage } from "../Canvas";
+import { Canvas, type CanvasMessage, type ViewRequest } from "../Canvas";
 import { PagesPanel } from "../PagesPanel";
 
 type LoadState = { status: "loading" } | { status: "ready"; snapshot: WorkspaceSnapshot } | { status: "failed"; message: string };
-
-interface Focus {
-  path: string;
-  /** Increases on every focus request, so choosing the same screen again brings it back into view. */
-  request: number;
-}
 
 export function App() {
   const [state, setState] = useState<LoadState>({ status: "loading" });
   /** The chosen page path, or `null` for All pages. */
   const [selectedPage, setSelectedPage] = useState<string | null>(null);
-  const [focus, setFocus] = useState<Focus | null>(null);
+  const [focusedScreen, setFocusedScreen] = useState<string | null>(null);
+  /** The first request fits the screens once they are sized. Every page or screen choice makes a new one. */
+  const [viewRequest, setViewRequest] = useState<ViewRequest>({ id: 0, kind: "fit" });
+  const [panelOpen, setPanelOpen] = useState(true);
   const revision = useDesignRevision();
 
   useEffect(() => {
@@ -40,22 +37,27 @@ export function App() {
 
   const selectPage = (page: string | null): void => {
     setSelectedPage(page);
-    setFocus(null);
+    setFocusedScreen(null);
+    setViewRequest((previous) => ({ id: previous.id + 1, kind: "fit" }));
   };
   const focusScreen = (screen: ScreenRecord): void => {
     // A screen outside the chosen page shows with its own page.
     if (selectedPage !== null && !isInPage(screen.page, selectedPage)) setSelectedPage(screen.page);
-    setFocus((previous) => ({ path: screen.path, request: (previous?.request ?? 0) + 1 }));
+    setFocusedScreen(screen.path);
+    setViewRequest((previous) => ({ id: previous.id + 1, kind: "focus", path: screen.path }));
   };
+  const clearFocus = useCallback(() => setFocusedScreen(null), []);
 
   return (
-    <div className="viewer">
+    <div className="surface">
       {snapshot && (
         <PagesPanel
           snapshot={snapshot}
           revision={revision}
           selectedPage={selectedPage}
-          focusedScreen={focus?.path ?? null}
+          focusedScreen={focusedScreen}
+          open={panelOpen}
+          onToggle={() => setPanelOpen((open) => !open)}
           onSelectPage={selectPage}
           onFocusScreen={focusScreen}
         />
@@ -63,8 +65,11 @@ export function App() {
       <Canvas
         screens={shownScreens}
         revision={revision}
-        focusedScreen={focus?.path ?? null}
-        focusRequest={focus?.request ?? 0}
+        focusedScreen={focusedScreen}
+        viewRequest={viewRequest}
+        panelOpen={panelOpen}
+        showGroupLabels={selectedPage === null}
+        onClearFocus={clearFocus}
         message={canvasMessage(state, shownScreens)}
       />
     </div>
@@ -72,10 +77,13 @@ export function App() {
 }
 
 function canvasMessage(state: LoadState, shownScreens: readonly ScreenRecord[]): CanvasMessage | undefined {
-  if (state.status === "failed") return { text: state.message, alert: true };
+  if (state.status === "failed") return { title: state.message, alert: true };
   if (state.status !== "ready" || shownScreens.length > 0) return undefined;
-  if (state.snapshot.screens.length === 0) return { text: "No HTML screens found in the screens folder." };
-  return { text: "No screens on this page. Add an HTML file to this folder to see it here." };
+  if (state.snapshot.screens.length === 0) {
+    return { title: "No HTML screens found.", detail: "Add an HTML file to the screens folder to see it here." };
+  }
+  // The prototype says "category". The glossary names folders pages, so the copy says "page".
+  return { title: "No screens on this page.", detail: "Add an HTML file to this folder to see it here." };
 }
 
 async function loadSnapshot(): Promise<WorkspaceSnapshot> {

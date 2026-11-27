@@ -1,122 +1,238 @@
 /*
- * Viewer styles stop at each rendered screen (`[data-ad-screen]`), so they never
- * style design content. Rules here must not:
- * - set font-size on the root element, because screens resolve `rem` against it;
- * - define custom properties on ancestors of screens, because `all: initial`
- *   does not reset custom properties and they would leak into designs.
- * The approved prototype appearance (floating panel, dot grid, pan and zoom) is
- * matched in a later slice. Until then the panel is a fixed column and the
- * document scrolls over the canvas.
+ * Viewer styles. The values match the approved prototype
+ * (.james/html-design-canvas/docs/design/reference/viewer.template.html), rule by
+ * rule, with these deliberate differences:
+ *
+ * - The prototype sets `:root { font-size: 12px }`. Screens resolve `rem` against
+ *   the root, so this file keeps the root at the browser default and sets 12px
+ *   on `body` instead. Every viewer rule uses px, so the result looks the same.
+ * - The prototype defines custom properties (--accent, --line, --muted,
+ *   --shadow) on `:root`. `all: initial` does not reset custom properties, so
+ *   they would leak into screens. Their values are written out here instead:
+ *   accent #4565d8, line #e1e5eb, muted #86909e,
+ *   shadow 0 4px 18px #24334b0b, 0 1px 3px #24334b06.
+ * - Prototype state classes map to ARIA state: `.folder-row.active` is
+ *   `[aria-current="page"]`, `.screen-row.selected` and `.frame.selected` are
+ *   `[aria-current="true"]`.
+ *
+ * Every rule stops at each rendered screen (`[data-ad-screen]`), so viewer
+ * styles never reach design content.
  */
 @scope (:root) to ([data-ad-screen]) {
-  :scope {
-    background: #f3f4f6;
+  * {
+    box-sizing: border-box;
   }
 
   body {
     margin: 0;
-    background: #f3f4f6;
     color: #35404f;
-    font: 12px/1.4 "Helvetica Neue", Arial, sans-serif;
+    font-family: "Helvetica Neue", Arial, sans-serif;
+    font-size: 12px;
   }
 
-  .page-panel {
-    position: fixed;
+  button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: 6px;
+    padding: 8px 10px;
+    white-space: nowrap;
+  }
+
+  button:hover {
+    background: #f2f4f8;
+  }
+
+  button:focus-visible {
+    outline: 2px solid #4565d8;
+    outline-offset: 3px;
+  }
+
+  .surface {
+    position: relative;
+    height: 100dvh;
+    min-height: 500px;
+    overflow: hidden;
+    background: #f3f4f6;
+  }
+
+  .canvas {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background-image: radial-gradient(#d5d9e0 0.75px, transparent 0.75px);
+    background-size: 24px 24px;
+    touch-action: none;
+    outline: 0;
+    cursor: grab;
+    user-select: none;
+  }
+
+  .canvas:active {
+    cursor: grabbing;
+  }
+
+  .canvas-world {
+    position: absolute;
+    transform-origin: 0 0;
+  }
+
+  .floating {
+    position: absolute;
     z-index: 10;
-    top: 20px;
-    left: 20px;
-    width: 216px;
-    max-height: calc(100vh - 40px);
-    overflow: auto;
-    box-sizing: border-box;
     background: white;
     border: 1px solid #e1e5eb;
     border-radius: 10px;
+    box-shadow:
+      0 4px 18px #24334b0b,
+      0 1px 3px #24334b06;
+  }
+
+  .page-panel {
+    left: 20px;
+    top: 20px;
+    width: 216px;
+    max-height: calc(100dvh - 110px);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .page-panel.collapsed {
+    width: 40px;
   }
 
   .panel-heading {
-    padding: 13px 12px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 5px;
     border-bottom: 1px solid #e1e5eb;
+    height: 42px;
+    flex-shrink: 0;
   }
 
   .panel-heading strong {
     font-weight: 500;
+    font-size: 12px;
+  }
+
+  .panel-heading button {
+    width: 30px;
+    height: 30px;
+    padding: 5px;
+    color: #7e899a;
+  }
+
+  .collapsed .panel-heading {
+    border-bottom: 0;
+  }
+
+  .collapsed .panel-heading strong,
+  .collapsed .page-list {
+    display: none;
   }
 
   .page-list {
     padding: 7px;
+    overflow: auto;
   }
 
   .folder-row,
   .screen-row {
-    display: flex;
-    gap: 8px;
-    align-items: center;
     width: 100%;
-    min-width: 0;
-    padding: 9px 8px;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    font-size: 11px;
+    display: flex;
+    align-items: center;
     text-align: left;
-    cursor: pointer;
-  }
-
-  .screen-row {
-    padding-top: 7px;
-    padding-bottom: 7px;
-    color: #87909e;
-    font-size: 10px;
-  }
-
-  .folder-row:hover,
-  .screen-row:hover {
-    background: #f2f4f8;
+    gap: 8px;
+    font-size: 11px;
+    padding: 9px 8px;
+    min-width: 0;
   }
 
   .folder-row[aria-current="page"] {
-    background: #eef2ff;
     color: #4565d8;
+    background: #eef2ff;
+  }
+
+  .screen-row {
+    font-size: 10px;
+    color: #87909e;
+    padding-top: 7px;
+    padding-bottom: 7px;
   }
 
   .screen-row[aria-current="true"] {
     color: #4565d8;
   }
 
+  .folder-icon {
+    color: #a0a9b8;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+  }
+
+  .folder-icon svg {
+    display: block;
+    flex-shrink: 0;
+  }
+
+  .folder-row[aria-current="page"] .folder-icon,
+  .screen-row[aria-current="true"] .folder-icon {
+    color: currentColor;
+  }
+
   .row-name {
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .count {
-    margin-left: auto;
-    color: #86909e;
     font-size: 10px;
-  }
-
-  /* The canvas origin. Screens and page labels are placed absolutely inside it. */
-  .canvas {
-    position: relative;
-    min-height: 100vh;
-    margin-left: 256px;
-  }
-
-  .canvas-message {
-    margin: 0;
-    padding: 48px 40px;
     color: #86909e;
+    margin-left: auto;
   }
 
-  .page-group-label {
-    position: absolute;
-    margin: 0;
-    color: #9aa3b0;
-    font-size: 13px;
-    white-space: nowrap;
+  .toolbar {
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    padding: 5px;
+    gap: 3px;
+  }
+
+  .toolbar .separator {
+    height: 20px;
+    width: 1px;
+    background: #e1e5eb;
+    margin: 0 5px;
+  }
+
+  .toolbar button {
+    min-width: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .toolbar svg {
+    display: block;
+  }
+
+  .zoom-label {
+    font-size: 11px;
+    width: 38px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    color: #6c7786;
   }
 
   .screen-slot {
@@ -127,35 +243,101 @@
     margin: 0;
   }
 
-  .screen-label {
-    margin: 0 0 8px;
-    color: #86909e;
+  .frame-head {
+    height: 33px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    color: #7c8695;
     font-size: 12px;
-    font-weight: 500;
+    user-select: none;
   }
 
-  .screen-frame[aria-current="true"] .screen-label {
-    color: #4565d8;
+  .frame-head span:last-child {
+    font-size: 10px;
+    color: #9da6b2;
+  }
+
+  /* The prototype's frame body. The rendered screen fills it. */
+  .screen-host {
+    overflow: hidden;
+    background: white;
+    box-shadow: 0 3px 16px #23324a0b;
+    outline: 1px solid #dce1e7;
+    position: relative;
   }
 
   .screen-frame[aria-current="true"] .screen-host {
-    box-shadow: 0 0 0 2px #7c94ec;
+    outline: 2px solid #7c94ec;
   }
 
-  .screen-host {
-    box-shadow: 0 0 0 1px #e1e5eb;
+  .screen-frame[aria-current="true"] .frame-head {
+    color: #4565d8;
   }
 
+  /*
+   * The prototype's absolutely positioned label shrinks to its narrowest width,
+   * which would break a nested page title such as "Booking / Mobile" onto
+   * several lines. This label stays on one line.
+   */
+  .page-group-label {
+    position: absolute;
+    margin: 0;
+    color: #9aa3b0;
+    font-size: 13px;
+    letter-spacing: 0.1px;
+    white-space: nowrap;
+  }
+
+  .canvas-message {
+    position: absolute;
+    top: 46%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    color: #86909e;
+    font-size: 12px;
+  }
+
+  .canvas-message b {
+    display: block;
+    color: #576274;
+    font-weight: 500;
+    margin-bottom: 8px;
+  }
+
+  /* Not in the prototype, which has no load errors or diagnostics. */
   .screen-error {
     margin: 0;
+    padding: 24px;
     color: #b42318;
+    font-size: 12px;
   }
 
   .screen-diagnostics {
-    max-width: 390px;
-    margin: 0 0 8px;
+    margin: 8px 0 0;
     padding: 0;
     list-style: none;
     color: #b42318;
+    font-size: 10px;
+    line-height: 1.5;
+  }
+
+  @media (max-width: 540px) {
+    .page-panel {
+      left: 12px;
+      top: 12px;
+      width: 184px;
+      max-height: calc(100dvh - 180px);
+    }
+
+    .toolbar {
+      bottom: 18px;
+    }
+
+    .toolbar button {
+      padding: 8px;
+    }
   }
 }
