@@ -45,7 +45,7 @@ The Playwright suite runs `npm test`. It starts the built CLI against a disposab
 
 - A missing folder gives a nonzero exit and a clear message, and no files are created. A busy port gives a nonzero exit with a `--port` hint and leaves the other process running. This includes a program that listens on all interfaces: on macOS, Node.js could otherwise bind 127.0.0.1 beside it and take its loopback connections, so the CLI first checks whether the loopback port accepts connections. An existing folder is served on a loopback URL and the process stops cleanly.
 - The title, explicit dimensions, linked CSS, `@import`, a local image (as `<img>` and as a CSS background), and a local WOFF2 font all work. No request fails. A conflicting `workspace.json` is ignored and never requested.
-- **Fidelity:** element boxes and computed styles (font, size, colour, margins, padding, outline, background, box sizing) match the same file opened directly in the browser at the frame size. This includes `rem` and `em` sizes and font-size inheritance from browser defaults.
+- **Fidelity:** element boxes and computed styles (font, size, colour, margins, padding, outline, background, box sizing) match the same file opened directly in the browser at the frame size. This includes `rem` and `em` sizes and font-size inheritance from browser defaults. The `rem` match holds only while the screen keeps the default root font size (see the `rem` limit below).
 - **Isolation:** broad screen rules (`*`, `html`, `body`, `div`, `figure`, `figcaption`, …) do not change the viewer label or the viewer background. Viewer styles do not change the screen, as the fidelity comparison shows.
 - **Targeting:** `document.elementFromPoint()` at the centre of an internal `<h1>` and `<button>` returns those elements, not a wrapper. This still holds inside the final canvas frames after pan, zoom, and focus, and a click without movement reaches the internal element (`tests/canvas.spec.ts`).
 - **Inert:** clicks on a link, a submit button, a checkbox, and an inline `onclick` button, and typing into a text field, cause no navigation, no request, no state change, and no script run. Playwright's actionability checks confirm that each internal element received the pointer event.
@@ -55,7 +55,14 @@ Mutation checks confirmed that the tests fail in each of these cases: the `all: 
 
 In the T3 Code preview (Electron 44, Chrome 152), the sample screen rendered with its font and image. `elementFromPoint` returned the internal `H1` and `BUTTON`. The preview accessibility tree exposed internal nodes (heading, button, link, checkbox) with their own refs. Clicks through the preview on the button and link did not navigate.
 
-**Not verified:** the T3 Code feedback attachment flow, in which a person picks an element in the preview and attaches it to a chat message. The agent tools cannot drive that picker. A person must confirm it in T3 Code.
+**Not verified:** the T3 Code feedback attachment flow, in which a person picks an element in the preview and attaches it to a chat message. The agent tools cannot drive that picker. A person must confirm it in T3 Code:
+
+1. Run `npm run build`, then `node dist/cli/main.js skills/access-design/example/.design`.
+2. Open the printed loopback URL in the T3 Code preview.
+3. Use the T3 Code element picker on an internal heading (`<h1>`) of a screen. Attach it to a chat message.
+4. Do the same for an internal `<button>`.
+5. Confirm that each attachment names the internal element, not the `[data-ad-screen]` frame or a canvas wrapper.
+6. Record the result, the T3 Code version, and the date in this section and in `docs/acceptance.md`.
 
 ## Support limits
 

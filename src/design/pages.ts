@@ -33,11 +33,6 @@ export function comparePaths(a: string, b: string): number {
   return left.length - right.length;
 }
 
-/** The page path of a screen: `screens/booking/choose.html` belongs to `booking`. */
-export function pageOfScreen(screenPath: string): string {
-  return screenPath.split("/").slice(1, -1).join("/");
-}
-
 /**
  * True when a screen on `screenPage` shows while `filterPage` is chosen. A page
  * includes its descendants. The root page includes only root-level screens.
