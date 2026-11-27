@@ -5,6 +5,7 @@ import { isMissingPath, readWorkspace } from "../workspace/readWorkspace.js";
 import { readCssFacts, type CssFacts, type CssReference } from "./cssFacts.js";
 import type { Diagnostic, ValidationReport } from "./diagnostics.js";
 import { LocalReferences } from "./localReferences.js";
+import { checkRootSize } from "./rootSize.js";
 import { readScreenDocument, type ResourceReference, type ScreenDocument } from "./screenDocument.js";
 
 const screensFolder = "screens";
@@ -96,6 +97,11 @@ class ValidationRun {
     for (const reference of facts.imports) await this.checkReference(located(reference, "@import"), fromPath, true);
     for (const reference of facts.urls) {
       await this.checkReference(located(reference, urlLabel ?? reference.label), fromPath, false);
+    }
+    for (const declaration of facts.rootSizes) {
+      const problem = checkRootSize(declaration);
+      if (!problem) continue;
+      this.diagnostics.push({ ...problem, path: fromPath, ...(fixedPosition ?? declaration.position) });
     }
   }
 
