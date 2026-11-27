@@ -138,6 +138,13 @@ test("shows added, moved, and removed screens and folders without a reload", asy
   await expect(page.locator("[data-ad-screen]")).toHaveCount(2);
   await expect(page.getByRole("region", { name: "Confirmation" }).getByRole("figure", { name: "Reserve a desk" })).toBeVisible();
 
+  // A renamed page folder takes its screens with it.
+  await design.move("screens/confirmation", "screens/booking/done");
+
+  await expect.poll(() => pageRows(page)).toEqual(["All pages, 2 screens", "Booking, 2 screens", "Done, 1 screen"]);
+  await expect(page.getByRole("region", { name: "Booking / Done" }).getByRole("figure", { name: "Reserve a desk" })).toBeVisible();
+  await expect(page.locator("[data-ad-screen]")).toHaveCount(2);
+
   // Live updates never move the view.
   await expect(zoomLabel(page)).toHaveText(zoom ?? "");
   expect(await figureBox(page, "Choose a space")).toEqual(chooseBox);
@@ -400,4 +407,18 @@ test("keeps pages and screens while a folder cannot be read, then recovers", asy
 
   await expect(screenRows(page)).toHaveText(["Choose a space", "Colors", "Foundations"]);
   await expect(page.locator("[data-ad-screen]")).toHaveCount(3);
+});
+
+test("fits the first screen that appears in an empty folder", async ({ page, openDesign }) => {
+  const design = await openDesign({}, ["screens"]);
+  await expect(page.getByRole("status")).toContainText("No HTML screens found.");
+  const initial = await viewTransform(page);
+
+  await design.write("screens/first.html", mobileScreen("First"));
+
+  await expect(screenFigure(page, "First")).toBeVisible();
+  await expect.poll(() => viewTransform(page)).not.toBe(initial);
+  const fitted = await viewTransform(page);
+  await page.getByRole("toolbar", { name: "Canvas zoom controls" }).getByRole("button", { name: "Fit", exact: true }).click();
+  expect(await viewTransform(page)).toBe(fitted);
 });
