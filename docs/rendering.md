@@ -1,6 +1,6 @@
 # Screen rendering approach and limits
 
-Status: tested for one screen (ticket 01). Sizing rules are final (ticket 02, see [screen-sizing.md](screen-sizing.md)). Discovery, pages, and placement are in [pages-and-placement.md](pages-and-placement.md) (ticket 03). Canvas appearance, gestures, and the prototype comparison are in [canvas.md](canvas.md) (ticket 04). Later slices extend live updates.
+Status: tested for one screen (ticket 01). Sizing rules are final (ticket 02, see [screen-sizing.md](screen-sizing.md)). Discovery, pages, and placement are in [pages-and-placement.md](pages-and-placement.md) (ticket 03). Canvas appearance, gestures, and the prototype comparison are in [canvas.md](canvas.md) (ticket 04). Live updates are in [live-updates.md](live-updates.md) (ticket 05).
 
 ## Approach: direct DOM with scoped CSS
 
@@ -35,7 +35,9 @@ The code is in `src/viewer/rendering/`.
 8. Viewer CSS is wrapped in `@scope (:root) to ([data-ad-screen])`, so it stops at every screen.
 9. Interactions are inert. Capture listeners on the screen element cancel the default action of `click`, `auxclick`, `dblclick`, `mousedown`, `submit`, and `dragstart`. They do not stop propagation, so feedback tools and canvas gestures still get every event. Focusable elements get `tabindex="-1"`. The renderer does not use the `inert` attribute, because inert elements are excluded from hit testing.
 
-The source files are only read. The local process has no write routes. Resource responses use `Cache-Control: no-store`.
+The source files are only read. The local process has no write routes. Resource responses use `Cache-Control: no-store`. Resource URLs in the rendered copy carry a per-file version query (`?ad-v=<n>`), so a changed image or font is fetched again (see [live-updates.md](live-updates.md)). Links (`<a href>`, `action`, `formaction`, `cite`, `longdesc`) are resolved but not versioned.
+
+A stylesheet or `@import` that does not exist (404) is skipped, as a browser skips it. A stylesheet that exists but cannot be read makes the screen load fail, so a live update keeps the shown version.
 
 ## Verified behaviour
 

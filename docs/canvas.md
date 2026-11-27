@@ -53,7 +53,7 @@ Only these events change the view:
 4. The Fit button, pan gestures, and zoom controls.
 5. A window resize, which fits again, as in the prototype.
 
-Requests 1–3 wait until every shown screen is mounted and has its final size. A screen reports its size only after it renders, and it withdraws its size when it is hidden. So a screen that changed on disk while hidden is fitted at its new size. Screen loads, size changes, and live updates never change the view by themselves.
+Requests 1–3 wait until every shown screen is mounted and has its final size. A screen reports its size only after it renders, and it withdraws its size when it is hidden. So a screen that changed on disk while hidden is fitted at its new size. Screen loads, size changes, and live updates never change the view by themselves. One exception follows the prototype: when the chosen page folder is removed, the viewer returns to All pages and fits (see [live-updates.md](live-updates.md)).
 
 ## Verification
 

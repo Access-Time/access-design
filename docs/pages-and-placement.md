@@ -4,7 +4,7 @@ Status: implemented and tested in ticket 03. The canvas appearance, pan, zoom, F
 
 ## Discovery
 
-The local process reads the design folder for each `GET /api/workspace` request. Code: `src/workspace/readWorkspace.ts`. Shared rules: `src/design/pages.ts`.
+The local process reads the design folder for each `GET /api/workspace` request. The viewer reads it again after each change below `screens/` (see [live-updates.md](live-updates.md)). Code: `src/workspace/readWorkspace.ts`. Shared rules: `src/design/pages.ts`.
 
 - Every folder below `.design/screens/` is a page. Empty folders are pages too.
 - Every file below `.design/screens/` whose name ends in `.html` (any case) is a screen. No registration, workspace file, or coordinate file is read.

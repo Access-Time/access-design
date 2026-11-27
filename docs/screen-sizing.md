@@ -102,14 +102,12 @@ Browsers without `computedStyleMap()` get no CSS size. Metadata and the fallback
 
 ## Live updates
 
-The local process watches the design folder and sends a revision on `GET /api/events` (server-sent events). The viewer then reloads each shown screen and its styles.
+The local process watches the design folder and sends the changed paths on `GET /api/events` (server-sent events). The viewer then reloads each shown screen whose source or referenced files changed. [live-updates.md](live-updates.md) has the complete rules.
 
 - A new version with valid metadata replaces the shown version. Its size resolves again.
 - A new version with metadata diagnostics does not replace a shown version that has no diagnostics. The viewer keeps the last valid view and size. It shows the new diagnostics and the message "Showing the last valid version of this screen."
 - On first load, or when the shown version also has diagnostics, a version with diagnostics is shown. The affected axes use CSS or the fallback.
-- A failed reload, such as a file that is missing during a save, keeps the shown version and shows the error.
-
-This is a minimal change signal. Live discovery of added, moved, and removed screens, burst coalescing beyond a 50 ms settle time, and view preservation belong to ticket 05.
+- A failed reload, such as an unreadable or empty source during a save, keeps the shown version and shows the error. A removed screen leaves the canvas.
 
 ## Verified behaviour
 
@@ -127,4 +125,4 @@ This is a minimal change signal. Live discovery of added, moved, and removed scr
 - No stretching of a small body. Padding and default margin offset content without growing the frame. Content beyond the frame is clipped for hit testing.
 - Root and body margin positions match the same file opened alone at the frame size.
 - An invalid metadata update keeps the last valid view and size. A corrected update replaces it. A CSS size change applies without a reload.
-- A screen file that is missing during an update keeps the shown view and shows the load error.
+- Unreadable and empty sources during an update are covered in `tests/liveUpdates.spec.ts`.
