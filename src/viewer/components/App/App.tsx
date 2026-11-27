@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { workspaceSnapshotPath, type WorkspaceSnapshot } from "../../../design/snapshot";
+import { useDesignRevision } from "../../hooks/useDesignRevision";
 import { ScreenFrame } from "../ScreenFrame";
 
 type LoadState = { status: "loading" } | { status: "ready"; snapshot: WorkspaceSnapshot } | { status: "failed"; message: string };
 
 export function App() {
   const [state, setState] = useState<LoadState>({ status: "loading" });
+  const revision = useDesignRevision();
 
   useEffect(() => {
     let current = true;
@@ -29,7 +31,8 @@ export function App() {
       {state.status === "ready" && state.snapshot.screens.length === 0 && (
         <p className="canvas-message">No HTML screens found in the screens folder.</p>
       )}
-      {state.status === "ready" && state.snapshot.screens.map((screen) => <ScreenFrame key={screen.path} path={screen.path} />)}
+      {state.status === "ready" &&
+        state.snapshot.screens.map((screen) => <ScreenFrame key={screen.path} path={screen.path} revision={revision} />)}
     </main>
   );
 }

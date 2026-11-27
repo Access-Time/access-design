@@ -2,8 +2,9 @@ import { createReadStream } from "node:fs";
 import { realpath, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import path from "node:path";
-import { designResourcePrefix, workspaceSnapshotPath } from "../design/snapshot.js";
+import { designEventsPath, designResourcePrefix, workspaceSnapshotPath } from "../design/snapshot.js";
 import { isMissingPath, readWorkspace } from "../workspace/readWorkspace.js";
+import { startChangeEvents, type ChangeEvents } from "./changeEvents.js";
 import { contentTypeFor } from "./contentTypes.js";
 
 export interface ServerOptions {
@@ -28,14 +29,16 @@ const loopbackHost = "127.0.0.1";
 
 /**
  * Starts a loopback-only HTTP server. It serves the built viewer, a read-only
- * workspace snapshot, and files inside the design folder. It has no write routes.
+ * workspace snapshot, change events, and files inside the design folder. It has
+ * no write routes.
  */
 export async function startServer(options: ServerOptions): Promise<RunningServer> {
   const designRoot = await realpath(options.designDir);
   const viewerRoot = await realpath(options.viewerDir);
 
+  let changes: ChangeEvents | undefined;
   const server = createServer((request, response) => {
-    handleRequest(request, response, designRoot, viewerRoot).catch((error: unknown) => {
+    handleRequest(request, response, designRoot, viewerRoot, changes).catch((error: unknown) => {
       const message = error instanceof Error ? error.message : String(error);
       if (!response.headersSent) sendText(response, 500, `Internal error: ${message}`);
       else response.destroy();
@@ -51,11 +54,15 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
 
   const address = server.address();
   if (address === null || typeof address === "string") throw new Error("The server has no TCP address.");
+  // Watch only after the port is ours, so a busy port leaves no watcher behind.
+  const activeChanges = startChangeEvents(designRoot);
+  changes = activeChanges;
 
   return {
     url: `http://${loopbackHost}:${address.port}/`,
     close: () =>
       new Promise((resolve, reject) => {
+        activeChanges.close();
         server.close((error) => (error ? reject(error) : resolve()));
         server.closeAllConnections();
       }),
@@ -67,6 +74,7 @@ async function handleRequest(
   response: ServerResponse,
   designRoot: string,
   viewerRoot: string,
+  changes: ChangeEvents | undefined,
 ): Promise<void> {
   if (request.method !== "GET" && request.method !== "HEAD") {
     response.setHeader("Allow", "GET, HEAD");
@@ -80,6 +88,11 @@ async function handleRequest(
     const snapshot = await readWorkspace(designRoot);
     response.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
     response.end(request.method === "HEAD" ? undefined : JSON.stringify(snapshot));
+    return;
+  }
+
+  if (pathname === designEventsPath && changes) {
+    changes.subscribe(request, response);
     return;
   }
 

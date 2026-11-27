@@ -16,3 +16,14 @@ export const designResourcePrefix = "/design/";
 
 /** URL path of the workspace snapshot. The name does not imply a workspace file. */
 export const workspaceSnapshotPath = "/api/workspace";
+
+/**
+ * URL path of the change stream (server-sent events). Each `message` event has
+ * a JSON `DesignChange` body. The revision increases after files in the design
+ * folder change.
+ */
+export const designEventsPath = "/api/events";
+
+export interface DesignChange {
+  revision: number;
+}

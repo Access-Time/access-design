@@ -1,6 +1,6 @@
 # Screen rendering approach and limits
 
-Status: tested for one screen (ticket 01). Later slices extend sizing, discovery, and live updates.
+Status: tested for one screen (ticket 01). Sizing rules are final (ticket 02, see [screen-sizing.md](screen-sizing.md)). Later slices extend discovery and live updates.
 
 ## Approach: direct DOM with scoped CSS
 
@@ -17,7 +17,7 @@ Reasons:
 The code is in `src/viewer/rendering/`.
 
 1. The viewer fetches the HTML source from `/design/<path>` and parses it with `DOMParser`. Scripts do not run.
-2. The `<title>` gives the screen name, with the filename as a fallback. `access-design-width` and `access-design-height` metadata give the frame size. Missing or unusable values use 1920 × 1080. CSS-based sizing and diagnostics belong to ticket 02.
+2. The `<title>` gives the screen name, with a readable filename as a fallback. Each frame dimension resolves from `access-design-width` or `access-design-height` metadata, then the authored CSS size of the root or body, then 1920 × 1080. Invalid or duplicate metadata shows diagnostics. [screen-sizing.md](screen-sizing.md) has the complete rules.
 3. `<link rel="stylesheet">` and `<style>` elements are read in document order. Linked sheets and `@import` sheets are fetched from the design folder. The `media` attribute and `@import` media, `supports()`, and `layer()` conditions are kept.
 4. The browser's own CSS parser reads each sheet in an inert document. Then the renderer rewrites the parsed rules:
    - `html` and `body` type selectors become `ad-html` and `ad-body`. `:root` (and a top-level `:scope`) becomes `[data-ad-root]`. Specificity stays the same.
@@ -31,7 +31,7 @@ The code is in `src/viewer/rendering/`.
    - `position: relative` and `contain: layout paint` make it the containing block for absolute and fixed elements.
    - `overflow: clip` clips content to the frame.
    - A white default canvas is used. The root or body background colour is copied to the screen element, as a browser would paint it across the viewport.
-   - Browser defaults for `html` and `body` (`display: block`, `margin: 8px`) are in the lowest cascade layer, so any author rule overrides them.
+   - Browser defaults for `html` and `body` (`display`, `margin: 8px`) are in the lowest cascade layer, so any author rule overrides them. `ad-html` uses `display: flow-root`, because a real root element always starts a block formatting context. Body margins therefore stay inside the root box.
 8. Viewer CSS is wrapped in `@scope (:root) to ([data-ad-screen])`, so it stops at every screen.
 9. Interactions are inert. Capture listeners on the screen element cancel the default action of `click`, `auxclick`, `dblclick`, `mousedown`, `submit`, and `dragstart`. They do not stop propagation, so feedback tools and canvas gestures still get every event. Focusable elements get `tabindex="-1"`. The renderer does not use the `inert` attribute, because inert elements are excluded from hit testing.
 
@@ -67,6 +67,7 @@ These limits follow from sharing one document with the viewer. Record new findin
 - **Rules inside conditional groups:** `@font-face` or `@keyframes` inside `@media` or `@supports` stay inside the screen's `@scope`. Browser support for that position is not verified.
 - **Head content:** only body content renders. `<base>`, `<meta http-equiv>`, and head scripts are ignored.
 - **Background propagation:** only the background colour is copied to the screen element. Root background images do not cover the whole frame unless the root element fills it.
+- **Overflow propagation:** `overflow` on `html` or `body` applies to that element, not to the frame. The frame always clips and never scrolls.
 - **Document mode:** screens render in the viewer's standards mode. A source without `<!doctype html>` renders in quirks mode when opened alone, so its layout can differ.
 - **Scripts:** scripts never run. Screens that build their DOM with JavaScript render without that content.
 - **Browser support:** CSS `@scope` and constructable stylesheets are required (Chromium 118+ and Safari 17.4+; Firefox support was not checked). Only Chromium is tested.

@@ -6,15 +6,18 @@ import { prepareScreen, type PreparedScreen } from "../../rendering";
 interface ScreenFrameProps {
   /** Normalized screen path relative to the design folder. */
   path: string;
+  /** Design-folder revision. A new value reloads the screen source and its styles. */
+  revision: number;
 }
 
 type FrameState =
   | { status: "loading" }
-  | { status: "ready"; screen: PreparedScreen }
-  | { status: "failed"; message: string };
+  | { status: "failed"; message: string }
+  /** `rejected` holds the problems of a newer version that did not replace `screen`. */
+  | { status: "ready"; screen: PreparedScreen; rejected?: string[] };
 
 /** Shows one screen at its resolved size, labelled with its name. */
-export function ScreenFrame({ path }: ScreenFrameProps) {
+export function ScreenFrame({ path, revision }: ScreenFrameProps) {
   const [state, setState] = useState<FrameState>({ status: "loading" });
   const [size, setSize] = useState<ResolvedScreenSize>();
   const hostRef = useRef<HTMLDivElement>(null);
@@ -23,22 +26,24 @@ export function ScreenFrame({ path }: ScreenFrameProps) {
     let current = true;
     const sourceUrl = new URL(designResourcePrefix + encodePath(path), window.location.href);
     prepareScreen(sourceUrl, path).then(
-      (screen) => current && setState({ status: "ready", screen }),
+      (screen) => current && setState((previous) => acceptVersion(previous, screen)),
       (error: unknown) =>
-        current && setState({ status: "failed", message: error instanceof Error ? error.message : String(error) }),
+        current && setState((previous) => acceptFailure(previous, error instanceof Error ? error.message : String(error))),
     );
     return () => {
       current = false;
     };
-  }, [path]);
+  }, [path, revision]);
+
+  const shown = state.status === "ready" ? state.screen : undefined;
 
   // Mount before paint, so the frame never shows at a provisional size.
   useLayoutEffect(() => {
-    if (state.status !== "ready" || !hostRef.current) return;
-    const mounted = state.screen.mount(hostRef.current);
-    setSize(resolveScreenSize(state.screen.size, mounted.cssSize));
+    if (!shown || !hostRef.current) return;
+    const mounted = shown.mount(hostRef.current);
+    setSize(resolveScreenSize(shown.size, mounted.cssSize));
     return mounted.remove;
-  }, [state]);
+  }, [shown]);
 
   if (state.status === "failed") {
     return (
@@ -57,21 +62,42 @@ export function ScreenFrame({ path }: ScreenFrameProps) {
       </figure>
     );
   }
+  const messages = state.rejected
+    ? [...state.rejected, "Showing the last valid version of this screen."]
+    : state.screen.diagnostics.map((diagnostic) => diagnostic.message);
   // Until the CSS size is read, metadata and the fallback give a provisional size.
   const frame = size ?? resolveScreenSize(state.screen.size, {});
   return (
     <figure className="screen-frame">
       <figcaption className="screen-label">{state.screen.name}</figcaption>
-      {state.screen.diagnostics.length > 0 && (
+      {messages.length > 0 && (
         <ul className="screen-diagnostics" aria-label="Screen diagnostics">
-          {state.screen.diagnostics.map((diagnostic) => (
-            <li key={diagnostic.axis}>{diagnostic.message}</li>
+          {messages.map((message) => (
+            <li key={message}>{message}</li>
           ))}
         </ul>
       )}
       <div className="screen-host" ref={hostRef} style={{ width: frame.width, height: frame.height }} />
     </figure>
   );
+}
+
+/**
+ * A version with metadata diagnostics does not replace a valid shown version.
+ * On first load, or when the shown version has diagnostics too, it is shown with
+ * CSS or fallback sizes for the affected axes.
+ */
+function acceptVersion(previous: FrameState, next: PreparedScreen): FrameState {
+  const keepPrevious =
+    previous.status === "ready" && next.diagnostics.length > 0 && previous.screen.diagnostics.length === 0;
+  if (keepPrevious) return { ...previous, rejected: next.diagnostics.map((diagnostic) => diagnostic.message) };
+  return { status: "ready", screen: next };
+}
+
+/** A failed reload, such as a file read during a save, keeps the shown version. */
+function acceptFailure(previous: FrameState, message: string): FrameState {
+  if (previous.status === "ready") return { ...previous, rejected: [message] };
+  return { status: "failed", message };
 }
 
 function encodePath(path: string): string {

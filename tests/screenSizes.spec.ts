@@ -1,3 +1,5 @@
+import { rm, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { expect, test as base } from "@playwright/test";
 import { createDesignFolder, type DesignFiles } from "./support/designFolder.js";
 import {
@@ -11,8 +13,15 @@ import {
 } from "./support/screenSources.js";
 import { startViewer, type RunningViewer } from "./support/viewerProcess.js";
 
+interface OpenedDesign {
+  viewer: RunningViewer;
+  /** Writes one file below the design folder, as an editor save would. */
+  writeFile(relativePath: string, contents: string): Promise<void>;
+  removeFile(relativePath: string): Promise<void>;
+}
+
 /** Opens the viewer on a disposable design folder that holds `files`. */
-type OpenDesign = (files: DesignFiles) => Promise<RunningViewer>;
+type OpenDesign = (files: DesignFiles) => Promise<OpenedDesign>;
 
 const test = base.extend<{ openDesign: OpenDesign }>({
   openDesign: async ({ page }, use) => {
@@ -24,7 +33,11 @@ const test = base.extend<{ openDesign: OpenDesign }>({
         const viewer = await startViewer(folder.designDir);
         cleanups.push(() => viewer.stop());
         await page.goto(viewer.url);
-        return viewer;
+        return {
+          viewer,
+          writeFile: (relativePath, contents) => writeFile(path.join(folder.designDir, relativePath), contents),
+          removeFile: (relativePath) => rm(path.join(folder.designDir, relativePath)),
+        };
       });
     } finally {
       for (const cleanup of cleanups.reverse()) await cleanup();
@@ -247,7 +260,7 @@ test("keeps frame bounds separate from content CSS without stretching or growing
 });
 
 test("places root and body margins inside the frame as a browser window does", async ({ page, context, openDesign }) => {
-  const viewer = await openDesign({
+  const { viewer } = await openDesign({
     "screens/margins.html": screenHtml({
       title: "Margins",
       css: `html { position: relative; width: 400px; height: 300px; }
@@ -276,4 +289,65 @@ test("places root and body margins inside the frame as a browser window does", a
   const alone = await standalone.locator("html").evaluate(readBoxes);
 
   expect(inViewer).toEqual(alone);
+});
+
+test("keeps the last valid view while updated metadata is invalid, then applies the corrected file", async ({
+  page,
+  openDesign,
+}) => {
+  const screenPath = "screens/live.html";
+  const version = (content: string, width: string): string =>
+    screenHtml({ title: "Live", meta: [widthTag(width), heightTag("844")], body: `<h1>${content}</h1>` });
+  const design = await openDesign({ [screenPath]: version("Version one", "390") });
+  const screen = screenElement(page, "Live");
+  await expect(screen.getByRole("heading", { name: "Version one" })).toBeVisible();
+  expect(await frameSize(page, "Live")).toEqual({ width: 390, height: 844 });
+
+  await design.writeFile(screenPath, version("Version two", "wide"));
+
+  await expect(screenDiagnostics(page, "Live")).toHaveText([
+    'access-design-width has the value "wide". Use a positive number of CSS pixels without units, such as "1920".',
+    "Showing the last valid version of this screen.",
+  ]);
+  await expect(screen.getByRole("heading", { name: "Version one" })).toBeVisible();
+  expect(await frameSize(page, "Live")).toEqual({ width: 390, height: 844 });
+
+  await design.writeFile(screenPath, version("Version three", "412"));
+
+  await expect(screen.getByRole("heading", { name: "Version three" })).toBeVisible();
+  await expect(screenDiagnostics(page, "Live")).toHaveCount(0);
+  expect(await frameSize(page, "Live")).toEqual({ width: 412, height: 844 });
+});
+
+test("applies CSS size changes without a reload", async ({ page, openDesign }) => {
+  const design = await openDesign({
+    "screens/styled.html": screenHtml({ title: "Styled" }).replace(
+      "</head>",
+      '<link rel="stylesheet" href="../size.css"></head>',
+    ),
+    "size.css": "body { width: 390px; height: 844px; }",
+  });
+  expect(await frameSize(page, "Styled")).toEqual({ width: 390, height: 844 });
+
+  await design.writeFile("size.css", "body { width: 1440px; }");
+
+  await expect.poll(() => frameSize(page, "Styled")).toEqual({ width: 1440, height: 1080 });
+});
+
+test("keeps the shown view when an update cannot be read", async ({ page, openDesign }) => {
+  const design = await openDesign({
+    "screens/saved.html": screenHtml({ title: "Saved", meta: [widthTag("390")], body: "<h1>Saved content</h1>" }),
+  });
+  const screen = screenElement(page, "Saved");
+  await expect(screen.getByRole("heading", { name: "Saved content" })).toBeVisible();
+
+  // An editor that saves by delete-and-rename leaves the path missing for a moment.
+  await design.removeFile("screens/saved.html");
+
+  await expect(screenDiagnostics(page, "Saved")).toHaveText([
+    "Could not load screens/saved.html.",
+    "Showing the last valid version of this screen.",
+  ]);
+  await expect(screen.getByRole("heading", { name: "Saved content" })).toBeVisible();
+  expect(await frameSize(page, "Saved")).toEqual({ width: 390, height: 1080 });
 });
