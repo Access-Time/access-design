@@ -1,6 +1,6 @@
 # Pages, navigation, and automatic placement
 
-Status: implemented and tested in ticket 03. The canvas appearance, pan, zoom, and Fit come in a later slice.
+Status: implemented and tested in ticket 03. The canvas appearance, pan, zoom, Fit, and focus are in [canvas.md](canvas.md) (ticket 04).
 
 ## Discovery
 
@@ -30,7 +30,7 @@ interface WorkspaceSnapshot {
 
 - A screen name comes from its `<title>`, then its filename (see [screen-sizing.md](screen-sizing.md)). Navigation reads each screen source for its name, including screens that the canvas does not show.
 - A page name comes from its own folder name: `-` and `_` become spaces, and the first letter becomes upper case (`booking-flow` becomes `Booking flow`).
-- A canvas group label uses the full page path: `booking/mobile` becomes `Booking / Mobile`.
+- A canvas group label uses the full page path: `booking/mobile` becomes `Booking / Mobile`. As in the prototype, group labels show only when All pages is chosen. Each group stays a region named by its label.
 
 ## Navigation
 
@@ -40,9 +40,9 @@ The Pages panel lists, in this order:
 2. Every page in tree order, indented by depth, with the number of screens in the page and its descendants. The page's direct screens follow it.
 3. **Uncategorized**, with the root-level screens, if there are any.
 
-- Choosing a page shows only the screens in that page and its descendants. Uncategorized shows only root-level screens. Choosing a page clears the focused screen.
-- Choosing a screen focuses it. If the screen is not on the chosen page, its own page becomes the chosen page. The screen is then brought into view. (Until the canvas has pan and zoom, this scrolls the document.)
-- An empty page shows "No screens on this page." on the canvas.
+- Choosing a page shows only the screens in that page and its descendants. Uncategorized shows only root-level screens. Choosing a page clears the focused screen and fits the shown screens.
+- Choosing a screen focuses it. If the screen is not on the chosen page, its own page becomes the chosen page. The canvas then centres the screen (see [canvas.md](canvas.md)).
+- An empty page shows "No screens on this page. Add an HTML file to this folder to see it here." on the canvas.
 
 ## Automatic placement
 
@@ -57,6 +57,6 @@ Code: `src/viewer/components/Canvas/placement.ts`. Positions are derived on ever
 
 The spacing values come from the approved prototype. With the comparison fixture of the spec (360, 360, 360, and 860 wide), the screens land at x = 40, 490, 940, and 1390, which are the prototype's coordinates.
 
-The width of each screen is its resolved frame width (metadata, then CSS, then fallback). Until a screen reports its width, the 1920 fallback width holds its place. When a screen's width changes, the screens after it move.
+The width of each screen is its resolved frame width (metadata, then CSS, then fallback). Until a shown screen renders and reports its width, the 1920 fallback width holds its place. A hidden screen has no remembered width. When a screen's width changes, the screens after it move. The view does not move with them.
 
 Placement is derived for the shown screens. Choosing a page therefore places its screens from the origin again.

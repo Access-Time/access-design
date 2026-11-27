@@ -1,6 +1,6 @@
 # Screen rendering approach and limits
 
-Status: tested for one screen (ticket 01). Sizing rules are final (ticket 02, see [screen-sizing.md](screen-sizing.md)). Discovery, pages, and placement are in [pages-and-placement.md](pages-and-placement.md) (ticket 03). Later slices extend live updates.
+Status: tested for one screen (ticket 01). Sizing rules are final (ticket 02, see [screen-sizing.md](screen-sizing.md)). Discovery, pages, and placement are in [pages-and-placement.md](pages-and-placement.md) (ticket 03). Canvas appearance, gestures, and the prototype comparison are in [canvas.md](canvas.md) (ticket 04). Later slices extend live updates.
 
 ## Approach: direct DOM with scoped CSS
 
@@ -45,7 +45,7 @@ The Playwright suite runs `npm test`. It starts the built CLI against a disposab
 - The title, explicit dimensions, linked CSS, `@import`, a local image (as `<img>` and as a CSS background), and a local WOFF2 font all work. No request fails. A conflicting `workspace.json` is ignored and never requested.
 - **Fidelity:** element boxes and computed styles (font, size, colour, margins, padding, outline, background, box sizing) match the same file opened directly in the browser at the frame size. This includes `rem` and `em` sizes and font-size inheritance from browser defaults.
 - **Isolation:** broad screen rules (`*`, `html`, `body`, `div`, `figure`, `figcaption`, …) do not change the viewer label or the viewer background. Viewer styles do not change the screen, as the fidelity comparison shows.
-- **Targeting:** `document.elementFromPoint()` at the centre of an internal `<h1>` and `<button>` returns those elements, not a wrapper.
+- **Targeting:** `document.elementFromPoint()` at the centre of an internal `<h1>` and `<button>` returns those elements, not a wrapper. This still holds inside the final canvas frames after pan, zoom, and focus, and a click without movement reaches the internal element (`tests/canvas.spec.ts`).
 - **Inert:** clicks on a link, a submit button, a checkbox, and an inline `onclick` button, and typing into a text field, cause no navigation, no request, no state change, and no script run. Playwright's actionability checks confirm that each internal element received the pointer event.
 - Design-folder bytes are unchanged after viewing, clicking, and reloading.
 

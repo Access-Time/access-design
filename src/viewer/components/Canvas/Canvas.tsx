@@ -116,13 +116,12 @@ export function Canvas({
     if (appliedRequest.current === viewRequest.id || !frameBounds || frameBounds.size === 0) return;
     appliedRequest.current = viewRequest.id;
     const viewport = viewportSize();
-    const next =
-      viewRequest.kind === "fit"
+    const focused = viewRequest.kind === "focus" ? frameBounds.get(viewRequest.path) : undefined;
+    const next = focused
+      ? focusView(focused, viewport, panelOpen)
+      : viewRequest.kind === "fit"
         ? fitView([...frameBounds.values()], viewport, panelOpen)
-        : (() => {
-            const frame = frameBounds.get(viewRequest.path);
-            return frame && focusView(frame, viewport, panelOpen);
-          })();
+        : undefined;
     if (next) setView(next);
   }, [viewRequest, frameBounds, panelOpen]);
 
@@ -172,7 +171,15 @@ export function Canvas({
 
   // Screens re-render only when their own inputs change, not on every pan step.
   const world = useMemo(
-    () => <CanvasWorld groups={groups} revision={revision} focusedScreen={focusedScreen} showGroupLabels={showGroupLabels} onFrameSize={reportFrameSize} />,
+    () => (
+      <CanvasWorld
+        groups={groups}
+        revision={revision}
+        focusedScreen={focusedScreen}
+        showGroupLabels={showGroupLabels}
+        onFrameSize={reportFrameSize}
+      />
+    ),
     [groups, revision, focusedScreen, showGroupLabels, reportFrameSize],
   );
 
