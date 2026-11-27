@@ -137,7 +137,7 @@ function readDimension(meta: readonly MetaTag[], axis: ScreenAxis): number | Scr
 }
 
 /** Metadata names are ASCII case-insensitive. Surrounding whitespace is ignored. */
-function normalizeMetaName(name: string): string {
+export function normalizeMetaName(name: string): string {
   return collapseWhitespace(name).replace(/[A-Z]/g, (letter) => letter.toLowerCase());
 }
 
