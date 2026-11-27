@@ -7,6 +7,7 @@ import {
   type ScreenHead,
   type ScreenMetadata,
 } from "../../design/screenMetadata";
+import { removedElementNames } from "../../design/removedElements";
 import { readAuthoredCssSize } from "./authoredCssSize";
 import { buildScreenStyleSheet, collectScreenCss, fetchText, type CssSource } from "./screenStyles";
 
@@ -23,8 +24,7 @@ export interface MountedScreen {
   remove(): void;
 }
 
-/** Elements that would load other documents, run code, or change how the viewer resolves URLs. */
-const removedElements = "script, noscript, iframe, frame, frameset, object, embed, portal, base, meta, link, style";
+const removedElements = removedElementNames.join(", ");
 const urlAttributes = ["src", "href", "xlink:href", "poster", "action", "formaction", "background", "cite", "longdesc"];
 const srcsetAttributes = ["srcset", "imagesrcset"];
 

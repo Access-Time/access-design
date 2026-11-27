@@ -12,5 +12,5 @@
     "outDir": "dist",
     "types": ["node"]
   },
-  "include": ["src/cli", "src/server", "src/workspace", "src/design"]
+  "include": ["src/cli", "src/server", "src/workspace", "src/design", "src/validation"]
 }
