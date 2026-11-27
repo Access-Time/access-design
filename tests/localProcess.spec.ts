@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { createDesignFolder } from "./support/designFolder.js";
+import { startOtherServer } from "./support/otherServer.js";
 import { runCli, startViewer } from "./support/viewerProcess.js";
 
 test("reports a missing design folder without creating files", async () => {
@@ -36,6 +37,28 @@ test("reports a busy port without disturbing the process that holds it", async (
     await folder.dispose();
   }
 });
+
+// Another program on the same port, such as a development server. On macOS a
+// listener on all interfaces does not stop a later 127.0.0.1 listener, which
+// would then take that program's loopback connections.
+for (const host of [undefined, "0.0.0.0", "127.0.0.1"]) {
+  test(`reports a port that another program holds on ${host ?? "all interfaces"}, and leaves it serving`, async () => {
+    const folder = await createDesignFolder({ "screens/empty.html": "<title>Empty</title>" });
+    const other = await startOtherServer(host);
+    try {
+      const result = await runCli([folder.designDir, "--port", String(other.port)], folder.projectDir);
+
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain(`Port ${other.port} is already in use`);
+      expect(result.stderr).toContain("--port 0");
+      expect(other.server.listening).toBe(true);
+      expect(await (await fetch(`http://127.0.0.1:${other.port}/`)).text()).toBe("other program");
+    } finally {
+      await other.close();
+      await folder.dispose();
+    }
+  });
+}
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   test(`stops on ${signal} while a viewer follows live updates`, async ({ page }) => {

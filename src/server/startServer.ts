@@ -1,5 +1,6 @@
 import { open, realpath, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { connect } from "node:net";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { designEventsPath, designResourcePrefix, workspaceSnapshotPath } from "../design/snapshot.js";
@@ -36,6 +37,8 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   const designRoot = await realpath(options.designDir);
   const viewerRoot = await realpath(options.viewerDir);
 
+  if (options.port !== 0 && (await acceptsConnections(options.port))) throw new PortInUseError(options.port);
+
   let changes: ChangeEvents | undefined;
   const server = createServer((request, response) => {
     handleRequest(request, response, designRoot, viewerRoot, changes).catch((error: unknown) => {
@@ -67,6 +70,33 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         server.closeAllConnections();
       }),
   };
+}
+
+const probeTimeoutMilliseconds = 1_000;
+
+/**
+ * Tells whether a program already accepts connections on the loopback port.
+ *
+ * Node.js listens with SO_REUSEADDR. On macOS, that lets a 127.0.0.1 listener
+ * start beside another program that listens on all interfaces, and then take
+ * that program's loopback connections. Binding alone therefore does not prove
+ * that the port is free. The probe only opens and closes one connection.
+ */
+function acceptsConnections(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = connect({ port, host: loopbackHost });
+    socket.setTimeout(probeTimeoutMilliseconds);
+    const finish = (inUse: boolean): void => {
+      socket.destroy();
+      resolve(inUse);
+    };
+    socket.once("connect", () => finish(true));
+    // A loopback port without a listener refuses at once. No answer means a
+    // listener that does not accept yet, so treat the port as busy.
+    socket.once("timeout", () => finish(true));
+    // Any other failure leaves the decision to listen().
+    socket.once("error", () => finish(false));
+  });
 }
 
 async function handleRequest(
