@@ -52,9 +52,7 @@ const srcsetAttributes = ["srcset", "imagesrcset"];
  * only read.
  */
 export async function prepareScreen(sourceUrl: URL, screenPath: string): Promise<PreparedScreen> {
-  const sourceText = await fetchText(sourceUrl);
-  if (sourceText === undefined) throw new Error(`Could not load ${screenPath}.`);
-  const source = new DOMParser().parseFromString(sourceText, "text/html");
+  const source = await readSource(sourceUrl, screenPath);
   const metadata = readScreenMetadata(readScreenHead(source), fileNameOf(screenPath));
 
   const dependencies = new Set([screenPath]);
@@ -105,10 +103,26 @@ export async function prepareScreen(sourceUrl: URL, screenPath: string): Promise
  * not rendered.
  */
 export async function loadScreenMetadata(sourceUrl: URL, screenPath: string): Promise<ScreenMetadata> {
-  const sourceText = await fetchText(sourceUrl);
-  if (sourceText === undefined) throw new Error(`Could not load ${screenPath}.`);
-  const source = new DOMParser().parseFromString(sourceText, "text/html");
+  const source = await readSource(sourceUrl, screenPath);
   return readScreenMetadata(readScreenHead(source), fileNameOf(screenPath));
+}
+
+/**
+ * Fetches and parses a screen source. A source that is missing, unreadable,
+ * or empty throws, so the caller keeps the version it shows. An editor that
+ * truncates a file before it writes the new text leaves it empty for a moment.
+ * Other incomplete text that still parses cannot be recognized.
+ */
+async function readSource(sourceUrl: URL, screenPath: string): Promise<Document> {
+  let sourceText: string | undefined;
+  try {
+    sourceText = await fetchText(sourceUrl);
+  } catch (error) {
+    throw new Error(`Could not load ${screenPath}.`, { cause: error });
+  }
+  if (sourceText === undefined) throw new Error(`Could not load ${screenPath}.`);
+  if (sourceText.trim() === "") throw new Error(`${screenPath} is empty. It may still be being written.`);
+  return new DOMParser().parseFromString(sourceText, "text/html");
 }
 
 function fileNameOf(screenPath: string): string {

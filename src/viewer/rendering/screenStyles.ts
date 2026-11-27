@@ -1,3 +1,4 @@
+import { designPathOf } from "../lib/screenSourceUrl";
 import { resolveCssUrls, type LinkResource } from "./resourceUrls";
 import { rewriteSelector } from "./rewriteSelector";
 
@@ -83,16 +84,28 @@ async function importStyleSheet(
   return processStyleSheet(text, url, [...importChain, url.href], link);
 }
 
-/** Fetches CSS text. A missing stylesheet is skipped, as a browser would skip it. */
+/**
+ * Fetches a design-folder file as text. A file that does not exist gives
+ * `undefined`, so a missing stylesheet is skipped, as a browser skips it.
+ * Any other failure throws: the file exists but could not be read, perhaps
+ * during a save, so the caller keeps what it showed before.
+ */
 export async function fetchText(url: URL): Promise<string | undefined> {
+  const name = designPathOf(url) ?? url.href;
+  let response: Response;
+  let text: string;
   try {
-    const response = await fetch(url);
-    if (response.ok) return await response.text();
-    console.warn(`Access Design could not load ${url.href}: HTTP ${response.status}`);
+    response = await fetch(url);
+    text = await response.text();
   } catch (error) {
-    console.warn(`Access Design could not load ${url.href}:`, error);
+    throw new Error(`Could not load ${name}.`, { cause: error });
   }
-  return undefined;
+  if (response.status === 404) {
+    console.warn(`Access Design could not find ${url.href}`);
+    return undefined;
+  }
+  if (!response.ok) throw new Error(`Could not load ${name}.`, { cause: `HTTP ${response.status}` });
+  return text;
 }
 
 /** Parses CSS with the browser's own parser, in an inert document that loads nothing. */

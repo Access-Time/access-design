@@ -295,3 +295,82 @@ test("keeps the view and a surviving focus, clears a removed focus, and leaves a
   await page.getByRole("toolbar", { name: "Canvas zoom controls" }).getByRole("button", { name: "Fit", exact: true }).click();
   expect(await viewTransform(page)).toBe(fitted);
 });
+
+test("keeps the last valid version while a screen source is empty, as in the middle of a save", async ({
+  page,
+  openDesign,
+}) => {
+  const design = await openDesign({ "screens/saved.html": mobileScreen("Saved", "<h1>Saved content</h1>") });
+  const screen = screenElement(page, "Saved");
+  await expect(screen.getByRole("heading", { name: "Saved content" })).toBeVisible();
+
+  await design.write("screens/saved.html", "");
+
+  await expect(screenDiagnostics(page, "Saved")).toHaveText([
+    "screens/saved.html is empty. It may still be being written.",
+    "Showing the last valid version of this screen.",
+  ]);
+  await expect(screen.getByRole("heading", { name: "Saved content" })).toBeVisible();
+  await expect(screenRows(page)).toHaveText(["Saved"]);
+
+  await design.write("screens/saved.html", mobileScreen("Saved", "<h1>Complete content</h1>"));
+
+  await expect(screen.getByRole("heading", { name: "Complete content" })).toBeVisible();
+  await expect(screenDiagnostics(page, "Saved")).toHaveCount(0);
+});
+
+test("keeps the last valid version while a stylesheet cannot be read, and drops a removed stylesheet", async ({
+  page,
+  openDesign,
+}) => {
+  const design = await openDesign({
+    "screens/styled.html": mobileScreen("Styled", '<h1 class="tone">Styled</h1>').replace(
+      "</head>",
+      '<link rel="stylesheet" href="../theme.css"></head>',
+    ),
+    "theme.css": ".tone { color: rgb(0, 0, 255); }",
+  });
+  const heading = screenElement(page, "Styled").getByRole("heading");
+  await expect(heading).toHaveCSS("color", "rgb(0, 0, 255)");
+
+  await design.chmod("theme.css", 0o000);
+
+  await expect(screenDiagnostics(page, "Styled")).toHaveText([
+    "Could not load theme.css.",
+    "Showing the last valid version of this screen.",
+  ]);
+  await expect(heading).toHaveCSS("color", "rgb(0, 0, 255)");
+
+  await design.chmod("theme.css", 0o644);
+  await design.write("theme.css", ".tone { color: rgb(255, 0, 0); }");
+
+  await expect(heading).toHaveCSS("color", "rgb(255, 0, 0)");
+  await expect(screenDiagnostics(page, "Styled")).toHaveCount(0);
+
+  // A stylesheet that no longer exists is skipped, as a browser skips it.
+  await design.remove("theme.css");
+
+  await expect(heading).toHaveCSS("color", "rgb(0, 0, 0)");
+  await expect(screenDiagnostics(page, "Styled")).toHaveCount(0);
+});
+
+test("keeps pages and screens while a folder cannot be read, then recovers", async ({ page, openDesign }) => {
+  const design = await openDesign({
+    "screens/booking/choose.html": mobileScreen("Choose a space"),
+    "screens/library/foundations.html": mobileScreen("Foundations"),
+  });
+  await expect(page.locator("[data-ad-screen]")).toHaveCount(2);
+
+  await design.chmod("screens/booking", 0o000);
+  // A later change makes the viewer read the folder again while part of it is unreadable.
+  await design.write("screens/library/colors.html", mobileScreen("Colors"));
+  await page.waitForTimeout(500);
+
+  await expect(screenRows(page)).toHaveText(["Choose a space", "Foundations"]);
+  await expect(screenElement(page, "Choose a space").getByRole("heading")).toBeVisible();
+
+  await design.chmod("screens/booking", 0o755);
+
+  await expect(screenRows(page)).toHaveText(["Choose a space", "Colors", "Foundations"]);
+  await expect(page.locator("[data-ad-screen]")).toHaveCount(3);
+});

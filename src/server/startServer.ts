@@ -1,7 +1,7 @@
-import { createReadStream } from "node:fs";
-import { realpath, stat } from "node:fs/promises";
+import { open, realpath, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import path from "node:path";
+import { pipeline } from "node:stream/promises";
 import { designEventsPath, designResourcePrefix, workspaceSnapshotPath } from "../design/snapshot.js";
 import { isMissingPath, readWorkspace } from "../workspace/readWorkspace.js";
 import { startChangeEvents, type ChangeEvents } from "./changeEvents.js";
@@ -116,20 +116,26 @@ async function sendFile(
     sendText(response, 404, "Not found.");
     return;
   }
-  const info = await stat(filePath);
-  response.writeHead(200, {
-    "Content-Type": contentTypeFor(filePath),
-    "Content-Length": info.size,
-    // Design files change while people review them. Never show stale bytes.
-    "Cache-Control": "no-store",
-  });
-  if (request.method === "HEAD") {
-    response.end();
-    return;
+  // Open before the headers, so a file that cannot be read gives an error
+  // status instead of a broken 200 response.
+  const handle = await open(filePath, "r");
+  try {
+    const info = await handle.stat();
+    response.writeHead(200, {
+      "Content-Type": contentTypeFor(filePath),
+      "Content-Length": info.size,
+      // Design files change while people review them. Never show stale bytes.
+      "Cache-Control": "no-store",
+    });
+    if (request.method === "HEAD" || info.size === 0) {
+      response.end();
+      return;
+    }
+    // Send exactly the announced length, even if the file grows during the read.
+    await pipeline(handle.createReadStream({ autoClose: false, start: 0, end: info.size - 1 }), response);
+  } finally {
+    await handle.close();
   }
-  await new Promise<void>((resolve, reject) => {
-    createReadStream(filePath).on("error", reject).pipe(response).on("finish", resolve).on("error", reject);
-  });
 }
 
 async function resolveInside(root: string, encodedPath: string): Promise<string | undefined> {
