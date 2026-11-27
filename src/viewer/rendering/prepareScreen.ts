@@ -1,13 +1,26 @@
 import { focusableSelector, makeInteractionsInert } from "./inertInteractions";
 import { resolveInlineStyleUrls, resolveReference, resolveSrcset, cssString } from "./resourceUrls";
 import { installScreenBaseStyles, screenAttribute } from "./screenBaseStyles";
-import { readScreenMetadata, type ScreenMetadata } from "./screenMetadata";
+import {
+  readScreenMetadata,
+  type PartialScreenSize,
+  type ScreenHead,
+  type ScreenMetadata,
+} from "../../design/screenMetadata";
+import { readAuthoredCssSize } from "./authoredCssSize";
 import { buildScreenStyleSheet, collectScreenCss, fetchText, type CssSource } from "./screenStyles";
 
 /** A screen whose source, styles, and resources are loaded and ready to mount. */
 export interface PreparedScreen extends ScreenMetadata {
-  /** Renders the screen into `host` and returns a function that removes it. */
-  mount(host: HTMLElement): () => void;
+  /** Renders the screen into `host`. */
+  mount(host: HTMLElement): MountedScreen;
+}
+
+export interface MountedScreen {
+  /** The authored CSS root size, read once styles apply. See `readAuthoredCssSize`. */
+  cssSize: PartialScreenSize;
+  /** Removes the screen and its styles from the viewer document. */
+  remove(): void;
 }
 
 /** Elements that would load other documents, run code, or change how the viewer resolves URLs. */
@@ -27,7 +40,7 @@ export async function prepareScreen(sourceUrl: URL, screenPath: string): Promise
   if (sourceText === undefined) throw new Error(`Could not load ${screenPath}.`);
   const source = new DOMParser().parseFromString(sourceText, "text/html");
   const fileName = screenPath.split("/").pop() ?? screenPath;
-  const metadata = readScreenMetadata(source, fileName);
+  const metadata = readScreenMetadata(readScreenHead(source), fileName);
 
   const css = await collectScreenCss(await readCssSources(source, sourceUrl));
   sanitizeAndResolve(source, sourceUrl);
@@ -48,12 +61,26 @@ export async function prepareScreen(sourceUrl: URL, screenPath: string): Promise
       propagateCanvasBackground(screen);
       const restoreInteractions = makeInteractionsInert(screen);
 
-      return () => {
-        restoreInteractions();
-        screen.remove();
-        document.adoptedStyleSheets = document.adoptedStyleSheets.filter((adopted) => adopted !== sheet);
+      return {
+        cssSize: readAuthoredCssSize(screen),
+        remove() {
+          restoreInteractions();
+          screen.remove();
+          document.adoptedStyleSheets = document.adoptedStyleSheets.filter((adopted) => adopted !== sheet);
+        },
       };
     },
+  };
+}
+
+/** Collects the head facts that the shared metadata rules read. */
+function readScreenHead(source: Document): ScreenHead {
+  return {
+    title: source.title,
+    meta: Array.from(source.querySelectorAll("meta[name]"), (meta) => ({
+      name: meta.getAttribute("name") ?? "",
+      content: meta.getAttribute("content"),
+    })),
   };
 }
 

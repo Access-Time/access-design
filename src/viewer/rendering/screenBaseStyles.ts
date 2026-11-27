@@ -8,10 +8,13 @@ export const screenAttribute = "data-ad-screen";
  * - It is the containing block for absolute and fixed elements and clips overflow, like a viewport.
  * - `ad-html` and `ad-body` stand in for `<html>` and `<body>`. The browser's defaults for those
  *   elements are copied in the lowest-priority cascade layer, so any author rule overrides them.
+ * - A real root element always starts a block formatting context, so body margins stay inside it.
+ *   `display: flow-root` gives `ad-html` the same behaviour. An author `html { display: block }`
+ *   would undo it; other author display values (flex, grid) also contain the margins.
  */
 const baseCss = `
 @layer access-design-defaults {
-  [${screenAttribute}] ad-html { display: block; }
+  [${screenAttribute}] ad-html { display: flow-root; }
   [${screenAttribute}] ad-body { display: block; margin: 8px; }
 }
 [${screenAttribute}] {

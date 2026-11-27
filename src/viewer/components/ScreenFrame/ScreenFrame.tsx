@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { resolveScreenSize, type ResolvedScreenSize } from "../../../design/screenMetadata";
 import { designResourcePrefix } from "../../../design/snapshot";
 import { prepareScreen, type PreparedScreen } from "../../rendering";
 
@@ -15,6 +16,7 @@ type FrameState =
 /** Shows one screen at its resolved size, labelled with its name. */
 export function ScreenFrame({ path }: ScreenFrameProps) {
   const [state, setState] = useState<FrameState>({ status: "loading" });
+  const [size, setSize] = useState<ResolvedScreenSize>();
   const hostRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -30,9 +32,12 @@ export function ScreenFrame({ path }: ScreenFrameProps) {
     };
   }, [path]);
 
-  useEffect(() => {
+  // Mount before paint, so the frame never shows at a provisional size.
+  useLayoutEffect(() => {
     if (state.status !== "ready" || !hostRef.current) return;
-    return state.screen.mount(hostRef.current);
+    const mounted = state.screen.mount(hostRef.current);
+    setSize(resolveScreenSize(state.screen.size, mounted.cssSize));
+    return mounted.remove;
   }, [state]);
 
   if (state.status === "failed") {
@@ -52,10 +57,19 @@ export function ScreenFrame({ path }: ScreenFrameProps) {
       </figure>
     );
   }
+  // Until the CSS size is read, metadata and the fallback give a provisional size.
+  const frame = size ?? resolveScreenSize(state.screen.size, {});
   return (
     <figure className="screen-frame">
       <figcaption className="screen-label">{state.screen.name}</figcaption>
-      <div className="screen-host" ref={hostRef} style={{ width: state.screen.width, height: state.screen.height }} />
+      {state.screen.diagnostics.length > 0 && (
+        <ul className="screen-diagnostics" aria-label="Screen diagnostics">
+          {state.screen.diagnostics.map((diagnostic) => (
+            <li key={diagnostic.axis}>{diagnostic.message}</li>
+          ))}
+        </ul>
+      )}
+      <div className="screen-host" ref={hostRef} style={{ width: frame.width, height: frame.height }} />
     </figure>
   );
 }
