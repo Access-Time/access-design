@@ -90,6 +90,20 @@ const screenRows = (page: Page): Locator => navigation(page).locator("button.scr
 const zoomLabel = (page: Page): Locator =>
   page.getByRole("toolbar", { name: "Canvas zoom controls" }).locator(".zoom-label");
 
+const navigationButton = (page: Page, name: string): Locator => navigation(page).getByRole("button", { name, exact: true });
+
+/** The canvas view: the pan and zoom transform of the canvas world. */
+const viewTransform = (page: Page): Promise<string> =>
+  page.locator(".canvas-world").evaluate((world: HTMLElement) => world.style.transform);
+
+/** Pans with the wheel. Unlike a press on the canvas, the wheel keeps the focused screen. */
+async function panBy(page: Page, dx: number, dy: number): Promise<void> {
+  const before = await viewTransform(page);
+  await page.mouse.move(1100, 400);
+  await page.mouse.wheel(-dx, -dy);
+  await expect.poll(() => viewTransform(page)).not.toBe(before);
+}
+
 /** The on-screen box of one screen figure. */
 async function figureBox(page: Page, name: string): Promise<{ x: number; y: number; width: number; height: number }> {
   const box = await screenFigure(page, name).boundingBox();
@@ -230,4 +244,54 @@ test("moves neighbouring screens when a resource changes a screen size, without 
   await expect.poll(async () => (await figureBox(page, "Next")).x).toBeCloseTo(nextBox.x + 200 * scale, 1);
   expect((await figureBox(page, "Sized")).x).toBeCloseTo(sizedBox.x, 3);
   await expect(zoomLabel(page)).toHaveText(zoom ?? "");
+});
+
+test("keeps the view and a surviving focus, clears a removed focus, and leaves a removed page", async ({
+  page,
+  openDesign,
+}) => {
+  const design = await openDesign({
+    "screens/booking/choose.html": mobileScreen("Choose a space"),
+    "screens/booking/reserve.html": mobileScreen("Reserve a desk"),
+    "screens/library/foundations.html": screenHtml({ title: "Foundations", meta: [widthTag("860"), heightTag("760")] }),
+  });
+  await expect(page.locator("[data-ad-screen]")).toHaveCount(3);
+  await navigationButton(page, "Booking, 2 screens").click();
+  await expect(page.locator("[data-ad-screen]")).toHaveCount(2);
+  await navigationButton(page, "Reserve a desk").click();
+  await expect(screenFigure(page, "Reserve a desk")).toHaveAttribute("aria-current", "true");
+  await panBy(page, -30, 20);
+  const view = await viewTransform(page);
+
+  // An edit keeps the focused screen and the view.
+  await design.write("screens/booking/reserve.html", mobileScreen("Reserve a desk", "<h1>Edited</h1>"));
+  await expect(screenElement(page, "Reserve a desk").getByRole("heading", { name: "Edited" })).toBeVisible();
+  // Removing another screen moves the focused screen to the first place, but not the view.
+  await design.remove("screens/booking/choose.html");
+  await expect(screenFigure(page, "Choose a space")).toHaveCount(0);
+  await expect(screenFigure(page, "Reserve a desk")).toHaveAttribute("aria-current", "true");
+  await expect(navigationButton(page, "Reserve a desk")).toHaveAttribute("aria-current", "true");
+  expect(await viewTransform(page)).toBe(view);
+
+  // A removed focused screen loses focus. The view stays, and the chosen page stays while its folder exists.
+  await design.remove("screens/booking/reserve.html");
+  await expect(page.getByRole("status")).toContainText("No screens on this page.");
+  await expect(navigationButton(page, "Booking, 0 screens")).toHaveAttribute("aria-current", "page");
+  expect(await viewTransform(page)).toBe(view);
+  // The focus does not come back with a screen at the same path.
+  await design.write("screens/booking/reserve.html", mobileScreen("Reserve a desk"));
+  await expect(screenFigure(page, "Reserve a desk")).toBeVisible();
+  await expect(screenFigure(page, "Reserve a desk")).not.toHaveAttribute("aria-current", "true");
+  await expect(navigation(page).locator('[aria-current="true"]')).toHaveCount(0);
+  expect(await viewTransform(page)).toBe(view);
+
+  // A removed chosen page returns to All pages and fits, as the prototype does.
+  await design.remove("screens/booking");
+  await expect(navigationButton(page, "All pages, 1 screen")).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("[data-ad-screen]")).toHaveCount(1);
+  await expect(screenFigure(page, "Foundations")).toBeVisible();
+  await expect.poll(() => viewTransform(page)).not.toBe(view);
+  const fitted = await viewTransform(page);
+  await page.getByRole("toolbar", { name: "Canvas zoom controls" }).getByRole("button", { name: "Fit", exact: true }).click();
+  expect(await viewTransform(page)).toBe(fitted);
 });
