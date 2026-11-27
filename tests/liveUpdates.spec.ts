@@ -1,4 +1,5 @@
-import { chmod, mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { expect, test as base, type Locator, type Page } from "@playwright/test";
 import { createDesignFolder, type DesignFiles, type DisposableDesignFolder } from "./support/designFolder.js";
@@ -53,6 +54,28 @@ const test = base.extend<{ openDesign: OpenLiveDesign }>({
     }
   },
 });
+
+const require = createRequire(import.meta.url);
+
+/** Pacifico (SIL OFL 1.1). The Latin file has Latin glyphs; the Cyrillic file has none. */
+const pacifico = (subset: "latin" | "cyrillic"): Promise<Buffer> =>
+  readFile(require.resolve(`@fontsource/pacifico/files/pacifico-${subset}-400-normal.woff2`));
+
+const squareSvg = (size: number): string =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect width="${size}" height="${size}" fill="teal"/></svg>`;
+
+/**
+ * Marks the rendered element of each named screen. A screen that renders again
+ * gets a new element without the mark, so the mark shows which screens stayed.
+ */
+async function markScreens(page: Page, names: string[]): Promise<void> {
+  for (const name of names) {
+    await screenElement(page, name).evaluate((element) => element.setAttribute("data-test-mark", ""));
+  }
+}
+
+const isMarked = (page: Page, name: string): Promise<boolean> =>
+  screenElement(page, name).evaluate((element) => element.hasAttribute("data-test-mark"));
 
 const mobileScreen = (title: string, body = `<h1>${title}</h1>`): string =>
   screenHtml({ title, meta: [widthTag("360"), heightTag("700")], body });
@@ -125,4 +148,86 @@ test("keeps the last valid version while a screen cannot be read, then recovers"
 
   await expect(screen.getByRole("heading", { name: "Updated content" })).toBeVisible();
   await expect(screenDiagnostics(page, "Saved")).toHaveCount(0);
+});
+
+test("updates an edited screen and its name, and leaves other screens mounted", async ({ page, openDesign }) => {
+  const linked = (title: string, body: string): string =>
+    mobileScreen(title, body).replace("</head>", '<link rel="stylesheet" href="../own.css"></head>');
+  const design = await openDesign({
+    "screens/edited.html": linked("First title", '<h1 class="tone">First body</h1>'),
+    "screens/other.html": mobileScreen("Other", "<h1>Other body</h1>"),
+    "own.css": ".tone { color: rgb(0, 0, 255); }",
+  });
+  await expect(screenElement(page, "Other").getByRole("heading")).toBeVisible();
+  await expect(screenElement(page, "First title").getByRole("heading")).toBeVisible();
+  await markScreens(page, ["Other"]);
+
+  await design.write("screens/edited.html", linked("Second title", '<h1 class="tone">Second body</h1>'));
+
+  await expect(screenElement(page, "Second title").getByRole("heading", { name: "Second body" })).toBeVisible();
+  await expect(screenRows(page)).toHaveText(["Second title", "Other"]);
+
+  await design.write("own.css", ".tone { color: rgb(255, 0, 0); }");
+
+  await expect(screenElement(page, "Second title").getByRole("heading")).toHaveCSS("color", "rgb(255, 0, 0)");
+  expect(await isMarked(page, "Other")).toBe(true);
+});
+
+test("shows created and edited images and fonts", async ({ page, openDesign }) => {
+  const design = await openDesign({
+    "screens/assets.html": screenHtml({
+      title: "Assets",
+      meta: [widthTag("600"), heightTag("400")],
+      css: `@font-face { font-family: "Live Script"; src: url("../fonts/script.woff2") format("woff2"); }
+        .probe { font: 32px "Live Script", monospace; white-space: nowrap; }`,
+      body: '<img src="../images/mark.svg" alt="Mark"><span class="probe">Hamburgefonstiv</span>',
+    }),
+    "images/mark.svg": squareSvg(20),
+  });
+  const screen = screenElement(page, "Assets");
+  const image = screen.getByRole("img", { name: "Mark" });
+  const probe = screen.locator(".probe");
+  await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(20);
+  // Without the font file, the fallback font applies.
+  const fallbackWidth = await probe.evaluate((element) => element.getBoundingClientRect().width);
+
+  await design.write("images/mark.svg", squareSvg(40));
+  await design.write("fonts/script.woff2", await pacifico("latin"));
+
+  await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(40);
+  await expect
+    .poll(() => probe.evaluate((element) => element.getBoundingClientRect().width))
+    .not.toBeCloseTo(fallbackWidth, 0);
+
+  // A font file without Latin glyphs leaves the text in the fallback font again.
+  await design.write("fonts/script.woff2", await pacifico("cyrillic"));
+
+  await expect.poll(() => probe.evaluate((element) => element.getBoundingClientRect().width)).toBeCloseTo(fallbackWidth, 0);
+});
+
+test("moves neighbouring screens when a resource changes a screen size, without moving the view", async ({
+  page,
+  openDesign,
+}) => {
+  const design = await openDesign({
+    "screens/a/sized.html": screenHtml({ title: "Sized" }).replace(
+      "</head>",
+      '<link rel="stylesheet" href="../../shared/size.css"></head>',
+    ),
+    "screens/b/next.html": mobileScreen("Next"),
+    "shared/size.css": "body { width: 400px; height: 300px; }",
+  });
+  await expect(screenFigure(page, "Next")).toBeVisible();
+  await expect(screenFigure(page, "Sized").locator("figcaption")).toHaveText("Sized400 × 300");
+  const zoom = await zoomLabel(page).textContent();
+  const scale = (await screenElement(page, "Next").evaluate((element) => element.getBoundingClientRect().width)) / 360;
+  const sizedBox = await figureBox(page, "Sized");
+  const nextBox = await figureBox(page, "Next");
+
+  await design.write("shared/size.css", "body { width: 600px; height: 300px; }");
+
+  await expect(screenFigure(page, "Sized").locator("figcaption")).toHaveText("Sized600 × 300");
+  await expect.poll(async () => (await figureBox(page, "Next")).x).toBeCloseTo(nextBox.x + 200 * scale, 1);
+  expect((await figureBox(page, "Sized")).x).toBeCloseTo(sizedBox.x, 3);
+  await expect(zoomLabel(page)).toHaveText(zoom ?? "");
 });
