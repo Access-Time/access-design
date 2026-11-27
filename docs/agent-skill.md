@@ -48,4 +48,12 @@ A copy keeps the skill available when `node_modules` is removed. A symbolic link
 
 ## Evaluation
 
-Ticket 07 evaluated the skill in a disposable consumer project that installed the package from a packed file. The tasks, logs, and screenshots are in the ticket notes, not in this repository.
+Ticket 07 evaluated the skill in disposable consumer projects that installed the package from a packed file and copied the skill with the steps above. The tasks, logs, and screenshots are in the ticket notes, not in this repository. Results on 2026-11-27 (macOS):
+
+| Environment | Found the skill | Authored and validated | Inspected in the viewer | Applied feedback |
+| --- | --- | --- | --- | --- |
+| Manual, following only `SKILL.md` | Not applicable | Yes, including invalid metadata, a root-relative link, a case mismatch, `100vh`, and a moved screen | Yes, with Playwright | Yes, while the viewer stayed open (visible after 0.2 s, no reload) |
+| Claude Code 2.1.332, `claude -p` | Yes (`.claude/skills/`) | Yes | Yes, with Playwright. It found and fixed a clipped mobile screen. | Yes |
+| Codex CLI 0.172.0, `codex exec -s workspace-write` | Yes (`.agents/skills/`) | Yes | No. The sandbox stopped Chromium (`Permission denied (1100)`). Codex reported that it did not see the result. | Yes, by source edits |
+
+An independent inspection of the Codex result found its desktop footer clipped at the bottom edge, although validation passed. Browser inspection from Codex outside its default macOS sandbox is not verified.

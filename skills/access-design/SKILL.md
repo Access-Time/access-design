@@ -103,7 +103,7 @@ npx --no access-design .design --port 0   # serve the viewer on any free port
 - The viewer resolves each axis separately: metadata, then a definite CSS `width` or `height` on `html`, then on `body`, then the default 1920 × 1080. Content size never sets the frame size.
 - The frame clips content at its edges. It does not scroll or stretch content. For a long page, set the height to the full content height, such as `2400`.
 - The frame is not a browser viewport. `vw`, `vh`, viewport media queries, and container queries without a container resolve against the viewer window. Do not use them to fit the screen. Use pixel sizes, and make full-height layouts as tall as the screen (`height: 900px`).
-- `rem` is always 16px. `html { font-size: ... }` does not change it.
+- `rem` uses the viewer root size of 16px. `html { font-size: ... }` does not change it.
 - Set `body { margin: 0; }`, or the default 8px margin moves the content.
 
 Recommended sizes (any positive size is valid):
@@ -172,7 +172,7 @@ Validation does not check layout, overflow, typography, font or image content, r
 
 ## Inspect in the viewer
 
-Use the browser tool that your environment has, such as Playwright or a built-in browser preview. If there is none, give the URL to the user.
+Use the browser tool that your environment has, such as Playwright or a built-in browser preview. If no browser can start, for example in a sandbox, say that you did not inspect the screens, and give the URL to the user. Validation alone cannot find clipped or overlapping content.
 
 1. Open the viewer URL. The Pages panel lists All pages, each page with its screen count, and the screen rows.
 2. Click a screen row to focus that screen. The row tooltip is the file path. Focus centres the screen at up to 100%; the toolbar shows the zoom. For 100%, use a window larger than the screen, for example 1800 × 1200 for a 1440 × 900 screen.
