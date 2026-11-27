@@ -1,29 +1,29 @@
 {
   "name": "access-design",
   "version": "0.0.0",
-  "private": true,
-  "description": "Render a local .design folder of HTML screens on a browser canvas.",
+  "description": "Let coding agents make quick HTML and CSS designs in your project, and review them on a live local canvas.",
   "type": "module",
   "bin": {
-    "access-design": "./dist/cli/main.js"
+    "access-design": "dist/cli/main.js"
   },
   "files": [
     "dist",
+    "media",
     "skills"
   ],
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "build": "npm run build:viewer && npm run build:node",
+    "build": "pnpm run build:viewer && pnpm run build:node",
     "build:viewer": "vite build",
     "build:node": "tsc -p tsconfig.node.json",
-    "prepack": "npm run build",
+    "prepack": "pnpm run build",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.node.json --noEmit && tsc -p tests/tsconfig.json",
-    "test": "npm run build && playwright test",
+    "test": "pnpm run build && playwright test",
     "test:package": "playwright test -c playwright.package.config.ts",
-    "design": "npm run build && node dist/cli/main.js .design",
-    "design:validate": "npm run build:node && node dist/cli/main.js validate .design",
+    "design": "pnpm run build && node dist/cli/main.js .design",
+    "design:validate": "pnpm run build:node && node dist/cli/main.js validate .design",
     "skill:link": "mkdir -p .claude/skills .agents/skills && ln -sfn ../../skills/access-design .claude/skills/access-design && ln -sfn ../../skills/access-design .agents/skills/access-design"
   },
   "dependencies": {
@@ -42,5 +42,24 @@
     "react-dom": "^19.3.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.0"
-  }
+  },
+  "packageManager": "pnpm@10.34.1",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Access-Time/access-design.git"
+  },
+  "homepage": "https://github.com/Access-Time/access-design#readme",
+  "bugs": {
+    "url": "https://github.com/Access-Time/access-design/issues"
+  },
+  "keywords": [
+    "design",
+    "html",
+    "css",
+    "canvas",
+    "agents",
+    "claude-code",
+    "codex"
+  ]
 }

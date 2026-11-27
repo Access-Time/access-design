@@ -1,9 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// The packed-install test (`npm run test:package`). It packs the package,
-// installs the file in a new consumer project outside this checkout, and drives
-// the installed bin. It is separate from `npm test` because it runs `npm pack`
-// and `npm install`, which take longer and may need the npm registry or cache.
+// The packed-install test (`pnpm run test:package`). It packs the package,
+// installs the file in a new npm consumer project outside this checkout, and
+// drives the installed bin. It is separate from `pnpm test` because it runs
+// `pnpm pack` and `npm install`, which take longer and may need the registry or cache.
 export default defineConfig({
   testDir: "tests/package",
   fullyParallel: false,

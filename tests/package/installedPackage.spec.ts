@@ -10,10 +10,11 @@ import { snapshotTree } from "../support/designFolder.js";
 import { startOtherServer } from "../support/otherServer.js";
 import { runCli, startViewer, type CliLaunch } from "../support/viewerProcess.js";
 
-// The packed-install acceptance test. It packs this checkout with `npm pack`,
+// The packed-install acceptance test. It packs this checkout with `pnpm pack`,
 // installs the package file into a new consumer project in the system temporary
 // folder, and then uses only the installed package: its bin, its skill, and its
-// documentation. Run it with `npm run test:package`.
+// documentation. Run it with `pnpm run test:package`. The consumer project uses
+// npm, because consumers can use any package manager.
 //
 // Set ACCESS_DESIGN_TEST_NODE to a Node.js executable to run the installed CLI
 // with that runtime instead of the one on PATH.
@@ -89,10 +90,10 @@ test.beforeAll(async () => {
   await mkdir(packDir);
   await mkdir(consumerDir);
 
-  // `npm pack` builds first through the prepack script.
-  await run("npm", ["pack", "--pack-destination", packDir], repoDir);
+  // `pnpm pack` builds first through the prepack script.
+  await run("pnpm", ["pack", "--pack-destination", packDir], repoDir);
   const [tarball] = (await readdir(packDir)).filter((name) => name.endsWith(".tgz"));
-  if (!tarball) throw new Error("npm pack made no package file.");
+  if (!tarball) throw new Error("pnpm pack made no package file.");
 
   await run("npm", ["init", "-y"], consumerDir);
   await run("npm", ["install", "--save-dev", "--no-audit", "--no-fund", "--prefer-offline", path.join(packDir, tarball)], consumerDir);
@@ -120,6 +121,7 @@ test("installs the viewer, CLI, skill, and documentation from the package file a
     "dist/viewer/THIRD-PARTY-LICENSES.md",
     "dist/cli/main.js",
     "dist/viewer/index.html",
+    "media/canvas-all-pages.webp",
     "skills/access-design/SKILL.md",
     "skills/access-design/example/.design/screens/sign-in/mobile.html",
     "skills/access-design/example/.design/shared/fonts/OFL.txt",
@@ -176,14 +178,13 @@ test("keeps every documentation link inside the installed package", async () => 
 test("installs the skill with the commands that the skill and the README give", async () => {
   const skill = await readFile(path.join(installedDir, "skills", "access-design", "SKILL.md"), "utf8");
   const readme = await readFile(path.join(installedDir, "README.md"), "utf8");
-  const commands = [...skill.matchAll(/`(mkdir -p \.\w+\/skills && cp -R node_modules\/access-design\/skills\/access-design \.\w+\/skills\/)`/g)].map(
-    (match) => match[1] ?? "",
-  );
-  expect(commands).toHaveLength(2);
-  for (const command of commands) {
-    expect(readme, "the README gives the same install command as the skill").toContain(command);
-    await run("sh", ["-c", command], consumerDir);
-  }
+  const commands = [...skill.matchAll(/`(npx --yes skills add \.\/node_modules\/access-design [^`]+)`/g)].map((match) => match[1] ?? "");
+  expect(commands).toHaveLength(1);
+  const [command = ""] = commands;
+  expect(readme, "the README gives the same install command as the skill").toContain(command);
+  // The skills CLI comes from the npm registry. DO_NOT_TRACK stops its install telemetry.
+  await run("sh", ["-c", command], consumerDir, { ...launch.env, DO_NOT_TRACK: "1" });
+  expect((await lstat(path.join(consumerDir, ".claude", "skills", "access-design"))).isSymbolicLink()).toBe(true);
   for (const agentFolder of [".claude", ".agents"]) {
     expect(await readFile(path.join(consumerDir, agentFolder, "skills", "access-design", "SKILL.md"), "utf8")).toBe(skill);
   }

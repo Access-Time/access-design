@@ -159,9 +159,9 @@ test.describe("the example folder in the viewer", () => {
 });
 
 test("ships the skill and its example folder in the package", async () => {
-  const { stdout } = await promisify(execFile)("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { cwd: repoDir });
-  const packed = JSON.parse(stdout) as { files: { path: string }[] }[];
-  const files = new Set(packed[0]?.files.map((file) => file.path));
+  const { stdout } = await promisify(execFile)("pnpm", ["pack", "--dry-run", "--json", "--config.ignore-scripts=true"], { cwd: repoDir });
+  const packed = JSON.parse(stdout) as { files: { path: string }[] };
+  const files = new Set(packed.files.map((file) => file.path));
   expect(files).toContain("skills/access-design/SKILL.md");
   for (const screen of exampleScreens) expect(files).toContain(`skills/access-design/example/.design/${screen.path}`);
   expect(files).toContain("skills/access-design/example/.design/shared/theme.css");

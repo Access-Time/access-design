@@ -7,11 +7,11 @@ description: Use when creating, editing, or reviewing HTML/CSS design screens in
 
 A design folder (usually `.design/`) holds screens as ordinary HTML and CSS files. The `access-design` command serves a read-only canvas viewer for the folder and validates it. You change designs only by editing files. The viewer follows each saved file.
 
-This skill matches access-design 0.0.0: screen sizing contract version 1 and validation contract version 1.
+This skill ships in the access-design package. It follows screen sizing contract version 1 and validation contract version 1.
 
 ## Commands
 
-Run the package that is installed in the project. `npx --no` never downloads a different package with the same name from the npm registry.
+Run the package that is installed in the project. `npx --no` never downloads a different version from the npm registry.
 
 ```sh
 npx --no access-design validate .design   # check the folder: exit 0 = no errors, 1 = errors, 2 = wrong command or path
@@ -20,7 +20,7 @@ npx --no access-design .design --port 0   # serve the viewer on any free port
 ```
 
 - Both commands only read the folder. They never create or change files.
-- If npx reports that the package is missing, follow [Install or update](#install-or-update). It is not published on the npm registry.
+- If npx reports that the package is missing, follow [Install or update](#install-or-update).
 - The viewer runs until it gets Ctrl+C or SIGTERM. Start it as a background process. Read the URL from its line `Open http://127.0.0.1:<port>/`.
 - A busy port stops the command with a `--port` hint. Reuse the running viewer only if you know that it serves this folder. Otherwise use `--port 0`.
 - Stop each viewer that you started before you finish.
@@ -195,11 +195,6 @@ For scripted checks, each screen is a `figure` whose accessible name is the scre
 
 ## Install or update
 
-The package is not published on the npm registry. Install it from a package file built from the Access Design source.
-
-1. In the Access Design source folder, run `npm ci`, `npm run build`, and `npm pack`. This makes `access-design-<version>.tgz`.
-2. In the project, run `npm install --save-dev <path-to>/access-design-<version>.tgz`.
-3. Copy this skill folder into the project:
-   - Claude Code: `mkdir -p .claude/skills && cp -R node_modules/access-design/skills/access-design .claude/skills/`
-   - Codex: `mkdir -p .agents/skills && cp -R node_modules/access-design/skills/access-design .agents/skills/`
-4. To update, install the new package file, delete the copied skill folder, and copy it again. Claude Code and Codex detect changed skill files. If the skill does not change, start a new session.
+1. In the project, run `npm install --save-dev access-design`. With pnpm, run `pnpm add -D access-design`.
+2. Add this skill from the installed package: `npx --yes skills add ./node_modules/access-design --agent claude-code codex --yes`. This puts the skill in `.agents/skills/access-design` for Codex and links `.claude/skills/access-design` to it for Claude Code.
+3. To update, run `npm install --save-dev access-design@latest`, then run the `skills add` command again. Claude Code and Codex detect changed skill files. If the skill does not change, start a new session.
