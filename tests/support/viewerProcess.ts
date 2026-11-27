@@ -33,14 +33,30 @@ export function runCli(args: string[], cwd: string): Promise<CliResult> {
 export interface RunningViewer {
   url: string;
   output(): string;
-  stop(): Promise<number | null>;
+  /**
+   * Sends `signal` (SIGTERM by default) and resolves with the exit code. A
+   * viewer that has not exited after 5 seconds is killed, and the call rejects.
+   */
+  stop(signal?: NodeJS.Signals): Promise<number | null>;
 }
+
+/**
+ * Viewers that this test worker started and that still run. If the worker
+ * exits early, for example after an interrupted run, it kills them, so no
+ * viewer process outlives the test run.
+ */
+const runningChildren = new Set<ChildProcess>();
+process.on("exit", () => {
+  for (const child of runningChildren) child.kill("SIGKILL");
+});
 
 /** Starts the built CLI on a free loopback port and waits for it to print its URL. */
 export function startViewer(designDir: string, extraArgs: string[] = []): Promise<RunningViewer> {
   const child: ChildProcess = spawn(process.execPath, [cliPath, designDir, "--port", "0", ...extraArgs], {
     cwd: path.dirname(designDir),
   });
+  runningChildren.add(child);
+  child.on("exit", () => runningChildren.delete(child));
   let output = "";
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -52,7 +68,7 @@ export function startViewer(designDir: string, extraArgs: string[] = []): Promis
       const match = /(http:\/\/127\.0\.0\.1:\d+\/)/.exec(output);
       if (match?.[1]) {
         clearTimeout(timer);
-        resolve({ url: match[1], output: () => output, stop: () => stopChild(child) });
+        resolve({ url: match[1], output: () => output, stop: (signal) => stopChild(child, signal) });
       }
     };
     child.stdout?.on("data", onData);
@@ -65,10 +81,19 @@ export function startViewer(designDir: string, extraArgs: string[] = []): Promis
   });
 }
 
-function stopChild(child: ChildProcess): Promise<number | null> {
-  if (child.exitCode !== null) return Promise.resolve(child.exitCode);
-  return new Promise((resolve) => {
-    child.once("exit", (code) => resolve(code));
-    child.kill("SIGTERM");
+const stopTimeoutMilliseconds = 5_000;
+
+function stopChild(child: ChildProcess, signal: NodeJS.Signals = "SIGTERM"): Promise<number | null> {
+  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(child.exitCode);
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      reject(new Error(`The viewer did not exit within ${stopTimeoutMilliseconds} ms after ${signal}.`));
+    }, stopTimeoutMilliseconds);
+    child.once("exit", (code) => {
+      clearTimeout(timer);
+      resolve(code);
+    });
+    child.kill(signal);
   });
 }

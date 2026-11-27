@@ -2,7 +2,7 @@ import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import { createRequire } from "node:module";
 import path from "node:path";
 import { expect, test as base, type Locator, type Page } from "@playwright/test";
-import { createDesignFolder, type DesignFiles, type DisposableDesignFolder } from "./support/designFolder.js";
+import { createDesignFolder, snapshotTree, type DesignFiles, type DisposableDesignFolder } from "./support/designFolder.js";
 import { heightTag, screenDiagnostics, screenElement, screenFigure, screenHtml, widthTag } from "./support/screenSources.js";
 import { startViewer, type RunningViewer } from "./support/viewerProcess.js";
 
@@ -294,6 +294,33 @@ test("keeps the view and a surviving focus, clears a removed focus, and leaves a
   const fitted = await viewTransform(page);
   await page.getByRole("toolbar", { name: "Canvas zoom controls" }).getByRole("button", { name: "Fit", exact: true }).click();
   expect(await viewTransform(page)).toBe(fitted);
+});
+
+test("never changes the design folder while it follows changes", async ({ page, openDesign }) => {
+  const design = await openDesign({
+    "screens/booking/choose.html": mobileScreen("Choose a space").replace(
+      "</head>",
+      '<link rel="stylesheet" href="../../shared/theme.css"></head>',
+    ),
+    "shared/theme.css": "h1 { color: rgb(0, 0, 255); }",
+    "images/mark.svg": squareSvg(20),
+  });
+  await expect(screenFigure(page, "Choose a space")).toBeVisible();
+
+  await design.write("screens/booking/reserve.html", mobileScreen("Reserve a desk"));
+  await design.write("shared/theme.css", "h1 { color: rgb(255, 0, 0); }");
+  await design.move("screens/booking/choose.html", "screens/library/choose.html");
+  await design.write("screens/drafts/empty.html", "");
+  await expect(screenRows(page)).toHaveText(["Reserve a desk", "Empty", "Choose a space"]);
+  await expect(screenElement(page, "Choose a space").getByRole("heading")).toHaveCSS("color", "rgb(255, 0, 0)");
+  const written = await snapshotTree(design.folder.designDir);
+
+  await panBy(page, 80, 40);
+  await navigationButton(page, "Library, 1 screen").click();
+  await navigationButton(page, "Choose a space").click();
+  await page.waitForTimeout(500);
+
+  expect(await snapshotTree(design.folder.designDir)).toEqual(written);
 });
 
 test("keeps the last valid version while a screen source is empty, as in the middle of a save", async ({

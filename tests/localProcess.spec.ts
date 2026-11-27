@@ -37,6 +37,24 @@ test("reports a busy port without disturbing the process that holds it", async (
   }
 });
 
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  test(`stops on ${signal} while a viewer follows live updates`, async ({ page }) => {
+    const folder = await createDesignFolder({ "screens/live.html": "<title>Live</title><p>Live</p>" });
+    try {
+      const viewer = await startViewer(folder.designDir);
+      const connected = page.waitForResponse((response) => response.url().endsWith("/api/events"));
+      await page.goto(viewer.url);
+      await connected;
+      await expect(page.getByRole("figure", { name: "Live" })).toBeVisible();
+
+      // The open change stream and the folder watcher must not keep the process alive.
+      expect(await viewer.stop(signal)).toBe(0);
+    } finally {
+      await folder.dispose();
+    }
+  });
+}
+
 test("serves an existing design folder on a loopback URL and stops cleanly", async () => {
   const folder = await createDesignFolder({ "screens/empty.html": "<title>Empty</title>" });
   try {
