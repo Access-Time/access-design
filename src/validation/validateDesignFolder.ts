@@ -6,7 +6,7 @@ import { readCssFacts, type CssFacts, type CssReference } from "./cssFacts.js";
 import type { Diagnostic, ValidationReport } from "./diagnostics.js";
 import { LocalReferences } from "./localReferences.js";
 import { checkRootSize } from "./rootSize.js";
-import { readScreenDocument, type ResourceReference, type ScreenDocument } from "./screenDocument.js";
+import { readScreenDocument, type ResourceReference, type ScreenDocument, type SourcePosition } from "./screenDocument.js";
 
 const screensFolder = "screens";
 
@@ -85,43 +85,36 @@ class ValidationRun {
     for (const link of document.stylesheetLinks) await this.checkReference(link, screenPath, true);
     for (const reference of document.references) await this.checkReference(reference, screenPath, false);
     for (const css of document.embeddedCss) {
-      const facts = readCssFacts(css.text, {
-        context: css.kind === "style element" ? "stylesheet" : "declarationList",
-        start: css.position,
-        onRoot: css.element === "html" || css.element === "body",
-      });
-      // A `style` attribute is one source position; css-tree positions inside it would be relative to the value.
-      const label = css.kind === "style attribute" ? "style attribute url()" : undefined;
-      await this.checkCss(facts, screenPath, css.kind === "style attribute" ? css.position : undefined, label);
+      if (css.kind === "style element") {
+        await this.checkCss(readCssFacts(css.text, { context: "stylesheet", start: css.position }), screenPath);
+      } else {
+        const onRoot = css.element === "html" || css.element === "body";
+        await this.checkCss(readCssFacts(css.text, { context: "declarationList", onRoot }), screenPath, css.position);
+      }
     }
   }
 
   private async checkStylesheet(stylesheetPath: string): Promise<void> {
     const source = await this.readText(stylesheetPath);
     if (source === undefined) return;
-    const facts = readCssFacts(source, { context: "stylesheet" });
-    await this.checkCss(facts, stylesheetPath);
+    await this.checkCss(readCssFacts(source, { context: "stylesheet" }), stylesheetPath);
   }
 
-  private async checkCss(
-    facts: CssFacts,
-    fromPath: string,
-    fixedPosition?: ResourceReference["position"],
-    urlLabel?: string,
-  ): Promise<void> {
-    const located = (reference: CssReference, label: string): ResourceReference => ({
-      label,
+  /**
+   * Checks CSS references relative to `fromPath`, and screen root sizes.
+   * CSS from a `style` attribute is reported at `styleAttribute`, the attribute's position.
+   */
+  private async checkCss(facts: CssFacts, fromPath: string, styleAttribute?: SourcePosition): Promise<void> {
+    const located = (reference: CssReference): ResourceReference => ({
+      label: styleAttribute ? `style attribute ${reference.label}` : reference.label,
       url: reference.url,
-      position: fixedPosition ?? reference.position,
+      position: styleAttribute ?? reference.position,
     });
-    for (const reference of facts.imports) await this.checkReference(located(reference, "@import"), fromPath, true);
-    for (const reference of facts.urls) {
-      await this.checkReference(located(reference, urlLabel ?? reference.label), fromPath, false);
-    }
+    for (const reference of facts.imports) await this.checkReference(located(reference), fromPath, true);
+    for (const reference of facts.urls) await this.checkReference(located(reference), fromPath, false);
     for (const declaration of facts.rootSizes) {
       const problem = checkRootSize(declaration);
-      if (!problem) continue;
-      this.diagnostics.push({ ...problem, path: fromPath, ...(fixedPosition ?? declaration.position) });
+      if (problem) this.diagnostics.push({ ...problem, path: fromPath, ...(styleAttribute ?? declaration.position) });
     }
   }
 
