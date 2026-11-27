@@ -46,6 +46,8 @@ A copy keeps the skill available when `node_modules` is removed. A symbolic link
 - The viewer shows every example screen with its name and size, loads the shared font and image, and has no failed request.
 - `npm pack` includes the skill and its example folder.
 
+`tests/package/installedPackage.spec.ts` (`npm run test:package`) installs the packed package in a new project and runs the two copy commands of "Install or update" from the installed `SKILL.md`. The package `README.md` must give the same commands.
+
 ## Evaluation
 
 Ticket 07 evaluated the skill in disposable consumer projects that installed the package from a packed file and copied the skill with the steps above. The tasks, logs, and screenshots are in the ticket notes, not in this repository. Results on 2026-11-27 (macOS):

@@ -4,6 +4,22 @@ import { fileURLToPath } from "node:url";
 
 const cliPath = fileURLToPath(new URL("../../dist/cli/main.js", import.meta.url));
 
+/**
+ * Which CLI to run. By default the tests run the source checkout's build with
+ * the test's own Node.js. The packed-install test runs an installed bin instead.
+ */
+export interface CliLaunch {
+  /** An executable, such as `node_modules/.bin/access-design` in a consumer project. */
+  executable: string;
+  /** The environment, for example a PATH that selects another Node.js runtime. */
+  env?: NodeJS.ProcessEnv;
+}
+
+function spawnCli(args: string[], cwd: string, launch: CliLaunch | undefined): ChildProcess {
+  if (launch) return spawn(launch.executable, args, { cwd, env: launch.env ?? process.env });
+  return spawn(process.execPath, [cliPath, ...args], { cwd });
+}
+
 export interface CliResult {
   exitCode: number | null;
   stdout: string;
@@ -11,13 +27,13 @@ export interface CliResult {
 }
 
 /** Runs the built CLI to completion. */
-export function runCli(args: string[], cwd: string): Promise<CliResult> {
+export function runCli(args: string[], cwd: string, launch?: CliLaunch): Promise<CliResult> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [cliPath, ...args], { cwd });
+    const child = spawnCli(args, cwd, launch);
     let stdout = "";
     let stderr = "";
-    child.stdout.on("data", (chunk: Buffer) => (stdout += chunk.toString()));
-    child.stderr.on("data", (chunk: Buffer) => (stderr += chunk.toString()));
+    child.stdout?.on("data", (chunk: Buffer) => (stdout += chunk.toString()));
+    child.stderr?.on("data", (chunk: Buffer) => (stderr += chunk.toString()));
     const timer = setTimeout(() => {
       child.kill("SIGKILL");
       reject(new Error(`CLI did not exit.\nstdout: ${stdout}\nstderr: ${stderr}`));
@@ -51,10 +67,8 @@ process.on("exit", () => {
 });
 
 /** Starts the built CLI on a free loopback port and waits for it to print its URL. */
-export function startViewer(designDir: string, extraArgs: string[] = []): Promise<RunningViewer> {
-  const child: ChildProcess = spawn(process.execPath, [cliPath, designDir, "--port", "0", ...extraArgs], {
-    cwd: path.dirname(designDir),
-  });
+export function startViewer(designDir: string, extraArgs: string[] = [], launch?: CliLaunch): Promise<RunningViewer> {
+  const child = spawnCli([designDir, "--port", "0", ...extraArgs], path.dirname(designDir), launch);
   runningChildren.add(child);
   child.on("exit", () => runningChildren.delete(child));
   let output = "";

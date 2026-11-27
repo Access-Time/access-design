@@ -43,7 +43,7 @@ A stylesheet or `@import` that does not exist (404) is skipped, as a browser ski
 
 The Playwright suite runs `npm test`. It starts the built CLI against a disposable design folder and drives Chromium. It verifies these results:
 
-- A missing folder gives a nonzero exit and a clear message, and no files are created. A busy port gives a nonzero exit with a `--port` hint and leaves the other process running. An existing folder is served on a loopback URL and the process stops cleanly.
+- A missing folder gives a nonzero exit and a clear message, and no files are created. A busy port gives a nonzero exit with a `--port` hint and leaves the other process running. This includes a program that listens on all interfaces: on macOS, Node.js could otherwise bind 127.0.0.1 beside it and take its loopback connections, so the CLI first checks whether the loopback port accepts connections. An existing folder is served on a loopback URL and the process stops cleanly.
 - The title, explicit dimensions, linked CSS, `@import`, a local image (as `<img>` and as a CSS background), and a local WOFF2 font all work. No request fails. A conflicting `workspace.json` is ignored and never requested.
 - **Fidelity:** element boxes and computed styles (font, size, colour, margins, padding, outline, background, box sizing) match the same file opened directly in the browser at the frame size. This includes `rem` and `em` sizes and font-size inheritance from browser defaults.
 - **Isolation:** broad screen rules (`*`, `html`, `body`, `div`, `figure`, `figcaption`, …) do not change the viewer label or the viewer background. Viewer styles do not change the screen, as the fidelity comparison shows.

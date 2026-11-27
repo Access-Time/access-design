@@ -4,6 +4,8 @@ import { defineConfig, devices } from "@playwright/test";
 // the real CLI against a disposable design folder.
 export default defineConfig({
   testDir: "tests",
+  // The packed-install test has its own command: `npm run test:package`.
+  testIgnore: "package/**",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   reporter: "list",

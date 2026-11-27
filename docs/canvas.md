@@ -58,7 +58,7 @@ Requests 1–3 wait until every shown screen is mounted and has its final size. 
 ## Verification
 
 - `tests/canvas.spec.ts` covers Fit, pan by background and by screen body, zoom limits, the zoom centre, the panel toggle, focus geometry, Escape and press clearing, wheel and keyboard pan, internal hit testing after gestures, and unchanged design-folder bytes.
-- `tests/visualMatch.spec.ts` opens the frozen prototype (from a file URL) and the viewer on the HTML-only comparison fixture ([tests/fixtures/comparison](../tests/fixtures/comparison/README.md)). Viewport 1358 × 1318 (the size of `overview.png`), device pixel ratio 2, the same system fonts, and the same panel state. In each state, the same action runs in both pages. The test then checks:
+- `tests/visualMatch.spec.ts` opens the frozen prototype (from a file URL) and the viewer on the HTML-only comparison fixture (`tests/fixtures/comparison/` in the source repository). Viewport 1358 × 1318 (the size of `overview.png`), device pixel ratio 2, the same system fonts, and the same panel state. In each state, the same action runs in both pages. The test then checks:
   - Text, on-screen box, and 35 computed style properties of every chrome element must be equal: panel, rows, icons, counts, toolbar, labels, frames, and frame bodies.
   - Whole-window screenshots must match: at most 20 pixels with a channel difference above 16. All measured states had 0 such pixels; the largest difference was 10.
   - States: first Fit, a page chosen, a screen on another page focused, panel closed, Fit with the panel closed, zoomed and panned, a hovered row, a hovered toolbar button, and the empty-page message.
