@@ -1,4 +1,4 @@
-import { mkdir, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { createDesignFolder, snapshotTree, type DesignFiles } from "./support/designFolder.js";
@@ -253,6 +253,66 @@ test("passes with warnings only", async () => {
 
   expect(result.exitCode).toBe(0);
   expect(result.stdout).toContain("Checked 1 screen and 0 stylesheets in .design: 0 errors, 1 warning.");
+});
+
+test("warns when a screen has no doctype and would render in quirks mode on its own", async () => {
+  const result = await validate({
+    "screens/quirks.html": "<html><head><title>Quirks</title></head><body><p>Hi</p></body></html>",
+  });
+
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toContain(
+    `screens/quirks.html:1:1: warning quirks-mode: The screen has no <!doctype html>, so it renders in quirks mode when opened on its own but in standards mode in the viewer. Start the file with <!doctype html>.`,
+  );
+});
+
+test("reports files that cannot be read", async () => {
+  test.skip(process.getuid?.() === 0, "Permission checks do not apply to the root user.");
+  const folder = await createDesignFolder({
+    "screens/locked.html": screenHtml({ title: "Locked" }),
+    "screens/open.html": screenHtml({ title: "Open", meta: [widthTag("wide")] }),
+  });
+  const locked = path.join(folder.designDir, "screens", "locked.html");
+  try {
+    await chmod(locked, 0o000);
+    const result = await runCli(["validate", ".design"], folder.projectDir);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toContain(
+      "screens/locked.html: error unreadable-path: The file cannot be read (EACCES). Check its permissions.",
+    );
+    expect(result.stdout).toContain("screens/open.html:6:3: error invalid-dimension-metadata:");
+  } finally {
+    await chmod(locked, 0o644);
+    await folder.dispose();
+  }
+});
+
+test("reports command usage errors with exit code 2", async () => {
+  const extra = await validate({ "screens/a.html": screenHtml() }, ["validate", ".design", "other"]);
+  expect(extra.exitCode).toBe(2);
+  expect(extra.stderr).toContain("Give one design folder only.");
+
+  const unknown = await validate({ "screens/a.html": screenHtml() }, ["validate", "--fix"]);
+  expect(unknown.exitCode).toBe(2);
+  expect(unknown.stderr).toContain("access-design validate [design-folder]");
+
+  const file = await validate({ "screens/a.html": screenHtml() }, ["validate", ".design/screens/a.html"]);
+  expect(file.exitCode).toBe(2);
+  expect(file.stderr).toContain("The design folder path is not a folder:");
+});
+
+test("reads <noscript> content as the viewer's DOMParser does", async () => {
+  const result = await validate({
+    "screens/home.html": `<!doctype html>
+<html><head><title>Home</title><noscript><link rel="stylesheet" href="../missing.css"></noscript></head>
+<body><noscript><img src="../removed.png" alt=""></noscript></body></html>`,
+  });
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout.split("\n").filter((line) => line.includes(" error "))).toEqual([
+    `screens/home.html:2:65: error missing-resource: The <link href> reference "../missing.css" resolves to missing.css, which does not exist.`,
+  ]);
 });
 
 test("accepts an empty screens folder and empty page folders, and defaults to ./.design", async () => {

@@ -33,13 +33,18 @@ class ValidationRun {
 
   async validate(): Promise<ValidationReport> {
     await this.checkScreensFolder();
-    const snapshot = await readWorkspace(this.designDir);
-    for (const screen of snapshot.screens) await this.checkScreen(screen.path);
+    let screens: string[] = [];
+    try {
+      screens = (await readWorkspace(this.designDir)).screens.map((screen) => screen.path);
+    } catch (error) {
+      this.reportUnreadable(screensFolder, error, "folder");
+    }
+    for (const screen of screens) await this.checkScreen(screen);
     for (let next = this.pendingStylesheets.shift(); next !== undefined; next = this.pendingStylesheets.shift()) {
       await this.checkStylesheet(next);
     }
     return {
-      screens: snapshot.screens.length,
+      screens: screens.length,
       stylesheets: this.stylesheets.size,
       diagnostics: sortDiagnostics(this.diagnostics),
     };
@@ -62,8 +67,21 @@ class ValidationRun {
   }
 
   private async checkScreen(screenPath: string): Promise<void> {
-    const document = readScreenDocument(await this.readText(screenPath));
+    const source = await this.readText(screenPath);
+    if (source === undefined) return;
+    const document = readScreenDocument(source);
     this.checkMetadata(screenPath, document);
+    if (document.quirksMode) {
+      this.diagnostics.push({
+        severity: "warning",
+        code: "quirks-mode",
+        path: screenPath,
+        line: 1,
+        column: 1,
+        message:
+          "The screen has no <!doctype html>, so it renders in quirks mode when opened on its own but in standards mode in the viewer. Start the file with <!doctype html>.",
+      });
+    }
     for (const link of document.stylesheetLinks) await this.checkReference(link, screenPath, true);
     for (const reference of document.references) await this.checkReference(reference, screenPath, false);
     for (const css of document.embeddedCss) {
@@ -79,7 +97,9 @@ class ValidationRun {
   }
 
   private async checkStylesheet(stylesheetPath: string): Promise<void> {
-    const facts = readCssFacts(await this.readText(stylesheetPath), { context: "stylesheet" });
+    const source = await this.readText(stylesheetPath);
+    if (source === undefined) return;
+    const facts = readCssFacts(source, { context: "stylesheet" });
     await this.checkCss(facts, stylesheetPath);
   }
 
@@ -140,9 +160,30 @@ class ValidationRun {
     }
   }
 
-  /** Decodes as UTF-8, as the viewer does for served HTML and CSS. */
-  private async readText(relativePath: string): Promise<string> {
-    return new TextDecoder().decode(await readFile(path.join(this.designDir, relativePath)));
+  /** Decodes as UTF-8, as the viewer does for served HTML and CSS. Reports a file that cannot be read. */
+  private async readText(relativePath: string): Promise<string | undefined> {
+    try {
+      return new TextDecoder().decode(await readFile(path.join(this.designDir, relativePath)));
+    } catch (error) {
+      this.reportUnreadable(relativePath, error, "file");
+      return undefined;
+    }
+  }
+
+  private reportUnreadable(fallbackPath: string, error: unknown, kind: "file" | "folder"): void {
+    const code = error instanceof Error && "code" in error && typeof error.code === "string" ? error.code : undefined;
+    // Node.js errors name the absolute path. Report it relative to the design folder instead.
+    const failedPath =
+      error instanceof Error && "path" in error && typeof error.path === "string"
+        ? path.relative(this.designDir, error.path).split(path.sep).join("/")
+        : fallbackPath;
+    const isFolder = kind === "folder" || (error instanceof Error && "syscall" in error && error.syscall === "scandir");
+    this.diagnostics.push({
+      severity: "error",
+      code: "unreadable-path",
+      path: failedPath || fallbackPath,
+      message: `The ${isFolder ? "folder" : "file"} cannot be read${code ? ` (${code})` : ""}. Check its permissions.`,
+    });
   }
 }
 

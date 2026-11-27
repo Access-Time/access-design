@@ -42,6 +42,8 @@ export interface ScreenDocument {
   embeddedCss: EmbeddedCss[];
   /** URLs in HTML attributes of rendered elements, other than stylesheet links. */
   references: ResourceReference[];
+  /** True when the source has no standards-mode doctype. The viewer always renders in standards mode. */
+  quirksMode: boolean;
 }
 
 /**
@@ -87,6 +89,7 @@ export function readScreenDocument(source: string): ScreenDocument {
     stylesheetLinks: [],
     embeddedCss: [],
     references: [],
+    quirksMode: document.mode !== htmlSpec.DOCUMENT_MODE.NO_QUIRKS,
   };
   let title: string | undefined;
 
