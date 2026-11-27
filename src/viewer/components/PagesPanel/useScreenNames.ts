@@ -1,36 +1,55 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { readScreenMetadata } from "../../../design/screenMetadata";
 import type { ScreenRecord } from "../../../design/snapshot";
+import type { SubscribeToChanges } from "../../hooks/useDesignChanges";
+import { changeAffects } from "../../lib/designChanges";
 import { screenSourceUrl } from "../../lib/screenSourceUrl";
 import { loadScreenMetadata } from "../../rendering";
 
 /**
  * Returns the name of every screen, read from its title with the filename as
  * the fallback. Navigation lists screens that the canvas does not render, so
- * it reads their names itself. A screen keeps its filename name until its
- * source loads, and keeps its last name if a later read fails.
+ * it reads their names itself. A name is read when its screen appears and
+ * again when a change touches its source. A screen keeps its filename name
+ * until its source loads, and keeps its last name if a later read fails.
  */
-export function useScreenNames(screens: readonly ScreenRecord[], revision: number): ReadonlyMap<string, string> {
+export function useScreenNames(screens: readonly ScreenRecord[], subscribe: SubscribeToChanges): ReadonlyMap<string, string> {
   const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
+  /** The newest read of each listed screen. Older reads that finish later are ignored. */
+  const reads = useRef(new Map<string, number>());
+  const nextRead = useRef(0);
+  const readName = useRef<(path: string) => void>(() => undefined);
+  readName.current = (path) => {
+    const id = ++nextRead.current;
+    reads.current.set(path, id);
+    loadScreenMetadata(screenSourceUrl(path), path).then(
+      ({ name }) => {
+        if (reads.current.get(path) !== id) return;
+        setNames((previous) => (previous.get(path) === name ? previous : new Map(previous).set(path, name)));
+      },
+      () => undefined,
+    );
+  };
 
+  // Read the names of new screens. Forget screens that are gone, so a screen
+  // that comes back later is read again.
   useEffect(() => {
-    let current = true;
-    for (const screen of screens) {
-      loadScreenMetadata(screenSourceUrl(screen.path), screen.path).then(
-        ({ name }) => {
-          if (!current) return;
-          setNames((previous) => {
-            if (previous.get(screen.path) === name) return previous;
-            return new Map(previous).set(screen.path, name);
-          });
-        },
-        () => undefined,
-      );
-    }
-    return () => {
-      current = false;
-    };
-  }, [screens, revision]);
+    const listed = new Set(screens.map((screen) => screen.path));
+    for (const path of [...reads.current.keys()]) if (!listed.has(path)) reads.current.delete(path);
+    for (const path of listed) if (!reads.current.has(path)) readName.current(path);
+    setNames((previous) => {
+      if ([...previous.keys()].every((path) => listed.has(path))) return previous;
+      return new Map([...previous].filter(([path]) => listed.has(path)));
+    });
+  }, [screens]);
+
+  useEffect(
+    () =>
+      subscribe((changes) => {
+        for (const path of [...reads.current.keys()]) if (changeAffects(changes, [path])) readName.current(path);
+      }),
+    [subscribe],
+  );
 
   return names;
 }

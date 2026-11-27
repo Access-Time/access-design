@@ -1,59 +1,59 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { isInPage } from "../../../design/pages";
+import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
+import { isInPage, screensFolder } from "../../../design/pages";
 import { workspaceSnapshotPath, type ScreenRecord, type WorkspaceSnapshot } from "../../../design/snapshot";
-import { useDesignRevision } from "../../hooks/useDesignRevision";
-import { Canvas, type CanvasMessage, type ViewRequest } from "../Canvas";
+import { useDesignChanges } from "../../hooks/useDesignChanges";
+import { changeAffects } from "../../lib/designChanges";
+import { Canvas, type CanvasMessage } from "../Canvas";
 import { PagesPanel } from "../PagesPanel";
-
-type LoadState = { status: "loading" } | { status: "ready"; snapshot: WorkspaceSnapshot } | { status: "failed"; message: string };
+import { initialViewerState, viewerReducer, type ViewerState } from "./viewerState";
 
 export function App() {
-  const [state, setState] = useState<LoadState>({ status: "loading" });
-  /** The chosen page path, or `null` for All pages. */
-  const [selectedPage, setSelectedPage] = useState<string | null>(null);
-  const [focusedScreen, setFocusedScreen] = useState<string | null>(null);
-  /** The first request fits the screens once they are sized. Every page or screen choice makes a new one. */
-  const [viewRequest, setViewRequest] = useState<ViewRequest>({ id: 0, kind: "fit" });
+  const [state, dispatch] = useReducer(viewerReducer, initialViewerState);
   const [panelOpen, setPanelOpen] = useState(true);
-  const revision = useDesignRevision();
+  const changes = useDesignChanges();
+  const { connected, subscribe } = changes;
 
+  // Read the folder once the change stream is open, and again after each change
+  // below `screens/`. Only the newest read is applied.
   useEffect(() => {
-    let current = true;
-    loadSnapshot().then(
-      (snapshot) => current && setState({ status: "ready", snapshot }),
-      (error: unknown) =>
-        current && setState({ status: "failed", message: error instanceof Error ? error.message : String(error) }),
-    );
-    return () => {
-      current = false;
+    if (!connected) return;
+    let active = true;
+    let latest = 0;
+    const load = (): void => {
+      const id = ++latest;
+      const isCurrent = (): boolean => active && id === latest;
+      loadSnapshot().then(
+        (snapshot) => isCurrent() && dispatch({ type: "snapshotLoaded", snapshot }),
+        (error: unknown) =>
+          isCurrent() && dispatch({ type: "snapshotFailed", message: error instanceof Error ? error.message : String(error) }),
+      );
     };
-  }, []);
+    load();
+    const unsubscribe = subscribe((changed) => {
+      if (changeAffects(changed, [screensFolder])) load();
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [connected, subscribe]);
 
-  const snapshot = state.status === "ready" ? state.snapshot : undefined;
+  const { snapshot, selectedPage, focusedScreen, viewRequest } = state;
   const shownScreens = useMemo(
     () => snapshot?.screens.filter((screen) => selectedPage === null || isInPage(screen.page, selectedPage)) ?? [],
     [snapshot, selectedPage],
   );
 
-  const selectPage = (page: string | null): void => {
-    setSelectedPage(page);
-    setFocusedScreen(null);
-    setViewRequest((previous) => ({ id: previous.id + 1, kind: "fit" }));
-  };
-  const focusScreen = (screen: ScreenRecord): void => {
-    // A screen outside the chosen page shows with its own page.
-    if (selectedPage !== null && !isInPage(screen.page, selectedPage)) setSelectedPage(screen.page);
-    setFocusedScreen(screen.path);
-    setViewRequest((previous) => ({ id: previous.id + 1, kind: "focus", path: screen.path }));
-  };
-  const clearFocus = useCallback(() => setFocusedScreen(null), []);
+  const selectPage = (page: string | null): void => dispatch({ type: "selectPage", page });
+  const focusScreen = (screen: ScreenRecord): void => dispatch({ type: "focusScreen", screen });
+  const clearFocus = useCallback(() => dispatch({ type: "clearFocus" }), []);
 
   return (
     <div className="surface">
       {snapshot && (
         <PagesPanel
           snapshot={snapshot}
-          revision={revision}
+          subscribe={subscribe}
           selectedPage={selectedPage}
           focusedScreen={focusedScreen}
           open={panelOpen}
@@ -64,7 +64,7 @@ export function App() {
       )}
       <Canvas
         screens={shownScreens}
-        revision={revision}
+        subscribe={subscribe}
         focusedScreen={focusedScreen}
         viewRequest={viewRequest}
         panelOpen={panelOpen}
@@ -76,9 +76,9 @@ export function App() {
   );
 }
 
-function canvasMessage(state: LoadState, shownScreens: readonly ScreenRecord[]): CanvasMessage | undefined {
-  if (state.status === "failed") return { title: state.message, alert: true };
-  if (state.status !== "ready" || shownScreens.length > 0) return undefined;
+function canvasMessage(state: ViewerState, shownScreens: readonly ScreenRecord[]): CanvasMessage | undefined {
+  if (!state.snapshot) return state.loadError === undefined ? undefined : { title: state.loadError, alert: true };
+  if (shownScreens.length > 0) return undefined;
   if (state.snapshot.screens.length === 0) {
     return { title: "No HTML screens found.", detail: "Add an HTML file to the screens folder to see it here." };
   }

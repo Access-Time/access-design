@@ -15,9 +15,9 @@ export function startChangeEvents(designRoot: string): ChangeEvents {
 
   const watcher = watchDesignFolder(
     designRoot,
-    () => {
+    (paths) => {
       revision += 1;
-      const change: DesignChange = { revision };
+      const change: DesignChange = { revision, paths: paths ?? null };
       for (const client of clients) client.write(`data: ${JSON.stringify(change)}\n\n`);
     },
     (error) => console.error(`access-design: live updates stopped: ${error.message}`),
@@ -34,8 +34,11 @@ export function startChangeEvents(designRoot: string): ChangeEvents {
         response.end();
         return;
       }
-      // An initial comment opens the stream at once in every browser.
-      response.write(": connected\n\n");
+      // The first message opens the stream at once and tells the viewer the
+      // current revision. A viewer that reconnects with another revision has
+      // missed changes and reads everything again.
+      const hello: DesignChange = { revision };
+      response.write(`data: ${JSON.stringify(hello)}\n\n`);
       clients.add(response);
       request.on("close", () => clients.delete(response));
     },

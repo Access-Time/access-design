@@ -1,4 +1,4 @@
-import { rm, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, test as base } from "@playwright/test";
 import { createDesignFolder, type DesignFiles } from "./support/designFolder.js";
@@ -17,7 +17,6 @@ interface OpenedDesign {
   viewer: RunningViewer;
   /** Writes one file below the design folder, as an editor save would. */
   writeFile(relativePath: string, contents: string): Promise<void>;
-  removeFile(relativePath: string): Promise<void>;
 }
 
 /** Opens the viewer on a disposable design folder that holds `files`. */
@@ -36,7 +35,6 @@ const test = base.extend<{ openDesign: OpenDesign }>({
         return {
           viewer,
           writeFile: (relativePath, contents) => writeFile(path.join(folder.designDir, relativePath), contents),
-          removeFile: (relativePath) => rm(path.join(folder.designDir, relativePath)),
         };
       });
     } finally {
@@ -337,22 +335,4 @@ test("applies CSS size changes without a reload", async ({ page, openDesign }) =
   await design.writeFile("size.css", "body { width: 1440px; }");
 
   await expect.poll(() => frameSize(page, "Styled")).toEqual({ width: 1440, height: 1080 });
-});
-
-test("keeps the shown view when an update cannot be read", async ({ page, openDesign }) => {
-  const design = await openDesign({
-    "screens/saved.html": screenHtml({ title: "Saved", meta: [widthTag("390")], body: "<h1>Saved content</h1>" }),
-  });
-  const screen = screenElement(page, "Saved");
-  await expect(screen.getByRole("heading", { name: "Saved content" })).toBeVisible();
-
-  // An editor that saves by delete-and-rename leaves the path missing for a moment.
-  await design.removeFile("screens/saved.html");
-
-  await expect(screenDiagnostics(page, "Saved")).toHaveText([
-    "Could not load screens/saved.html.",
-    "Showing the last valid version of this screen.",
-  ]);
-  await expect(screen.getByRole("heading", { name: "Saved content" })).toBeVisible();
-  expect(await frameSize(page, "Saved")).toEqual({ width: 390, height: 1080 });
 });

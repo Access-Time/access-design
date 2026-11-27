@@ -1,4 +1,4 @@
-import { resolveCssUrls } from "./resourceUrls";
+import { resolveCssUrls, type LinkResource } from "./resourceUrls";
 import { rewriteSelector } from "./rewriteSelector";
 
 /** CSS collected from one screen, split by where it must live in the viewer document. */
@@ -19,11 +19,14 @@ export interface CssSource {
 
 const maxImportDepth = 8;
 
-/** Parses and rewrites screen CSS. Linked `@import` sheets are fetched and inlined in order. */
-export async function collectScreenCss(sources: CssSource[]): Promise<ScreenCss> {
+/**
+ * Parses and rewrites screen CSS. Linked `@import` sheets are fetched and
+ * inlined in order. Every `@import` and `url()` reference passes through `link`.
+ */
+export async function collectScreenCss(sources: CssSource[], link: LinkResource): Promise<ScreenCss> {
   const result: ScreenCss = { global: [], scoped: [] };
   for (const source of sources) {
-    const css = await processStyleSheet(source.text, source.baseUrl, [source.baseUrl.href]);
+    const css = await processStyleSheet(source.text, source.baseUrl, [source.baseUrl.href], link);
     result.global.push(...css.global);
     result.scoped.push(wrapScoped(css.scoped, { media: source.media }));
   }
@@ -35,11 +38,16 @@ export function buildScreenStyleSheet(css: ScreenCss, screenSelector: string): s
   return `${css.global.join("\n")}\n@scope (${screenSelector}) {\n${css.scoped.join("\n")}\n}\n`;
 }
 
-async function processStyleSheet(text: string, baseUrl: URL, importChain: string[]): Promise<ScreenCss> {
+async function processStyleSheet(
+  text: string,
+  baseUrl: URL,
+  importChain: string[],
+  link: LinkResource,
+): Promise<ScreenCss> {
   const result: ScreenCss = { global: [], scoped: [] };
   for (const rule of Array.from(parseCss(text).cssRules)) {
     if (rule instanceof CSSImportRule) {
-      const imported = await importStyleSheet(rule, baseUrl, importChain);
+      const imported = await importStyleSheet(rule, baseUrl, importChain, link);
       if (!imported) continue;
       result.global.push(...imported.global);
       result.scoped.push(
@@ -50,24 +58,29 @@ async function processStyleSheet(text: string, baseUrl: URL, importChain: string
         }),
       );
     } else if (isDocumentWideRule(rule)) {
-      result.global.push(resolveCssUrls(rule.cssText, baseUrl));
+      result.global.push(resolveCssUrls(rule.cssText, baseUrl, link));
     } else {
       rewriteSelectors(rule);
-      result.scoped.push(resolveCssUrls(rule.cssText, baseUrl));
+      result.scoped.push(resolveCssUrls(rule.cssText, baseUrl, link));
     }
   }
   return result;
 }
 
-async function importStyleSheet(rule: CSSImportRule, baseUrl: URL, importChain: string[]): Promise<ScreenCss | undefined> {
-  const url = new URL(rule.href, baseUrl);
+async function importStyleSheet(
+  rule: CSSImportRule,
+  baseUrl: URL,
+  importChain: string[],
+  link: LinkResource,
+): Promise<ScreenCss | undefined> {
+  const url = new URL(link(new URL(rule.href, baseUrl)));
   if (importChain.includes(url.href) || importChain.length > maxImportDepth) {
     console.warn(`Access Design skipped a circular or too deep @import: ${url.href}`);
     return undefined;
   }
   const text = await fetchText(url);
   if (text === undefined) return undefined;
-  return processStyleSheet(text, url, [...importChain, url.href]);
+  return processStyleSheet(text, url, [...importChain, url.href], link);
 }
 
 /** Fetches CSS text. A missing stylesheet is skipped, as a browser would skip it. */

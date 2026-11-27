@@ -1,5 +1,6 @@
 import { focusableSelector, makeInteractionsInert } from "./inertInteractions";
-import { resolveInlineStyleUrls, resolveReference, resolveSrcset, cssString } from "./resourceUrls";
+import { designPathOf } from "../lib/screenSourceUrl";
+import { resolveInlineStyleUrls, resolveReference, resolveSrcset, cssString, type LinkResource } from "./resourceUrls";
 import { installScreenBaseStyles, screenAttribute } from "./screenBaseStyles";
 import {
   readScreenMetadata,
@@ -13,6 +14,13 @@ import { buildScreenStyleSheet, collectScreenCss, fetchText, type CssSource } fr
 
 /** A screen whose source, styles, and resources are loaded and ready to mount. */
 export interface PreparedScreen extends ScreenMetadata {
+  /**
+   * Design-folder paths that this version was built from: the HTML source and
+   * every stylesheet, image, font, and other resource it references, including
+   * references to files that do not exist yet. A change to one of them makes
+   * the version out of date.
+   */
+  dependencies: ReadonlySet<string>;
   /** Renders the screen into `host`. */
   mount(host: HTMLElement): MountedScreen;
 }
@@ -41,11 +49,18 @@ export async function prepareScreen(sourceUrl: URL, screenPath: string): Promise
   const source = new DOMParser().parseFromString(sourceText, "text/html");
   const metadata = readScreenMetadata(readScreenHead(source), fileNameOf(screenPath));
 
-  const css = await collectScreenCss(await readCssSources(source, sourceUrl));
-  sanitizeAndResolve(source, sourceUrl);
+  const dependencies = new Set([screenPath]);
+  const link: LinkResource = (url) => {
+    const dependency = designPathOf(url);
+    if (dependency !== undefined) dependencies.add(dependency);
+    return url.href;
+  };
+  const css = await collectScreenCss(await readCssSources(source, sourceUrl, link), link);
+  sanitizeAndResolve(source, sourceUrl, link);
 
   return {
     ...metadata,
+    dependencies,
     mount(host) {
       installScreenBaseStyles();
       const screen = document.createElement("div");
@@ -100,7 +115,7 @@ function readScreenHead(source: Document): ScreenHead {
 }
 
 /** Collects `<link rel="stylesheet">` and `<style>` sources in document order. */
-async function readCssSources(source: Document, sourceUrl: URL): Promise<CssSource[]> {
+async function readCssSources(source: Document, sourceUrl: URL, link: LinkResource): Promise<CssSource[]> {
   const sources: CssSource[] = [];
   for (const element of Array.from(source.querySelectorAll("link, style"))) {
     const media = element.getAttribute("media")?.trim() || undefined;
@@ -112,15 +127,21 @@ async function readCssSources(source: Document, sourceUrl: URL): Promise<CssSour
     const rel = element.relList;
     const href = element.getAttribute("href");
     if (!rel.contains("stylesheet") || rel.contains("alternate") || element.disabled || !href) continue;
-    const url = new URL(href, sourceUrl);
+    const url = new URL(link(new URL(href, sourceUrl)));
     const text = await fetchText(url);
     if (text !== undefined) sources.push({ text, baseUrl: url, media });
   }
   return sources;
 }
 
-/** Removes active content and resolves relative references against the source file. */
-function sanitizeAndResolve(source: Document, sourceUrl: URL): void {
+/** Attributes that navigate or describe rather than load a resource. */
+const navigationAttributes = ["action", "formaction", "cite", "longdesc"];
+
+/**
+ * Removes active content and resolves relative references against the source
+ * file. References that the copy loads pass through `link`.
+ */
+function sanitizeAndResolve(source: Document, sourceUrl: URL, link: LinkResource): void {
   for (const element of Array.from(source.querySelectorAll(removedElements))) element.remove();
 
   for (const element of Array.from(source.querySelectorAll("*"))) {
@@ -131,17 +152,24 @@ function sanitizeAndResolve(source: Document, sourceUrl: URL): void {
         element.removeAttribute(attribute.name);
       } else if (urlAttributes.includes(name)) {
         if (/^\s*javascript:/i.test(value)) element.removeAttribute(attribute.name);
-        else element.setAttribute(attribute.name, resolveReference(value, sourceUrl));
+        else element.setAttribute(attribute.name, resolveReference(value, sourceUrl, loads(element, name) ? link : undefined));
       } else if (srcsetAttributes.includes(name)) {
-        element.setAttribute(attribute.name, resolveSrcset(value, sourceUrl));
+        element.setAttribute(attribute.name, resolveSrcset(value, sourceUrl, link));
       } else if (name === "style") {
-        element.setAttribute(attribute.name, resolveInlineStyleUrls(value, sourceUrl));
+        element.setAttribute(attribute.name, resolveInlineStyleUrls(value, sourceUrl, link));
       }
     }
     // Keep design controls out of keyboard focus. Pointer focus is cancelled by the inert listeners.
     if (element.matches(focusableSelector)) element.setAttribute("tabindex", "-1");
     element.removeAttribute("contenteditable");
   }
+}
+
+/** True when the attribute makes the browser load a resource, as `src` does, rather than name a link target. */
+function loads(element: Element, attributeName: string): boolean {
+  if (navigationAttributes.includes(attributeName)) return false;
+  const isLink = element.localName === "a" || element.localName === "area";
+  return !(isLink && (attributeName === "href" || attributeName === "xlink:href"));
 }
 
 /** Copies the source `<html>` and `<body>` into stand-in elements that screen CSS targets. */

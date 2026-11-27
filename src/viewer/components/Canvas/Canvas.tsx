@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { pageTitle } from "../../../design/pages";
 import { fallbackScreenSize } from "../../../design/screenMetadata";
 import type { ScreenRecord } from "../../../design/snapshot";
+import type { SubscribeToChanges } from "../../hooks/useDesignChanges";
 import { ScreenFrame, type FrameSize } from "../ScreenFrame";
 import { ZoomToolbar } from "../ZoomToolbar";
 import { placeScreens, type PlacedGroup } from "./placement";
@@ -39,8 +40,8 @@ export type ViewRequest = { id: number; kind: "fit" } | { id: number; kind: "foc
 interface CanvasProps {
   /** The screens to show, such as the screens of the chosen page. */
   screens: readonly ScreenRecord[];
-  /** Design-folder revision. A new value reloads every shown screen. */
-  revision: number;
+  /** Design-folder changes. Each shown screen loads again when its own files change. */
+  subscribe: SubscribeToChanges;
   /** The path of the focused screen, if any. */
   focusedScreen: string | null;
   viewRequest: ViewRequest;
@@ -60,7 +61,7 @@ interface CanvasProps {
  */
 export function Canvas({
   screens,
-  revision,
+  subscribe,
   focusedScreen,
   viewRequest,
   panelOpen,
@@ -174,13 +175,13 @@ export function Canvas({
     () => (
       <CanvasWorld
         groups={groups}
-        revision={revision}
+        subscribe={subscribe}
         focusedScreen={focusedScreen}
         showGroupLabels={showGroupLabels}
         onFrameSize={reportFrameSize}
       />
     ),
-    [groups, revision, focusedScreen, showGroupLabels, reportFrameSize],
+    [groups, subscribe, focusedScreen, showGroupLabels, reportFrameSize],
   );
 
   return (
@@ -223,14 +224,14 @@ const arrowMovements: Record<string, [number, number] | undefined> = {
 
 interface CanvasWorldProps {
   groups: readonly PlacedGroup[];
-  revision: number;
+  subscribe: SubscribeToChanges;
   focusedScreen: string | null;
   showGroupLabels: boolean;
   onFrameSize(path: string, size: FrameSize | undefined): void;
 }
 
 /** Page groups and their screens, in canvas pixels. */
-function CanvasWorld({ groups, revision, focusedScreen, showGroupLabels, onFrameSize }: CanvasWorldProps) {
+function CanvasWorld({ groups, subscribe, focusedScreen, showGroupLabels, onFrameSize }: CanvasWorldProps) {
   return groups.map((group) => (
     <section key={group.page} className="page-group" aria-label={pageTitle(group.page)}>
       {showGroupLabels && (
@@ -242,7 +243,7 @@ function CanvasWorld({ groups, revision, focusedScreen, showGroupLabels, onFrame
         <div key={placed.screen.path} className="screen-slot" style={{ left: placed.x, top: placed.y, width: placed.width }}>
           <ScreenFrame
             path={placed.screen.path}
-            revision={revision}
+            subscribe={subscribe}
             focused={placed.screen.path === focusedScreen}
             onFrameSize={onFrameSize}
           />

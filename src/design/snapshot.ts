@@ -29,11 +29,19 @@ export const workspaceSnapshotPath = "/api/workspace";
 
 /**
  * URL path of the change stream (server-sent events). Each `message` event has
- * a JSON `DesignChange` body. The revision increases after files in the design
- * folder change.
+ * a JSON `DesignChange` body. The first message of every connection carries
+ * the current revision without `paths`. Later messages follow file changes.
  */
 export const designEventsPath = "/api/events";
 
 export interface DesignChange {
+  /** Increases by one after each burst of changes in the design folder. */
   revision: number;
+  /**
+   * The files and folders that changed since the previous revision, relative to
+   * the design folder with forward slashes. A path can name a removed item or a
+   * folder. `null` means that the change is not known in detail, so everything
+   * must be read again. Absent in the first message of a connection.
+   */
+  paths?: string[] | null;
 }
