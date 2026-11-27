@@ -10,8 +10,7 @@ import { initialViewerState, viewerReducer, type ViewerState } from "./viewerSta
 export function App() {
   const [state, dispatch] = useReducer(viewerReducer, initialViewerState);
   const [panelOpen, setPanelOpen] = useState(true);
-  const changes = useDesignChanges();
-  const { connected, subscribe } = changes;
+  const { connected, feed } = useDesignChanges();
 
   // Read the folder once the change stream is open, and again after each change
   // below `screens/`. Only the newest read is applied.
@@ -29,14 +28,14 @@ export function App() {
       );
     };
     load();
-    const unsubscribe = subscribe((changed) => {
+    const unsubscribe = feed.subscribe((changed) => {
       if (changeAffects(changed, [screensFolder])) load();
     });
     return () => {
       active = false;
       unsubscribe();
     };
-  }, [connected, subscribe]);
+  }, [connected, feed]);
 
   const { snapshot, selectedPage, focusedScreen, viewRequest } = state;
   const shownScreens = useMemo(
@@ -53,7 +52,7 @@ export function App() {
       {snapshot && (
         <PagesPanel
           snapshot={snapshot}
-          subscribe={subscribe}
+          changes={feed}
           selectedPage={selectedPage}
           focusedScreen={focusedScreen}
           open={panelOpen}
@@ -64,7 +63,7 @@ export function App() {
       )}
       <Canvas
         screens={shownScreens}
-        subscribe={subscribe}
+        changes={feed}
         focusedScreen={focusedScreen}
         viewRequest={viewRequest}
         panelOpen={panelOpen}

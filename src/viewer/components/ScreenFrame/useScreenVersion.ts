@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { SubscribeToChanges } from "../../hooks/useDesignChanges";
+import type { DesignChangeFeed } from "../../hooks/useDesignChanges";
 import { changeAffects, type DesignChangeSet } from "../../lib/designChanges";
 import { screenSourceUrl } from "../../lib/screenSourceUrl";
 import { prepareScreen, type PreparedScreen } from "../../rendering";
@@ -19,7 +19,7 @@ export type FrameState =
  * checked against the dependencies of the version that the load returns, so a
  * change in the middle of a load is never lost.
  */
-export function useScreenVersion(path: string, subscribe: SubscribeToChanges): FrameState {
+export function useScreenVersion(path: string, changes: DesignChangeFeed): FrameState {
   const [state, setState] = useState<FrameState>({ status: "loading" });
 
   useEffect(() => {
@@ -37,7 +37,7 @@ export function useScreenVersion(path: string, subscribe: SubscribeToChanges): F
     const load = (): void => {
       loading = true;
       missed = [];
-      prepareScreen(screenSourceUrl(path), path).then(
+      prepareScreen(screenSourceUrl(path), path, changes.versionOf).then(
         (screen) => {
           if (!active) return;
           setState((previous) => acceptVersion(previous, screen));
@@ -52,16 +52,16 @@ export function useScreenVersion(path: string, subscribe: SubscribeToChanges): F
       );
     };
 
-    const unsubscribe = subscribe((changes) => {
-      if (loading) missed = merge(missed, changes);
-      else if (changeAffects(changes, dependencies)) load();
+    const unsubscribe = changes.subscribe((changed) => {
+      if (loading) missed = merge(missed, changed);
+      else if (changeAffects(changed, dependencies)) load();
     });
     load();
     return () => {
       active = false;
       unsubscribe();
     };
-  }, [path, subscribe]);
+  }, [path, changes]);
 
   return state;
 }

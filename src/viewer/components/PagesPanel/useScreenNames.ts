@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { readScreenMetadata } from "../../../design/screenMetadata";
 import type { ScreenRecord } from "../../../design/snapshot";
-import type { SubscribeToChanges } from "../../hooks/useDesignChanges";
+import type { DesignChangeFeed } from "../../hooks/useDesignChanges";
 import { changeAffects } from "../../lib/designChanges";
 import { screenSourceUrl } from "../../lib/screenSourceUrl";
 import { loadScreenMetadata } from "../../rendering";
@@ -13,7 +13,7 @@ import { loadScreenMetadata } from "../../rendering";
  * again when a change touches its source. A screen keeps its filename name
  * until its source loads, and keeps its last name if a later read fails.
  */
-export function useScreenNames(screens: readonly ScreenRecord[], subscribe: SubscribeToChanges): ReadonlyMap<string, string> {
+export function useScreenNames(screens: readonly ScreenRecord[], changes: DesignChangeFeed): ReadonlyMap<string, string> {
   const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
   /** The newest read of each listed screen. Older reads that finish later are ignored. */
   const reads = useRef(new Map<string, number>());
@@ -45,10 +45,10 @@ export function useScreenNames(screens: readonly ScreenRecord[], subscribe: Subs
 
   useEffect(
     () =>
-      subscribe((changes) => {
-        for (const path of [...reads.current.keys()]) if (changeAffects(changes, [path])) readName.current(path);
+      changes.subscribe((changed) => {
+        for (const path of [...reads.current.keys()]) if (changeAffects(changed, [path])) readName.current(path);
       }),
-    [subscribe],
+    [changes],
   );
 
   return names;

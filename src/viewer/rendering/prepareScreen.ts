@@ -35,12 +35,12 @@ export interface MountedScreen {
 const removedElements = removedElementNames.join(", ");
 
 /**
- * Query parameter added to every design-folder resource that a screen loads.
- * Each load uses a new value, so the browser fetches images and fonts again
- * instead of reusing a copy of an earlier version. The local process ignores it.
+ * Query parameter that carries the version of a design-folder resource, such
+ * as `?ad-v=3`. After a file changes, its URL changes, so the browser fetches
+ * the new image or font instead of reusing a copy of the earlier version.
+ * The local process ignores the query.
  */
-const loadParameter = "ad-load";
-let loadCount = 0;
+const versionParameter = "ad-v";
 const urlAttributes = ["src", "href", "xlink:href", "poster", "action", "formaction", "background", "cite", "longdesc"];
 const srcsetAttributes = ["srcset", "imagesrcset"];
 
@@ -51,18 +51,21 @@ const srcsetAttributes = ["srcset", "imagesrcset"];
  * and feedback tools therefore reach internal elements directly. Source files are
  * only read.
  */
-export async function prepareScreen(sourceUrl: URL, screenPath: string): Promise<PreparedScreen> {
+export async function prepareScreen(
+  sourceUrl: URL,
+  screenPath: string,
+  versionOf: (path: string) => number = () => 0,
+): Promise<PreparedScreen> {
   const source = await readSource(sourceUrl, screenPath);
   const metadata = readScreenMetadata(readScreenHead(source), fileNameOf(screenPath));
 
   const dependencies = new Set([screenPath]);
-  const load = String(++loadCount);
   const link: LinkResource = (url) => {
     const dependency = designPathOf(url);
     if (dependency === undefined) return url.href;
     dependencies.add(dependency);
     const versioned = new URL(url);
-    versioned.searchParams.set(loadParameter, load);
+    versioned.searchParams.set(versionParameter, String(versionOf(dependency)));
     return versioned.href;
   };
   const css = await collectScreenCss(await readCssSources(source, sourceUrl, link), link);

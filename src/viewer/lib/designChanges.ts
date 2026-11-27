@@ -13,9 +13,9 @@ export type DesignChangeSet = readonly string[] | "all";
  */
 export function changeAffects(changes: DesignChangeSet, paths: Iterable<string>): boolean {
   if (changes === "all") return true;
-  const changed = changes.map(comparable);
+  const changed = changes.map(comparablePath);
   for (const path of paths) {
-    const watched = comparable(path);
+    const watched = comparablePath(path);
     if (changed.some((item) => item === watched || watched.startsWith(`${item}/`) || item.startsWith(`${watched}/`))) {
       return true;
     }
@@ -23,6 +23,7 @@ export function changeAffects(changes: DesignChangeSet, paths: Iterable<string>)
   return false;
 }
 
-function comparable(path: string): string {
+/** A path in the form that changes compare: NFC and lower case. */
+export function comparablePath(path: string): string {
   return path.normalize("NFC").toLowerCase();
 }

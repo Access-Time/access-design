@@ -1,13 +1,13 @@
 import { isInPage, pageName, rootPagePath, screensFolder } from "../../../design/pages";
 import type { ScreenRecord, WorkspaceSnapshot } from "../../../design/snapshot";
-import type { SubscribeToChanges } from "../../hooks/useDesignChanges";
+import type { DesignChangeFeed } from "../../hooks/useDesignChanges";
 import { LucideIcon } from "../LucideIcon";
 import { provisionalScreenName, useScreenNames } from "./useScreenNames";
 
 interface PagesPanelProps {
   snapshot: WorkspaceSnapshot;
   /** Design-folder changes. A screen's name is read again when its source changes. */
-  subscribe: SubscribeToChanges;
+  changes: DesignChangeFeed;
   /** The chosen page path, or `null` for All pages. */
   selectedPage: string | null;
   /** The path of the focused screen, if any. */
@@ -31,7 +31,7 @@ interface PageEntry {
  */
 export function PagesPanel({
   snapshot,
-  subscribe,
+  changes,
   selectedPage,
   focusedScreen,
   open,
@@ -39,7 +39,7 @@ export function PagesPanel({
   onSelectPage,
   onFocusScreen,
 }: PagesPanelProps) {
-  const names = useScreenNames(snapshot.screens, subscribe);
+  const names = useScreenNames(snapshot.screens, changes);
   const entries: PageEntry[] = snapshot.pages.map((page) => ({ path: page.path, depth: page.path.split("/").length - 1 }));
   if (snapshot.screens.some((screen) => screen.page === rootPagePath)) entries.push({ path: rootPagePath, depth: 0 });
 
