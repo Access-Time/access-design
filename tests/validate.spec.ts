@@ -85,6 +85,49 @@ test("reports a screens path that is a file", async () => {
   expect(result.stdout).toContain("screens: error missing-screens-folder: screens is a file, not a folder.");
 });
 
+test("reports missing local resources that a screen's HTML loads", async () => {
+  const result = await validate({
+    "assets/my logo.svg": "<svg xmlns='http://www.w3.org/2000/svg'/>",
+    "assets/icons.svg": "<svg xmlns='http://www.w3.org/2000/svg'/>",
+    "assets/photo.png": "png",
+    "screens/booking/home.html": `<!doctype html>
+<html>
+<head>
+  <title>Home</title>
+  <link rel="stylesheet" href="../../shared/missing.css">
+  <link rel="icon" href="../../favicon-missing.ico">
+  <script src="../../missing.js"></script>
+</head>
+<body>
+  <img src="../../assets/my%20logo.svg?v=2#mark" alt="">
+  <img src="../../assets/lost.png" alt="">
+  <img srcset="../../assets/photo.png 1x, ../../assets/photo@2x.png 2x" alt="">
+  <picture><source srcset="../../assets/wide.webp"><img src="https://example.com/x.png" alt=""></picture>
+  <video poster="../../assets/poster.jpg"><source src="clip.mp4"></video>
+  <div style="background-image: url('../../assets/texture.png')"></div>
+  <svg><image href="../../assets/chart.png"/><use href="../../assets/icons.svg#star"/><use href="#local"/></svg>
+  <a href="./next-screen.html">Next</a>
+  <img src="data:image/png;base64,AAAA" alt="">
+  <template><img src="../../assets/in-template.png" alt=""></template>
+</body>
+</html>
+`,
+  });
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout.split("\n").filter((line) => line.includes(" error "))).toEqual([
+    `screens/booking/home.html:5:26: error missing-resource: The <link href> reference "../../shared/missing.css" resolves to shared/missing.css, which does not exist.`,
+    `screens/booking/home.html:11:8: error missing-resource: The <img src> reference "../../assets/lost.png" resolves to assets/lost.png, which does not exist.`,
+    `screens/booking/home.html:12:8: error missing-resource: The <img srcset> reference "../../assets/photo@2x.png" resolves to assets/photo@2x.png, which does not exist.`,
+    `screens/booking/home.html:13:20: error missing-resource: The <source srcset> reference "../../assets/wide.webp" resolves to assets/wide.webp, which does not exist.`,
+    `screens/booking/home.html:14:10: error missing-resource: The <video poster> reference "../../assets/poster.jpg" resolves to assets/poster.jpg, which does not exist.`,
+    `screens/booking/home.html:14:51: error missing-resource: The <source src> reference "clip.mp4" resolves to screens/booking/clip.mp4, which does not exist.`,
+    `screens/booking/home.html:15:8: error missing-resource: The style attribute url() reference "../../assets/texture.png" resolves to assets/texture.png, which does not exist.`,
+    `screens/booking/home.html:16:15: error missing-resource: The <image href> reference "../../assets/chart.png" resolves to assets/chart.png, which does not exist.`,
+  ]);
+  expect(result.stdout).toContain("Checked 1 screen and 0 stylesheets in .design: 8 errors, 0 warnings.");
+});
+
 test("accepts an empty screens folder and empty page folders, and defaults to ./.design", async () => {
   const folder = await createDesignFolder({ "shared/theme.css": "body { margin: 0; }" });
   try {

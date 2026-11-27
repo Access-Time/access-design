@@ -2,70 +2,152 @@ import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { normalizeMetaName, readScreenMetadata } from "../design/screenMetadata.js";
 import { isMissingPath, readWorkspace } from "../workspace/readWorkspace.js";
+import { readCssFacts, type CssFacts, type CssReference } from "./cssFacts.js";
 import type { Diagnostic, ValidationReport } from "./diagnostics.js";
-import { readScreenDocument, type ScreenDocument } from "./screenDocument.js";
+import { LocalReferences } from "./localReferences.js";
+import { readScreenDocument, type ResourceReference, type ScreenDocument } from "./screenDocument.js";
 
 const screensFolder = "screens";
 
 /**
  * Checks a design folder statically. It only reads files.
  * Screens come from the same discovery that the viewer uses.
+ * docs/validation.md describes every check.
  */
 export async function validateDesignFolder(designDir: string): Promise<ValidationReport> {
-  const diagnostics: Diagnostic[] = [];
-  const screensProblem = await checkScreensFolder(designDir);
-  if (screensProblem) diagnostics.push(screensProblem);
-  const snapshot = await readWorkspace(designDir);
-  for (const screen of snapshot.screens) {
-    const source = await readText(path.join(designDir, screen.path));
-    const document = readScreenDocument(source);
-    diagnostics.push(...checkMetadata(screen.path, document));
-  }
-  return { screens: snapshot.screens.length, stylesheets: 0, diagnostics: sortDiagnostics(diagnostics) };
+  const run = new ValidationRun(designDir);
+  return run.validate();
 }
 
-/** Screens live below `screens/`. An empty screens folder is valid. */
-async function checkScreensFolder(designDir: string): Promise<Diagnostic | undefined> {
-  const problem = (message: string): Diagnostic => ({
-    severity: "error",
-    code: "missing-screens-folder",
-    path: screensFolder,
-    message,
-  });
-  try {
-    const info = await stat(path.join(designDir, screensFolder));
-    return info.isDirectory() ? undefined : problem(`${screensFolder} is a file, not a folder. Put HTML screens in a folder named ${screensFolder}.`);
-  } catch (error) {
-    if (!isMissingPath(error)) throw error;
-    return problem(`The design folder has no ${screensFolder} folder. Put HTML screens in ${screensFolder}/ inside the design folder.`);
-  }
-}
+class ValidationRun {
+  private readonly diagnostics: Diagnostic[] = [];
+  private readonly references: LocalReferences;
+  /** Stylesheets already queued, by path relative to the design folder. */
+  private readonly stylesheets = new Set<string>();
+  private readonly pendingStylesheets: string[] = [];
 
-/** Applies the shared title and dimension rules, and points at the first offending tag. */
-function checkMetadata(screenPath: string, document: ScreenDocument): Diagnostic[] {
-  const fileName = screenPath.split("/").pop() ?? screenPath;
-  return readScreenMetadata(document.head, fileName).diagnostics.map((diagnostic) => {
-    const tag = document.head.meta.find((meta) => normalizeMetaName(meta.name) === diagnostic.metadataName);
+  constructor(private readonly designDir: string) {
+    this.references = new LocalReferences(designDir);
+  }
+
+  async validate(): Promise<ValidationReport> {
+    await this.checkScreensFolder();
+    const snapshot = await readWorkspace(this.designDir);
+    for (const screen of snapshot.screens) await this.checkScreen(screen.path);
+    for (let next = this.pendingStylesheets.shift(); next !== undefined; next = this.pendingStylesheets.shift()) {
+      await this.checkStylesheet(next);
+    }
     return {
-      severity: "error",
-      code: diagnostic.code,
-      path: screenPath,
-      ...tag?.position,
-      message: diagnostic.message,
+      screens: snapshot.screens.length,
+      stylesheets: this.stylesheets.size,
+      diagnostics: sortDiagnostics(this.diagnostics),
     };
-  });
-}
+  }
 
-/** Decodes as UTF-8, as the viewer does for served HTML and CSS. */
-async function readText(filePath: string): Promise<string> {
-  return new TextDecoder().decode(await readFile(filePath));
+  /** Screens live below `screens/`. An empty screens folder is valid. */
+  private async checkScreensFolder(): Promise<void> {
+    const report = (message: string): void => {
+      this.diagnostics.push({ severity: "error", code: "missing-screens-folder", path: screensFolder, message });
+    };
+    try {
+      const info = await stat(path.join(this.designDir, screensFolder));
+      if (!info.isDirectory()) {
+        report(`${screensFolder} is a file, not a folder. Put HTML screens in a folder named ${screensFolder}.`);
+      }
+    } catch (error) {
+      if (!isMissingPath(error)) throw error;
+      report(`The design folder has no ${screensFolder} folder. Put HTML screens in ${screensFolder}/ inside the design folder.`);
+    }
+  }
+
+  private async checkScreen(screenPath: string): Promise<void> {
+    const document = readScreenDocument(await this.readText(screenPath));
+    this.checkMetadata(screenPath, document);
+    for (const link of document.stylesheetLinks) await this.checkReference(link, screenPath, true);
+    for (const reference of document.references) await this.checkReference(reference, screenPath, false);
+    for (const css of document.embeddedCss) {
+      const facts = readCssFacts(css.text, {
+        context: css.kind === "style element" ? "stylesheet" : "declarationList",
+        start: css.position,
+        onRoot: css.element === "html" || css.element === "body",
+      });
+      // A `style` attribute is one source position; css-tree positions inside it would be relative to the value.
+      const label = css.kind === "style attribute" ? "style attribute url()" : undefined;
+      await this.checkCss(facts, screenPath, css.kind === "style attribute" ? css.position : undefined, label);
+    }
+  }
+
+  private async checkStylesheet(stylesheetPath: string): Promise<void> {
+    const facts = readCssFacts(await this.readText(stylesheetPath), { context: "stylesheet" });
+    await this.checkCss(facts, stylesheetPath);
+  }
+
+  private async checkCss(
+    facts: CssFacts,
+    fromPath: string,
+    fixedPosition?: ResourceReference["position"],
+    urlLabel?: string,
+  ): Promise<void> {
+    const located = (reference: CssReference, label: string): ResourceReference => ({
+      label,
+      url: reference.url,
+      position: fixedPosition ?? reference.position,
+    });
+    for (const reference of facts.imports) await this.checkReference(located(reference, "@import"), fromPath, true);
+    for (const reference of facts.urls) {
+      await this.checkReference(located(reference, urlLabel ?? reference.label), fromPath, false);
+    }
+  }
+
+  /** Reports a reference that cannot load. Queues stylesheets that exist for their own checks. */
+  private async checkReference(reference: ResourceReference, fromPath: string, isStylesheet: boolean): Promise<void> {
+    const result = await this.references.resolve(reference.url, fromPath, reference.label);
+    if (result === undefined) return;
+    if (!result.ok) {
+      this.diagnostics.push({
+        severity: "error",
+        code: result.code,
+        path: fromPath,
+        ...reference.position,
+        message: result.message,
+      });
+      return;
+    }
+    if (isStylesheet && !this.stylesheets.has(result.path)) {
+      this.stylesheets.add(result.path);
+      this.pendingStylesheets.push(result.path);
+    }
+  }
+
+  /** Applies the shared title and dimension rules, and points at the first offending tag. */
+  private checkMetadata(screenPath: string, document: ScreenDocument): void {
+    const fileName = screenPath.split("/").pop() ?? screenPath;
+    for (const diagnostic of readScreenMetadata(document.head, fileName).diagnostics) {
+      const tag = document.head.meta.find((meta) => normalizeMetaName(meta.name) === diagnostic.metadataName);
+      this.diagnostics.push({
+        severity: "error",
+        code: diagnostic.code,
+        path: screenPath,
+        ...tag?.position,
+        message: diagnostic.message,
+      });
+    }
+  }
+
+  /** Decodes as UTF-8, as the viewer does for served HTML and CSS. */
+  private async readText(relativePath: string): Promise<string> {
+    return new TextDecoder().decode(await readFile(path.join(this.designDir, relativePath)));
+  }
 }
 
 function sortDiagnostics(diagnostics: Diagnostic[]): Diagnostic[] {
   return diagnostics.sort(
     (a, b) =>
-      compareText(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0) || (a.column ?? 0) - (b.column ?? 0) ||
-      compareText(a.code, b.code),
+      compareText(a.path, b.path) ||
+      (a.line ?? 0) - (b.line ?? 0) ||
+      (a.column ?? 0) - (b.column ?? 0) ||
+      compareText(a.code, b.code) ||
+      compareText(a.message, b.message),
   );
 }
 
