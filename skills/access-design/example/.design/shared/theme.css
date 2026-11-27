@@ -1,0 +1,59 @@
+/* Shared by every screen. Paths in url() are relative to this file. */
+@font-face {
+  font-family: "Pacifico";
+  src: url("fonts/pacifico-latin-400-normal.woff2") format("woff2");
+  font-display: block;
+}
+
+:root {
+  --ink: #111827;
+  --muted: #6b7280;
+  --line: #d1d5db;
+  --brand: #1d4ed8;
+  --surface: #f8fafc;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--ink);
+}
+
+body {
+  margin: 0;
+  background: var(--surface);
+}
+
+.display {
+  margin: 0;
+  font-family: "Pacifico", cursive;
+  font-weight: 400;
+  color: var(--brand);
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.field input {
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 400;
+}
+
+.button {
+  height: 48px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--brand);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 600;
+}
+
+.link {
+  color: var(--brand);
+  font-size: 14px;
+}

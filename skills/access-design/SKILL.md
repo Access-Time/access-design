@@ -1,0 +1,204 @@
+---
+name: access-design
+description: Use when creating, editing, or reviewing HTML/CSS design screens in an Access Design `.design/` folder, including mobile or desktop screens, pages, shared styles, fonts, and images, when applying design feedback to those files, or when `access-design validate` reports errors. Not for developing the Access Design viewer itself.
+---
+
+# Access Design
+
+A design folder (usually `.design/`) holds screens as ordinary HTML and CSS files. The `access-design` command serves a read-only canvas viewer for the folder and validates it. You change designs only by editing files. The viewer follows each saved file.
+
+This skill matches access-design 0.0.0: screen sizing contract version 1 and validation contract version 1.
+
+## Commands
+
+Run the package that is installed in the project. `npx --no` never downloads a different package with the same name from the npm registry.
+
+```sh
+npx --no access-design validate .design   # check the folder: exit 0 = no errors, 1 = errors, 2 = wrong command or path
+npx --no access-design .design            # serve the viewer at http://127.0.0.1:4317/
+npx --no access-design .design --port 0   # serve the viewer on any free port
+```
+
+- Both commands only read the folder. They never create or change files.
+- If npx reports that the package is missing, follow [Install or update](#install-or-update). It is not published on the npm registry.
+- The viewer runs until it gets Ctrl+C or SIGTERM. Start it as a background process. Read the URL from its line `Open http://127.0.0.1:<port>/`.
+- A busy port stops the command with a `--port` hint. Reuse the running viewer only if you know that it serves this folder. Otherwise use `--port 0`.
+- Stop each viewer that you started before you finish.
+
+## Folder format
+
+```text
+.design/
+  screens/                    required; each *.html file below it is a screen
+    sign-in/                  page "Sign in"
+      desktop.html
+      mobile.html
+      reset-password/         nested page "Sign in / Reset password"
+        mobile.html
+    library/                  an ordinary page for reference components
+      components.html
+    overview.html             root-level screen, listed as "Uncategorized"
+  shared/                     CSS, fonts, and images (not screens)
+    theme.css
+    fonts/pacifico-latin-400-normal.woff2
+    images/logo.svg
+```
+
+- Each folder below `screens/` is a page. Empty folders are pages too. To group or regroup screens, create, move, or rename files and folders. There is no registry, `workspace.json`, coordinate file, or comment file. Do not create one.
+- The page name comes from the folder name. `booking-flow` becomes "Booking flow".
+- The screen name is the `<title>` text. Without a title, the filename is used: `choose-a_space.html` becomes "Choose a space".
+- The viewer places screens in one row, sorted by path. It compares text, not numbers. Use `01-`, `02-` prefixes when order matters.
+
+`example/.design/` beside this file is a complete small folder. It has separate mobile and desktop screens, a nested page, a library page, and a shared stylesheet, font, and image.
+
+## Screens
+
+`example/.design/screens/sign-in/mobile.html`:
+
+```html
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Sign in · Mobile</title>
+  <meta name="access-design-width" content="390">
+  <meta name="access-design-height" content="844">
+  <link rel="stylesheet" href="../../shared/theme.css">
+  <style>
+    .mobile { display: grid; gap: 28px; padding: 56px 24px; }
+    .mobile .display { font-size: 40px; }
+    .mobile form { display: grid; gap: 16px; }
+  </style>
+</head>
+<body>
+  <main class="mobile">
+    <img src="../../shared/images/logo.svg" width="48" height="48" alt="Checkpoint">
+    <h1 class="display">Welcome back</h1>
+    <form>
+      <label class="field">Email <input type="email" placeholder="you@example.com"></label>
+      <label class="field">Password <input type="password"></label>
+      <button class="button" type="submit">Sign in</button>
+    </form>
+    <a class="link" href="reset-password/mobile.html">Forgot your password?</a>
+  </main>
+</body>
+</html>
+```
+
+- Start each screen with `<!doctype html>`.
+- Make one screen file for each size. Put mobile and desktop versions in the same page folder, and say the size in the title.
+- Only `<body>` content renders. From `<head>`, the viewer reads the title, the size metadata, stylesheet links, and `<style>`.
+- Scripts never run, and clicks, links, and forms do nothing. Show each state (error, empty, open menu) as its own screen with static HTML.
+
+### Size
+
+```html
+<meta name="access-design-width" content="390">
+<meta name="access-design-height" content="844">
+```
+
+- The value is a positive number of CSS pixels without a unit: `390`, `843.5`. `390px`, `0`, `-390`, and `1e3` are errors.
+- Use one tag for each axis. Two tags for the same axis is an error, even with the same value.
+- The viewer resolves each axis separately: metadata, then a definite CSS `width` or `height` on `html`, then on `body`, then the default 1920 × 1080. Content size never sets the frame size.
+- The frame clips content at its edges. It does not scroll or stretch content. For a long page, set the height to the full content height, such as `2400`.
+- The frame is not a browser viewport. `vw`, `vh`, viewport media queries, and container queries without a container resolve against the viewer window. Do not use them to fit the screen. Use pixel sizes, and make full-height layouts as tall as the screen (`height: 900px`).
+- `rem` is always 16px. `html { font-size: ... }` does not change it.
+- Set `body { margin: 0; }`, or the default 8px margin moves the content.
+
+Recommended sizes (any positive size is valid):
+
+| Target | Width × height |
+| --- | --- |
+| Phone | 390 × 844 (small: 360 × 800) |
+| Tablet, portrait | 834 × 1194 (or 768 × 1024) |
+| Laptop | 1280 × 800 or 1440 × 900 |
+| Desktop | 1920 × 1080 (the default) |
+
+## Shared styles, fonts, and images
+
+- Keep every local file inside the design folder. Copy brand files in. References that start with `/`, go above the design folder, or reach a symlink that leaves it are errors.
+- Write references relative to the file that contains them. A `url()` in a stylesheet is relative to that stylesheet. A screen one folder deeper needs one more `../`.
+- Match the letter case of each file name exactly. A case mismatch works on macOS but fails on Linux.
+- Declare each font once, with `@font-face` in a shared stylesheet:
+
+`example/.design/shared/theme.css`:
+
+```css
+@font-face {
+  font-family: "Pacifico";
+  src: url("fonts/pacifico-latin-400-normal.woff2") format("woff2");
+  font-display: block;
+}
+```
+
+- All screens share one document in the viewer. `@font-face` family names, `@keyframes` names, and element IDs must mean the same thing in every screen.
+- A nested page screen uses the same files with a longer path:
+
+`example/.design/screens/sign-in/reset-password/mobile.html`:
+
+```html
+  <link rel="stylesheet" href="../../../shared/theme.css">
+```
+
+- Reuse the existing stylesheets, tokens, assets, and library screens before you add new ones. Put a style in a shared stylesheet only when every screen that uses the stylesheet needs it. Otherwise use the screen's own `<style>`.
+
+## Workflow
+
+1. Find the design folder. Read its screens, shared CSS, fonts, images, and library page, and follow their conventions.
+2. Edit the HTML and CSS files. Write each file completely in one save. Writing to a temporary file and renaming it is best. Keep unrelated screens, source comments, and resources.
+3. Validate the folder. Correct each `error` line, then validate again until the exit code is 0.
+4. Inspect the changed screens in the viewer.
+5. Report the changed files, the validation result, and what you saw in the viewer.
+
+## Validation output
+
+Each problem is one line: `<path>[:<line>:<column>]: <severity> <code>: <message>`. The path is relative to the design folder, so `screens/a.html` is `.design/screens/a.html`.
+
+| Code | Correction |
+| --- | --- |
+| `invalid-dimension-metadata` | Write a plain number: `content="390"`. |
+| `duplicate-dimension-metadata` | Keep one tag for that axis. |
+| `invalid-css-size` | Write a valid length on the root: `390px`, not `390` or `390 px`. |
+| `missing-resource` | Correct the relative path, or add the file. |
+| `resource-case-mismatch` | Match the letter case of the file name. |
+| `reference-outside-design-folder` | Copy the file into the design folder and use a relative path. |
+| `missing-screens-folder` | Create `screens/` in the design folder. |
+| `unreadable-path` | Correct the file permissions. |
+| `viewport-relative-css-size` (warning) | Replace `vw`/`vh` root sizes with pixels or metadata. Check the screen in the viewer. |
+| `quirks-mode` (warning) | Add `<!doctype html>`. |
+
+Validation does not check layout, overflow, typography, font or image content, remote URLs, or name collisions between screens. Exit code 0 does not mean the design looks right.
+
+## Inspect in the viewer
+
+Use the browser tool that your environment has, such as Playwright or a built-in browser preview. If there is none, give the URL to the user.
+
+1. Open the viewer URL. The Pages panel lists All pages, each page with its screen count, and the screen rows.
+2. Click a screen row to focus that screen. The row tooltip is the file path. Focus centres the screen at up to 100%; the toolbar shows the zoom. For 100%, use a window larger than the screen, for example 1800 × 1200 for a 1440 × 900 screen.
+3. Check the label above the frame. It shows the screen name and the resolved size, such as `390 × 844`.
+4. Check the font (not a fallback font), clipped or overflowing content at the bottom and right edges, images, and the requested change.
+5. A "Screen diagnostics" list under the label shows metadata errors. "Showing the last valid version of this screen." means that the viewer rejected the latest save.
+
+For scripted checks, each screen is a `figure` whose accessible name is the screen name. The rendered screen root is `[data-ad-screen="screens/sign-in/mobile.html"]`. Take screenshots of that element at 100%.
+
+- Saved changes appear in about a second. Do not reload the page. A new empty file shows "... is empty. It may still be being written." until it has content.
+- In the rendered DOM, `html` and `body` are `ad-html` and `ad-body`, and resource URLs look like `/design/shared/images/logo.svg?ad-v=0`. Write the original relative paths in the source files.
+- In a large folder, choose one page in the Pages panel. Fit on hundreds of screens makes them too small to read.
+
+## Apply feedback
+
+1. Find the source file. Feedback names a screen, or points at an element in the viewer. The nearest `data-ad-screen` attribute gives the file path. Find the element by its text and classes.
+2. Edit the HTML or CSS source. Change only what the feedback asks for.
+3. Do not add markers, metadata, or files to record the feedback. The viewer has no comment workflow.
+4. Validate and inspect again.
+
+## Install or update
+
+The package is not published on the npm registry. Install it from a package file built from the Access Design source.
+
+1. In the Access Design source folder, run `npm ci`, `npm run build`, and `npm pack`. This makes `access-design-<version>.tgz`.
+2. In the project, run `npm install --save-dev <path-to>/access-design-<version>.tgz`.
+3. Copy this skill folder into the project:
+   - Claude Code: `mkdir -p .claude/skills && cp -R node_modules/access-design/skills/access-design .claude/skills/`
+   - Codex: `mkdir -p .agents/skills && cp -R node_modules/access-design/skills/access-design .agents/skills/`
+4. To update, install the new package file, delete the copied skill folder, and copy it again. Claude Code and Codex detect changed skill files. If the skill does not change, start a new session.
