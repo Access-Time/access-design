@@ -1,1 +1,1 @@
-export { ScreenFrame } from "./ScreenFrame";
+export { ScreenFrame, type FrameSize } from "./ScreenFrame";

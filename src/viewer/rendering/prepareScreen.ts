@@ -39,8 +39,7 @@ export async function prepareScreen(sourceUrl: URL, screenPath: string): Promise
   const sourceText = await fetchText(sourceUrl);
   if (sourceText === undefined) throw new Error(`Could not load ${screenPath}.`);
   const source = new DOMParser().parseFromString(sourceText, "text/html");
-  const fileName = screenPath.split("/").pop() ?? screenPath;
-  const metadata = readScreenMetadata(readScreenHead(source), fileName);
+  const metadata = readScreenMetadata(readScreenHead(source), fileNameOf(screenPath));
 
   const css = await collectScreenCss(await readCssSources(source, sourceUrl));
   sanitizeAndResolve(source, sourceUrl);
@@ -71,6 +70,22 @@ export async function prepareScreen(sourceUrl: URL, screenPath: string): Promise
       };
     },
   };
+}
+
+/**
+ * Reads only the name, explicit dimensions, and diagnostics of a screen,
+ * without its styles or resources. Navigation uses it for screens that are
+ * not rendered.
+ */
+export async function loadScreenMetadata(sourceUrl: URL, screenPath: string): Promise<ScreenMetadata> {
+  const sourceText = await fetchText(sourceUrl);
+  if (sourceText === undefined) throw new Error(`Could not load ${screenPath}.`);
+  const source = new DOMParser().parseFromString(sourceText, "text/html");
+  return readScreenMetadata(readScreenHead(source), fileNameOf(screenPath));
+}
+
+function fileNameOf(screenPath: string): string {
+  return screenPath.split("/").pop() ?? screenPath;
 }
 
 /** Collects the head facts that the shared metadata rules read. */

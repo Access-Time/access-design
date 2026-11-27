@@ -1,21 +1,24 @@
 import { readdir } from "node:fs/promises";
 import path from "node:path";
-import type { ScreenRecord, WorkspaceSnapshot } from "../design/snapshot.js";
-
-const screensFolder = "screens";
+import { comparePaths, screensFolder } from "../design/pages.js";
+import type { PageRecord, ScreenRecord, WorkspaceSnapshot } from "../design/snapshot.js";
 
 /**
- * Reads a snapshot of the design folder. HTML files below `screens/` are screens.
- * This never writes to the folder. Full page discovery rules belong to a later slice.
+ * Reads a snapshot of the design folder. Every folder below `screens/` is a
+ * page, and every `.html` file below it is a screen. No registration or
+ * workspace file is read. This never writes to the folder.
  */
 export async function readWorkspace(designDir: string): Promise<WorkspaceSnapshot> {
+  const pages: PageRecord[] = [];
   const screens: ScreenRecord[] = [];
-  await collectScreens(designDir, path.join(designDir, screensFolder), screens);
-  screens.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-  return { screens };
+  await collect(path.join(designDir, screensFolder), [], pages, screens);
+  pages.sort((a, b) => comparePaths(a.path, b.path));
+  screens.sort((a, b) => comparePaths(a.path, b.path));
+  return { pages, screens };
 }
 
-async function collectScreens(designDir: string, dir: string, screens: ScreenRecord[]): Promise<void> {
+/** Walks one folder. `segments` is its path below `screens/`. */
+async function collect(dir: string, segments: string[], pages: PageRecord[], screens: ScreenRecord[]): Promise<void> {
   let entries;
   try {
     entries = await readdir(dir, { withFileTypes: true });
@@ -24,12 +27,14 @@ async function collectScreens(designDir: string, dir: string, screens: ScreenRec
     if (isMissingPath(error)) return;
     throw error;
   }
+  const page = segments.join("/");
   for (const entry of entries) {
-    const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      await collectScreens(designDir, fullPath, screens);
+      const childSegments = [...segments, entry.name];
+      pages.push({ path: childSegments.join("/") });
+      await collect(path.join(dir, entry.name), childSegments, pages, screens);
     } else if (entry.isFile() && entry.name.toLowerCase().endsWith(".html")) {
-      screens.push({ path: path.relative(designDir, fullPath).split(path.sep).join("/") });
+      screens.push({ path: [screensFolder, ...segments, entry.name].join("/"), page });
     }
   }
 }

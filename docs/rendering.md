@@ -1,6 +1,6 @@
 # Screen rendering approach and limits
 
-Status: tested for one screen (ticket 01). Sizing rules are final (ticket 02, see [screen-sizing.md](screen-sizing.md)). Later slices extend discovery and live updates.
+Status: tested for one screen (ticket 01). Sizing rules are final (ticket 02, see [screen-sizing.md](screen-sizing.md)). Discovery, pages, and placement are in [pages-and-placement.md](pages-and-placement.md) (ticket 03). Later slices extend live updates.
 
 ## Approach: direct DOM with scoped CSS
 

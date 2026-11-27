@@ -6,6 +6,8 @@
  * See docs/screen-sizing.md for the rules.
  */
 
+import { readableName } from "./pages.js";
+
 export type ScreenAxis = "width" | "height";
 
 export const screenAxes: readonly ScreenAxis[] = ["width", "height"];
@@ -151,6 +153,5 @@ function collapseWhitespace(text: string): string {
  * `choose-a_space.html` becomes `Choose a space`.
  */
 function nameFromFileName(fileName: string): string {
-  const words = fileName.replace(/\.html$/i, "").replace(/[-_]/g, " ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
+  return readableName(fileName.replace(/\.html$/i, ""));
 }

@@ -13,11 +13,18 @@ export interface DisposableDesignFolder {
   dispose(): Promise<void>;
 }
 
-/** Creates `<tmp>/project/.design` with the given files (paths relative to `.design`). */
-export async function createDesignFolder(files: DesignFiles): Promise<DisposableDesignFolder> {
+/**
+ * Creates `<tmp>/project/.design` with the given files and extra empty folders.
+ * All paths are relative to `.design`.
+ */
+export async function createDesignFolder(
+  files: DesignFiles,
+  emptyFolders: string[] = [],
+): Promise<DisposableDesignFolder> {
   const projectDir = await mkdtemp(path.join(tmpdir(), "access-design-test-"));
   const designDir = path.join(projectDir, ".design");
   await mkdir(designDir);
+  for (const folder of emptyFolders) await mkdir(path.join(designDir, folder), { recursive: true });
   for (const [relativePath, contents] of Object.entries(files)) {
     const target = path.join(designDir, relativePath);
     await mkdir(path.dirname(target), { recursive: true });

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { resolveScreenSize, type ResolvedScreenSize } from "../../../design/screenMetadata";
-import { designResourcePrefix } from "../../../design/snapshot";
+import { screenSourceUrl } from "../../lib/screenSourceUrl";
 import { prepareScreen, type PreparedScreen } from "../../rendering";
 
 interface ScreenFrameProps {
@@ -8,6 +8,16 @@ interface ScreenFrameProps {
   path: string;
   /** Design-folder revision. A new value reloads the screen source and its styles. */
   revision: number;
+  /** True when navigation focused this screen. */
+  focused?: boolean;
+  /** Receives the frame size whenever it changes, so the canvas can place the screen. */
+  onFrameSize?: (path: string, size: FrameSize) => void;
+}
+
+/** The resolved outer size of a screen, in CSS pixels. */
+export interface FrameSize {
+  width: number;
+  height: number;
 }
 
 type FrameState =
@@ -17,15 +27,14 @@ type FrameState =
   | { status: "ready"; screen: PreparedScreen; rejected?: string[] };
 
 /** Shows one screen at its resolved size, labelled with its name. */
-export function ScreenFrame({ path, revision }: ScreenFrameProps) {
+export function ScreenFrame({ path, revision, focused = false, onFrameSize }: ScreenFrameProps) {
   const [state, setState] = useState<FrameState>({ status: "loading" });
   const [size, setSize] = useState<ResolvedScreenSize>();
   const hostRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let current = true;
-    const sourceUrl = new URL(designResourcePrefix + encodePath(path), window.location.href);
-    prepareScreen(sourceUrl, path).then(
+    prepareScreen(screenSourceUrl(path), path).then(
       (screen) => current && setState((previous) => acceptVersion(previous, screen)),
       (error: unknown) =>
         current && setState((previous) => acceptFailure(previous, error instanceof Error ? error.message : String(error))),
@@ -45,9 +54,18 @@ export function ScreenFrame({ path, revision }: ScreenFrameProps) {
     return mounted.remove;
   }, [shown]);
 
+  // Until the CSS size is read, metadata and the fallback give a provisional size.
+  const frame = shown ? (size ?? resolveScreenSize(shown.size, {})) : undefined;
+  const width = frame?.width;
+  const height = frame?.height;
+  useLayoutEffect(() => {
+    if (width !== undefined && height !== undefined) onFrameSize?.(path, { width, height });
+  }, [path, width, height, onFrameSize]);
+
+  const ariaCurrent = focused ? "true" : undefined;
   if (state.status === "failed") {
     return (
-      <figure className="screen-frame">
+      <figure className="screen-frame" aria-current={ariaCurrent}>
         <figcaption className="screen-label">{path}</figcaption>
         <p className="screen-error" role="alert">
           {state.message}
@@ -55,9 +73,9 @@ export function ScreenFrame({ path, revision }: ScreenFrameProps) {
       </figure>
     );
   }
-  if (state.status === "loading") {
+  if (state.status === "loading" || !frame) {
     return (
-      <figure className="screen-frame" aria-busy="true">
+      <figure className="screen-frame" aria-current={ariaCurrent} aria-busy="true">
         <figcaption className="screen-label">{path}</figcaption>
       </figure>
     );
@@ -65,10 +83,8 @@ export function ScreenFrame({ path, revision }: ScreenFrameProps) {
   const messages = state.rejected
     ? [...state.rejected, "Showing the last valid version of this screen."]
     : state.screen.diagnostics.map((diagnostic) => diagnostic.message);
-  // Until the CSS size is read, metadata and the fallback give a provisional size.
-  const frame = size ?? resolveScreenSize(state.screen.size, {});
   return (
-    <figure className="screen-frame">
+    <figure className="screen-frame" aria-current={ariaCurrent}>
       <figcaption className="screen-label">{state.screen.name}</figcaption>
       {messages.length > 0 && (
         <ul className="screen-diagnostics" aria-label="Screen diagnostics">
@@ -98,8 +114,4 @@ function acceptVersion(previous: FrameState, next: PreparedScreen): FrameState {
 function acceptFailure(previous: FrameState, message: string): FrameState {
   if (previous.status === "ready") return { ...previous, rejected: [message] };
   return { status: "failed", message };
-}
-
-function encodePath(path: string): string {
-  return path.split("/").map(encodeURIComponent).join("/");
 }
