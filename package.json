@@ -9,7 +9,6 @@
   },
   "files": [
     "dist",
-    "docs",
     "skills"
   ],
   "engines": {
@@ -22,7 +21,10 @@
     "prepack": "npm run build",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.node.json --noEmit && tsc -p tests/tsconfig.json",
     "test": "npm run build && playwright test",
-    "test:package": "playwright test -c playwright.package.config.ts"
+    "test:package": "playwright test -c playwright.package.config.ts",
+    "design": "npm run build && node dist/cli/main.js .design",
+    "design:validate": "npm run build:node && node dist/cli/main.js validate .design",
+    "skill:link": "mkdir -p .claude/skills .agents/skills && ln -sfn ../../skills/access-design .claude/skills/access-design && ln -sfn ../../skills/access-design .agents/skills/access-design"
   },
   "dependencies": {
     "css-tree": "^3.2.1",

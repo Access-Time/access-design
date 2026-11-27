@@ -1,6 +1,6 @@
 /**
- * Validation diagnostics. docs/validation.md lists every code and the exact
- * checks behind it.
+ * Validation diagnostics. The skill (skills/access-design/SKILL.md) lists every
+ * code and its correction.
  */
 
 /**

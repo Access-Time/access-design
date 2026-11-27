@@ -13,7 +13,6 @@ const screensFolder = "screens";
 /**
  * Checks a design folder statically. It only reads files.
  * Screens come from the same discovery that the viewer uses.
- * docs/validation.md describes every check.
  */
 export async function validateDesignFolder(designDir: string): Promise<ValidationReport> {
   const run = new ValidationRun(designDir);

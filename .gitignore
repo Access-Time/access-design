@@ -7,3 +7,6 @@ dist/
 test-results/
 playwright-report/
 .exp/
+.claude/worktrees/
+.claude/skills/access-design
+.agents/skills/access-design

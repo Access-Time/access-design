@@ -3,7 +3,8 @@
  *
  * This module has no DOM or Node.js dependencies. Each caller parses HTML with
  * its own parser and passes the relevant head facts in a `ScreenHead`.
- * See docs/screen-sizing.md for the rules.
+ * Values are positive CSS pixel numbers without a unit. Each axis resolves
+ * separately: metadata, then CSS on the root, then 1920 × 1080.
  */
 
 import { readableName } from "./pages.js";

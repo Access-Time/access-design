@@ -21,7 +21,7 @@ import {
  *   changes that a pixel threshold would allow.
  * - Whole-window screenshots must match within a small per-channel threshold.
  *   The threshold absorbs anti-aliasing at frame edges, and one known renderer
- *   difference (see docs/canvas.md): below its content, a screen shows its
+ *   difference: below its content, a screen shows its
  *   body background (#fafbf8) where the prototype shows white.
  */
 base.skip(!referenceAvailable, "The frozen prototype reference is not present. Set ACCESS_DESIGN_REFERENCE_DIR.");
@@ -181,7 +181,7 @@ function readChrome(page: Page, selectors: string[]): Promise<ElementFacts[][]> 
 /** Removes the one deliberate style difference, which the sample cannot show. */
 function comparable(name: string, facts: ElementFacts[]): ElementFacts[] {
   if (name !== "page labels") return facts;
-  // The viewer keeps nested page titles on one line (docs/canvas.md). The sample has no nested pages.
+  // The viewer keeps nested page titles on one line. The sample has no nested pages.
   return facts.map((fact) => ({ ...fact, style: { ...fact.style, whiteSpace: "" } }));
 }
 

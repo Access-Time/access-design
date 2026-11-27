@@ -8,7 +8,7 @@ import { startViewer } from "./support/viewerProcess.js";
 
 /**
  * Exercises a larger design folder and records what happens. It checks
- * behaviour only. The timings are evidence for docs/live-updates.md, not
+ * behaviour only. The timings are recorded evidence, not
  * requirements: no latency threshold has been agreed.
  *
  * Set ACCESS_DESIGN_LARGE_SCREENS to change the screen count (default 240).

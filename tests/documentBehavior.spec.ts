@@ -7,7 +7,7 @@ import { startViewer } from "./support/viewerProcess.js";
  * Document behaviour across several screens that share one viewer document:
  * style and ID isolation between screens, responsive image references, and
  * authored animations. Document-wide name collisions (`@keyframes`,
- * `@font-face`) are a recorded limit in docs/rendering.md, not tested here.
+ * `@font-face`) are a known limit of the shared document, not tested here.
  */
 
 test.use({ viewport: { width: 1600, height: 1200 } });

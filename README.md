@@ -2,7 +2,7 @@
 
 Access Design shows the HTML and CSS screens of a `.design/` folder on a browser canvas. You write designs as ordinary files. The local viewer follows each saved file. The `validate` command finds authoring errors. Neither command changes the folder.
 
-This package is version 0.0.0. It contains the prebuilt viewer, the CLI, the agent skill for Codex and Claude Code, and the format and command documentation.
+This package is version 0.0.0. It contains the prebuilt viewer, the CLI, and the agent skill for Codex and Claude Code. This README and the skill document the format and the commands.
 
 ## Requirements
 
@@ -50,7 +50,7 @@ The design folder argument is optional. It defaults to `./.design`. A design fol
 | `1` | One or more errors. |
 | `2` | Usage error: an unknown option, more than one folder, or a folder path that does not exist. |
 
-Each problem is one line: `<path>[:<line>:<column>]: <severity> <code>: <message>`. The path is relative to the design folder. A summary line follows. Validation does not check layout or appearance. Inspect the screens in the viewer too. [docs/validation.md](docs/validation.md) has the codes and the exact checks.
+Each problem is one line: `<path>[:<line>:<column>]: <severity> <code>: <message>`. The path is relative to the design folder. A summary line follows. Validation does not check layout or appearance. Inspect the screens in the viewer too. [The skill](skills/access-design/SKILL.md#validation-output) lists each code and its correction.
 
 ## Design folder format
 
@@ -88,17 +88,7 @@ The skill example `skills/access-design/example/.design/` is a complete small fo
 | Document | Contents |
 | --- | --- |
 | [skills/access-design/SKILL.md](skills/access-design/SKILL.md) | Agent instructions: author, validate, inspect, and revise designs. |
-| [docs/screen-sizing.md](docs/screen-sizing.md) | Screen names, size metadata, and size resolution (contract version 1). |
-| [docs/validation.md](docs/validation.md) | The `validate` command: exit codes, output, codes, and checks (contract version 1). |
-| [docs/pages-and-placement.md](docs/pages-and-placement.md) | Pages, order, filters, and automatic placement. |
-| [docs/rendering.md](docs/rendering.md) | How a screen renders, and the CSS and HTML support limits. |
-| [docs/canvas.md](docs/canvas.md) | The Pages panel, pan, zoom, Fit, and focus. |
-| [docs/live-updates.md](docs/live-updates.md) | Live updates, partial saves, and larger-folder measurements. |
-| [docs/agent-skill.md](docs/agent-skill.md) | Skill discovery, installation, and evaluation. |
-| [docs/acceptance.md](docs/acceptance.md) | What this version verifies, and the known limits. |
 | [dist/viewer/THIRD-PARTY-LICENSES.md](dist/viewer/THIRD-PARTY-LICENSES.md) | Notices for React and the Lucide icon shapes in the viewer. |
-
-The documents mention source paths such as `src/` and `tests/`. Those folders are in the source repository, not in the package.
 
 ## Known limits
 
@@ -107,8 +97,8 @@ The documents mention source paths such as `src/` and `tests/`. Those folders ar
 - Fit on hundreds of screens gives a zoom near 0%, because placement uses one row. Choose a page in the Pages panel.
 - An edit to a stylesheet that every screen uses renders every screen again. At 1000 screens this took 40 s on one test machine. No performance target is set.
 - `vw`, `vh`, and viewport media queries use the viewer window, not the screen frame.
-
-[docs/acceptance.md](docs/acceptance.md) lists every limit and unverified item.
+- All screens share one document. `@font-face` family names, `@keyframes` names, and element IDs can conflict between screens.
+- Browser hit testing reaches internal elements. Attaching an element through the T3 Code feedback picker is not yet verified.
 
 ## Develop
 
@@ -119,6 +109,8 @@ npm ci
 npm run typecheck
 npm test               # builds, then runs the Playwright suite
 npm run test:package   # packs, installs into a temporary project, and tests the installed package
+npm run skill:link     # links skills/access-design into .claude/skills/ and .agents/skills/ for this repo
+npm run design         # builds, then serves this repo's own .design/ folder
 ```
 
 Set `ACCESS_DESIGN_REFERENCE_DIR` to the approved prototype folder to run the visual comparison. Set `ACCESS_DESIGN_TEST_NODE` to a Node.js executable to run the packed-install test with that runtime.

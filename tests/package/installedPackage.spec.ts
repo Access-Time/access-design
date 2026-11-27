@@ -123,13 +123,10 @@ test("installs the viewer, CLI, skill, and documentation from the package file a
     "skills/access-design/SKILL.md",
     "skills/access-design/example/.design/screens/sign-in/mobile.html",
     "skills/access-design/example/.design/shared/fonts/OFL.txt",
-    "docs/acceptance.md",
-    "docs/screen-sizing.md",
-    "docs/validation.md",
   ]) {
     expect(files, expected).toContain(expected);
   }
-  expect(files.filter((file) => /^(src|tests|\.james|node_modules)\//.test(file))).toEqual([]);
+  expect(files.filter((file) => /^(docs|src|tests|\.james|node_modules)\//.test(file))).toEqual([]);
 
   // The prebuilt viewer bundles React and Lucide icon shapes. Their notices ship beside it.
   const notices = await readFile(path.join(installedDir, "dist", "viewer", "THIRD-PARTY-LICENSES.md"), "utf8");
