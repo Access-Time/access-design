@@ -71,4 +71,4 @@ These limits follow from sharing one document with the viewer. Record new findin
 - **Document mode:** screens render in the viewer's standards mode. A source without `<!doctype html>` renders in quirks mode when opened alone, so its layout can differ.
 - **Scripts:** scripts never run. Screens that build their DOM with JavaScript render without that content.
 - **Browser support:** CSS `@scope` and constructable stylesheets are required (Chromium 118+ and Safari 17.4+; Firefox support was not checked). Only Chromium is tested.
-- **Static resource checks:** `url()` rewriting expects browser-serialized CSS (`url("…")`). `image-set()` URLs are handled by the same path. URLs in other CSS functions are not rewritten.
+- **Static resource checks:** `url()` rewriting expects browser-serialized CSS (`url("…")`). `image-set()` URLs are handled by the same path. URLs in other CSS functions are not rewritten. `access-design validate` checks the same local references without a browser. [validation.md](validation.md) lists its exact coverage.

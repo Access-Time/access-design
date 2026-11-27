@@ -1,6 +1,6 @@
 # Screen names, metadata, and sizes
 
-Status: finalized for ticket 02. Version 1 of the screen sizing contract. The viewer implements these rules, and the Playwright suite verifies them. The CLI validator (ticket 06) must reuse the same rules.
+Status: finalized for ticket 02. Version 1 of the screen sizing contract. The viewer implements these rules, and the Playwright suite verifies them. The CLI validator reuses the same title and metadata rules. [validation.md](validation.md) describes its diagnostics and its static CSS size checks.
 
 The rules for titles and metadata are in `src/design/screenMetadata.ts`. That module has no DOM or Node.js dependencies. The viewer reads the CSS size in `src/viewer/rendering/authoredCssSize.ts`.
 

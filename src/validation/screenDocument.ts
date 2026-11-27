@@ -1,4 +1,5 @@
 import { html as htmlSpec, parse, type DefaultTreeAdapterMap } from "parse5";
+import { removedElementNames } from "../design/removedElements.js";
 import type { MetaTag } from "../design/screenMetadata.js";
 
 type Element = DefaultTreeAdapterMap["element"];
@@ -46,24 +47,7 @@ export interface ScreenDocument {
   quirksMode: boolean;
 }
 
-/**
- * Elements that the viewer removes with their content before rendering.
- * Keep in sync with `removedElements` in src/viewer/rendering/prepareScreen.ts.
- */
-const removedElements = new Set([
-  "script",
-  "noscript",
-  "iframe",
-  "frame",
-  "frameset",
-  "object",
-  "embed",
-  "portal",
-  "base",
-  "meta",
-  "link",
-  "style",
-]);
+const removedElements = new Set(removedElementNames);
 
 /** HTML attributes that load a resource when the element renders. */
 const htmlResourceAttributes: Readonly<Record<string, readonly string[]>> = {
