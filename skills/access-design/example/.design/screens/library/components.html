@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Components</title>
+  <meta name="access-design-width" content="1200">
+  <meta name="access-design-height" content="800">
+  <link rel="stylesheet" href="../../shared/theme.css">
+  <style>
+    .library { display: grid; grid-template-columns: 400px 400px; gap: 80px; padding: 56px; }
+    .library section { display: grid; align-content: start; gap: 16px; }
+    .library h2 { margin: 0; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; }
+    .library .display { font-size: 48px; }
+  </style>
+</head>
+<body>
+  <!-- A reference page that screens copy from. The viewer treats "library" as an ordinary page. -->
+  <main class="library">
+    <section>
+      <h2>Brand</h2>
+      <img src="../../shared/images/logo.svg" width="48" height="48" alt="Checkpoint">
+      <p class="display">Display text</p>
+    </section>
+    <section>
+      <h2>Form controls</h2>
+      <label class="field">Email <input type="email" placeholder="you@example.com"></label>
+      <button class="button" type="button">Primary button</button>
+      <a class="link" href="#">Text link</a>
+    </section>
+  </main>
+</body>
+</html>

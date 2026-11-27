@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Viewer foundations</title>
+  <meta name="access-design-width" content="860">
+  <meta name="access-design-height" content="760">
+  <link rel="stylesheet" href="../../shared/viewer.css">
+  <style>
+    .sheet { height: 760px; padding: 36px 40px; background: white; display: grid; gap: 26px; align-content: start; }
+    .sheet h1 { margin: 0; font-size: 22px; font-weight: 500; color: #35404f; }
+    .sheet h2 { margin: 0 0 12px; font-size: 11px; font-weight: 500; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); }
+    .sheet p { margin: 6px 0 0; color: var(--muted); }
+    .swatches { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+    .swatch { display: grid; gap: 6px; font-size: 10px; color: #6c7786; }
+    .swatch i { display: block; height: 44px; border-radius: 8px; border: 1px solid var(--line); }
+    .type { display: grid; gap: 8px; }
+    .type div { display: flex; align-items: baseline; gap: 16px; }
+    .type code { width: 120px; font: 10px/1 Menlo, monospace; color: var(--muted); }
+    .icons { display: flex; gap: 18px; color: #7e899a; }
+    .icons figure { margin: 0; display: grid; justify-items: center; gap: 6px; font-size: 10px; color: var(--muted); }
+    .components { display: grid; grid-template-columns: 216px 1fr; gap: 32px; align-items: start; }
+    .components .floating { position: static; }
+    .components .toolbar { transform: none; justify-self: start; }
+    .stack { display: grid; gap: 22px; }
+    .canvas-sample { height: 96px; border-radius: 8px; border: 1px solid var(--line); background-color: var(--surface); background-image: radial-gradient(var(--dot) .75px, transparent .75px); background-size: 24px 24px; }
+  </style>
+</head>
+<body>
+  <main class="tokens sheet">
+    <header>
+      <h1>Viewer foundations</h1>
+      <p>Tokens and chrome parts of the approved prototype. Source: shared/viewer.css.</p>
+    </header>
+
+    <section>
+      <h2>Colour</h2>
+      <div class="swatches">
+        <div class="swatch"><i style="background: #4565d8"></i>Accent #4565d8</div>
+        <div class="swatch"><i style="background: #eef2ff"></i>Active row #eef2ff</div>
+        <div class="swatch"><i style="background: #35404f"></i>Text #35404f</div>
+        <div class="swatch"><i style="background: #86909e"></i>Muted #86909e</div>
+        <div class="swatch"><i style="background: #f3f4f6"></i>Surface #f3f4f6</div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Type · Helvetica Neue</h2>
+      <div class="type">
+        <div><code>13px label</code><span style="font-size: 13px; color: #9aa3b0">Booking</span></div>
+        <div><code>12px heading</code><span style="font-size: 12px; font-weight: 500">Pages</span></div>
+        <div><code>11px page row</code><span style="font-size: 11px">Confirmation</span></div>
+        <div><code>10px screen row</code><span style="font-size: 10px; color: #87909e">Reserve a desk</span></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Icons · Lucide</h2>
+      <div class="icons">
+        <figure><span class="icon icon-panel"></span>panel-left</figure>
+        <figure><span class="icon icon-grid"></span>layout-grid</figure>
+        <figure><span class="icon icon-folder"></span>folder</figure>
+        <figure><span class="icon icon-file"></span>file-text</figure>
+        <figure><span class="icon icon-minus"></span>minus</figure>
+        <figure><span class="icon icon-plus"></span>plus</figure>
+      </div>
+    </section>
+
+    <section>
+      <h2>Components</h2>
+      <div class="components">
+        <aside class="floating page-panel" aria-label="Page navigation">
+          <div class="panel-heading"><span class="icon-button"><span class="icon icon-panel"></span></span><strong>Pages</strong></div>
+          <nav class="page-list" aria-label="Folder pages">
+            <div class="row folder-row"><span class="icon icon-grid"></span><span class="row-name">All pages</span><span class="count">4</span></div>
+            <div class="row folder-row active"><span class="icon icon-folder"></span><span class="row-name">Booking</span><span class="count">2</span></div>
+            <div class="row screen-row"><span class="icon icon-file"></span><span class="row-name">Choose a space</span></div>
+            <div class="row screen-row selected"><span class="icon icon-file"></span><span class="row-name">Reserve a desk</span></div>
+          </nav>
+        </aside>
+        <div class="stack">
+          <div class="floating toolbar" aria-label="Canvas zoom controls">
+            <span class="icon-button"><span class="icon icon-minus"></span></span>
+            <span class="zoom-label">100%</span>
+            <span class="icon-button"><span class="icon icon-plus"></span></span>
+            <span class="separator"></span>
+            <span class="fit">Fit</span>
+          </div>
+          <div class="frame-head"><span>Choose a space</span><span>360 × 700</span></div>
+          <div class="canvas-sample" aria-label="Dot grid, 24px"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

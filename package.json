@@ -1,0 +1,65 @@
+{
+  "name": "access-design",
+  "version": "0.0.0",
+  "description": "Let coding agents make quick HTML and CSS designs in your project, and review them on a live local canvas.",
+  "type": "module",
+  "bin": {
+    "access-design": "dist/cli/main.js"
+  },
+  "files": [
+    "dist",
+    "media",
+    "skills"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "pnpm run build:viewer && pnpm run build:node",
+    "build:viewer": "vite build",
+    "build:node": "tsc -p tsconfig.node.json",
+    "prepack": "pnpm run build",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.node.json --noEmit && tsc -p tests/tsconfig.json",
+    "test": "pnpm run build && playwright test",
+    "test:package": "playwright test -c playwright.package.config.ts",
+    "design": "pnpm run build && node dist/cli/main.js .design",
+    "design:validate": "pnpm run build:node && node dist/cli/main.js validate .design",
+    "skill:link": "mkdir -p .claude/skills .agents/skills && ln -sfn ../../skills/access-design .claude/skills/access-design && ln -sfn ../../skills/access-design .agents/skills/access-design"
+  },
+  "dependencies": {
+    "css-tree": "^3.2.1",
+    "parse5": "^8.0.1"
+  },
+  "devDependencies": {
+    "@fontsource/pacifico": "^5.3.0",
+    "@playwright/test": "^1.65.1",
+    "@types/css-tree": "^3.2.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  },
+  "packageManager": "pnpm@10.34.1",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Access-Time/access-design.git"
+  },
+  "homepage": "https://github.com/Access-Time/access-design#readme",
+  "bugs": {
+    "url": "https://github.com/Access-Time/access-design/issues"
+  },
+  "keywords": [
+    "design",
+    "html",
+    "css",
+    "canvas",
+    "agents",
+    "claude-code",
+    "codex"
+  ]
+}

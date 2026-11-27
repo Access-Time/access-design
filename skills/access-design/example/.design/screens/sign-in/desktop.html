@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Sign in · Desktop</title>
+  <meta name="access-design-width" content="1440">
+  <meta name="access-design-height" content="900">
+  <link rel="stylesheet" href="../../shared/theme.css">
+  <style>
+    /* The frame is not a viewport: give full-height layouts the screen height. */
+    .desktop { display: grid; grid-template-columns: 1fr 1fr; height: 900px; }
+    .desktop .brand { display: grid; align-content: center; gap: 24px; padding: 96px; background: var(--brand); }
+    .desktop .brand img { padding: 6px; border-radius: 18px; background: #ffffff; }
+    .desktop .brand .display { color: #ffffff; font-size: 64px; }
+    .desktop form { display: grid; align-content: center; gap: 20px; width: 400px; margin: 0 auto; }
+    .desktop h2 { margin: 0; font-size: 28px; }
+  </style>
+</head>
+<body>
+  <main class="desktop">
+    <section class="brand">
+      <img src="../../shared/images/logo.svg" width="64" height="64" alt="Checkpoint">
+      <h1 class="display">Welcome back</h1>
+    </section>
+    <form>
+      <h2>Sign in to Checkpoint</h2>
+      <label class="field">Email <input type="email" placeholder="you@example.com"></label>
+      <label class="field">Password <input type="password"></label>
+      <button class="button" type="submit">Sign in</button>
+      <a class="link" href="reset-password/mobile.html">Forgot your password?</a>
+    </form>
+  </main>
+</body>
+</html>
