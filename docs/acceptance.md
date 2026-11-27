@@ -64,6 +64,7 @@ These limits are part of this version. They are not defects that a test hides.
 - **Document-wide names:** `@font-face`, `@keyframes`, cascade layer names, and element IDs can conflict between screens.
 - **Undetected partial writes:** truncated HTML or CSS that still parses renders as it is until the next save.
 - **Distribution:** the package is not on the npm registry. Install it from a package file.
+- **IPv6-only programs:** a program that listens only on `::1` does not make the port busy. The viewer then serves 127.0.0.1 beside it and takes none of its connections, but a browser that opens `localhost:<port>` can reach that program. Open the printed `http://127.0.0.1:<port>/` URL.
 
 ## Unverified items
 

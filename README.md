@@ -38,7 +38,7 @@ The design folder argument is optional. It defaults to `./.design`. A design fol
 - The viewer listens on 127.0.0.1 only. The default port is 4317. `--port 0` uses any free port.
 - It prints `Access Design is serving <folder>` and `Open http://127.0.0.1:<port>/`. Open that URL in the browser.
 - It runs until it gets Ctrl+C (SIGINT) or SIGTERM. Then it closes all connections and the folder watcher, and exits with code 0.
-- If the port is in use, it prints `access-design: Port <port> is already in use. Choose another port with --port <number>, or use --port 0 for any free port.` and exits with code 1. It does not stop or replace the program on that port. A program that listens on all interfaces also makes the port busy.
+- If the port is in use, it prints `access-design: Port <port> is already in use. Choose another port with --port <number>, or use --port 0 for any free port.` and exits with code 1. It does not stop or replace the program on that port. A program that listens on all interfaces also makes the port busy. A program that listens only on IPv6 `::1` does not, so always open the printed 127.0.0.1 URL, not `localhost`.
 - If the folder does not exist, it prints `access-design: Design folder not found: <path>` and exits with code 1. It does not create the folder.
 - The local process answers only GET and HEAD requests. Other methods get status 405.
 
