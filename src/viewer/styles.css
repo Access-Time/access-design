@@ -1,0 +1,55 @@
+/*
+ * Viewer styles stop at each rendered screen (`[data-ad-screen]`), so they never
+ * style design content. Rules here must not:
+ * - set font-size on the root element, because screens resolve `rem` against it;
+ * - define custom properties on ancestors of screens, because `all: initial`
+ *   does not reset custom properties and they would leak into designs.
+ * The approved prototype appearance is matched in a later slice.
+ */
+@scope (:root) to ([data-ad-screen]) {
+  :scope {
+    background: #f3f4f6;
+  }
+
+  body {
+    margin: 0;
+    background: #f3f4f6;
+    color: #35404f;
+    font: 12px/1.4 "Helvetica Neue", Arial, sans-serif;
+  }
+
+  .canvas {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 48px;
+    min-height: 100vh;
+    box-sizing: border-box;
+    padding: 48px;
+  }
+
+  .canvas-message {
+    margin: 0;
+    color: #86909e;
+  }
+
+  .screen-frame {
+    margin: 0;
+  }
+
+  .screen-label {
+    margin: 0 0 8px;
+    color: #86909e;
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .screen-host {
+    box-shadow: 0 0 0 1px #e1e5eb;
+  }
+
+  .screen-error {
+    margin: 0;
+    color: #b42318;
+  }
+}
