@@ -45,6 +45,7 @@ npx --no access-design .design --port 0   # serve the viewer on any free port
 ```
 
 - Each folder below `screens/` is a page. Empty folders are pages too. To group or regroup screens, create, move, or rename files and folders. There is no registry, `workspace.json`, coordinate file, or comment file. Do not create one.
+- After you move a screen to a folder of another depth, correct its relative references. Remove a folder that the move left empty, unless the user wants that page.
 - The page name comes from the folder name. `booking-flow` becomes "Booking flow".
 - The screen name is the `<title>` text. Without a title, the filename is used: `choose-a_space.html` becomes "Choose a space".
 - The viewer places screens in one row, sorted by path. It compares text, not numbers. Use `01-`, `02-` prefixes when order matters.
@@ -161,7 +162,7 @@ Each problem is one line: `<path>[:<line>:<column>]: <severity> <code>: <message
 | `invalid-css-size` | Write a valid length on the root: `390px`, not `390` or `390 px`. |
 | `missing-resource` | Correct the relative path, or add the file. |
 | `resource-case-mismatch` | Match the letter case of the file name. |
-| `reference-outside-design-folder` | Copy the file into the design folder and use a relative path. |
+| `reference-outside-design-folder` | After a move, correct the number of `../`. For a file outside the design folder, copy it in and use a relative path. |
 | `missing-screens-folder` | Create `screens/` in the design folder. |
 | `unreadable-path` | Correct the file permissions. |
 | `viewport-relative-css-size` (warning) | Replace `vw`/`vh` root sizes with pixels or metadata. Check the screen in the viewer. |
