@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "name": "Common Ground",
+  "frames": [
+    {
+      "id": "choose",
+      "name": "Choose a space",
+      "file": "screens/booking/choose.html",
+      "x": 40,
+      "y": 70,
+      "width": 360,
+      "height": 700
+    },
+    {
+      "id": "reserve",
+      "name": "Reserve a desk",
+      "file": "screens/booking/reserve.html",
+      "x": 490,
+      "y": 70,
+      "width": 360,
+      "height": 700
+    },
+    {
+      "id": "confirmed",
+      "name": "You're booked",
+      "file": "screens/confirmation/confirmed.html",
+      "x": 940,
+      "y": 70,
+      "width": 360,
+      "height": 700
+    },
+    {
+      "id": "foundations",
+      "name": "Foundations",
+      "file": "screens/library/foundations.html",
+      "x": 1390,
+      "y": 70,
+      "width": 860,
+      "height": 760
+    }
+  ],
+  "flows": [
+    {
+      "id": "booking",
+      "name": "Book a workspace",
+      "screens": [
+        "choose",
+        "reserve",
+        "confirmed"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "from": "choose",
+      "to": "reserve"
+    },
+    {
+      "from": "reserve",
+      "to": "confirmed"
+    }
+  ],
+  "library": [
+    {
+      "name": "Shared theme",
+      "file": "shared/theme.css",
+      "usedBy": [
+        "choose",
+        "reserve",
+        "confirmed"
+      ]
+    }
+  ],
+  "revision": 4
+}

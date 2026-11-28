@@ -5,18 +5,18 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { expect, test } from "@playwright/test";
 import { snapshotTree } from "./support/designFolder.js";
-import { runCli, startViewer } from "./support/viewerProcess.js";
+import { runCli, startCli, startStudio } from "./support/studioProcess.js";
 
 // The shipped agent skill must not drift from the product. These tests read the
 // skill as an agent would and check its commands, snippets, and example folder
-// against the built CLI and viewer.
+// against the built CLI and Studio.
 
 const repoDir = fileURLToPath(new URL("..", import.meta.url));
 const skillDir = path.join(repoDir, "skills", "access-design");
 const exampleDir = path.join(skillDir, "example");
 const exampleDesignDir = path.join(exampleDir, ".design");
 
-/** The screens of the example folder, with the names and sizes the viewer must show. */
+/** The screens of the example folder, with the names and sizes Studio must show. */
 const exampleScreens = [
   { path: "screens/library/components.html", name: "Components", size: "1200 × 800" },
   { path: "screens/sign-in/desktop.html", name: "Sign in · Desktop", size: "1440 × 900" },
@@ -90,11 +90,15 @@ test("documents only the delivered command forms, and each one works on the exam
     const args = command.slice(commandPrefix.length).trim().split(/\s+/).filter(Boolean);
     // The serve form: an optional design folder, then an optional --port <number>.
     expect(args.join(" ")).toMatch(/^(\.design)?( ?--port \d+)?$/);
-    const viewer = await startViewer(exampleDesignDir, ["--port", "0"]);
+    // Use an OS-selected port so documentation checks can run concurrently.
+    const portIndex = args.indexOf("--port");
+    if (portIndex >= 0) args[portIndex + 1] = "0";
+    else args.push("--port", "0");
+    const studio = await startCli(args, exampleDir);
     try {
-      expect((await fetch(viewer.url)).status).toBe(200);
+      expect((await fetch(studio.url)).status).toBe(200);
     } finally {
-      await viewer.stop();
+      await studio.stop();
     }
   }
   expect(await snapshotTree(exampleDir)).toEqual(before);
@@ -116,18 +120,18 @@ test("the example folder validates without errors or warnings", async () => {
   expect(result.stdout).toContain(`Checked ${exampleScreens.length} screens and 1 stylesheet in .design: 0 errors, 0 warnings.`);
 });
 
-test.describe("the example folder in the viewer", () => {
+test.describe("the example folder in Studio", () => {
   // Large enough to show the desktop example at 100% when it is focused.
   test.use({ viewport: { width: 1800, height: 1200 } });
 
   test("renders every screen with its name, size, shared font, and shared image", async ({ page }) => {
-    const viewer = await startViewer(exampleDesignDir, ["--port", "0"]);
+    const studio = await startStudio(exampleDesignDir, ["--port", "0"]);
     const failed: string[] = [];
     page.on("response", (response) => {
       if (response.status() >= 400) failed.push(`${response.status()} ${response.url()}`);
     });
     try {
-      await page.goto(viewer.url);
+      await page.goto(studio.url);
       const navigation = page.getByRole("navigation", { name: "Folder pages" });
       await expect(navigation.getByRole("button", { name: "Sign in, 3 screens" })).toBeVisible();
       await expect(navigation.getByRole("button", { name: "Reset password, 1 screen" })).toBeVisible();
@@ -153,7 +157,7 @@ test.describe("the example folder in the viewer", () => {
       }
       expect(failed).toEqual([]);
     } finally {
-      await viewer.stop();
+      await studio.stop();
     }
   });
 });

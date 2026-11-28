@@ -4,7 +4,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { createDesignFolder } from "./support/designFolder.js";
 import { largeDesignFolder, largeScreenHtml, tokensCss } from "./support/largeFolder.js";
-import { startViewer } from "./support/viewerProcess.js";
+import { startStudio } from "./support/studioProcess.js";
 
 /**
  * Exercises a larger design folder and records what happens. It checks
@@ -12,19 +12,18 @@ import { startViewer } from "./support/viewerProcess.js";
  * requirements: no latency threshold has been agreed.
  *
  * Set ACCESS_DESIGN_LARGE_SCREENS to change the screen count (default 240).
- * Run it alone (`--workers=1`) when the timings are meant to be recorded.
+ * `pnpm test:large` runs it alone on one worker; `pnpm test` skips it and runs
+ * the short form in `manyScreens.spec.ts`.
  */
 const screenCount = Number(process.env.ACCESS_DESIGN_LARGE_SCREENS ?? "240");
 
 test.setTimeout(300_000);
 
-/** Milliseconds since `start`, rounded. */
 const since = (start: number): number => Math.round(performance.now() - start);
 
 const viewTransform = (page: Page): Promise<string> =>
   page.locator(".canvas-world").evaluate((world: HTMLElement) => world.style.transform);
 
-/** Starts recording animation frame times in the page. */
 async function startFrames(page: Page): Promise<void> {
   await page.evaluate(() => {
     const record = { times: [] as number[], running: true };
@@ -37,7 +36,6 @@ async function startFrames(page: Page): Promise<void> {
   });
 }
 
-/** Stops recording and summarizes the frame intervals in milliseconds. */
 async function stopFrames(page: Page): Promise<{ frames: number; medianMs: number; p95Ms: number; maxMs: number }> {
   const times = await page.evaluate(() => {
     const record = Reflect.get(window, "__frames") as { times: number[]; running: boolean };
@@ -62,7 +60,7 @@ const unmarkedScreens = (page: Page): Promise<number> =>
 test(`follows changes in a folder of ${screenCount} screens and records timings`, async ({ page, browser }, testInfo) => {
   const fixture = await largeDesignFolder(screenCount);
   const folder = await createDesignFolder(fixture.files);
-  const viewer = await startViewer(folder.designDir);
+  const studio = await startStudio(folder.designDir);
   const requests = new Map<string, number>();
   page.on("request", (request) => {
     const { pathname } = new URL(request.url());
@@ -74,7 +72,7 @@ test(`follows changes in a folder of ${screenCount} screens and records timings`
   try {
     // Open: every screen mounted and the first Fit applied.
     let start = performance.now();
-    await page.goto(viewer.url);
+    await page.goto(studio.url);
     await expect(page.locator("[data-ad-screen]")).toHaveCount(screenCount, { timeout: 120_000 });
     await expect.poll(() => viewTransform(page)).not.toBe("translate(0px, 0px) scale(1)");
     await page.evaluate(() => document.fonts.ready);
@@ -188,7 +186,7 @@ test(`follows changes in a folder of ${screenCount} screens and records timings`
     });
     console.log(`LARGE_FOLDER_MEASUREMENTS ${JSON.stringify(record)}`);
   } finally {
-    await viewer.stop();
+    await studio.stop();
     await folder.dispose();
   }
 });

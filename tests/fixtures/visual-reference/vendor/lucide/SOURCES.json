@@ -1,0 +1,11 @@
+{
+  "source": "https://github.com/lucide-icons/lucide",
+  "icons": [
+    "panel-left",
+    "layout-grid",
+    "folder",
+    "file-text",
+    "minus",
+    "plus"
+  ]
+}

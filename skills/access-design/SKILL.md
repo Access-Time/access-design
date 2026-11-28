@@ -1,11 +1,11 @@
 ---
 name: access-design
-description: Use when creating, editing, or reviewing HTML/CSS design screens in an Access Design `.design/` folder, including mobile or desktop screens, pages, shared styles, fonts, and images, when applying design feedback to those files, or when `access-design validate` reports errors. Not for developing the Access Design viewer itself.
+description: Use when creating, editing, or reviewing HTML/CSS design screens in an Access Design `.design/` folder, including mobile or desktop screens, pages, shared styles, fonts, and images, when applying design feedback to those files, or when `access-design validate` reports errors. Not for developing Access Design Studio itself.
 ---
 
 # Access Design
 
-A design folder (usually `.design/`) holds screens as ordinary HTML and CSS files. The `access-design` command serves a read-only canvas viewer for the folder and validates it. You change designs only by editing files. The viewer follows each saved file.
+A design folder (usually `.design/`) holds screens as ordinary HTML and CSS files. The `access-design` command validates the folder and serves Studio, a read-only browser app that shows the screens on a canvas. You change designs only by editing files. Studio follows each saved file.
 
 This skill ships in the access-design package. It follows screen sizing contract version 1 and validation contract version 1.
 
@@ -15,15 +15,15 @@ Run the package that is installed in the project. `npx --no` never downloads a d
 
 ```sh
 npx --no access-design validate .design   # check the folder: exit 0 = no errors, 1 = errors, 2 = wrong command or path
-npx --no access-design .design            # serve the viewer at http://127.0.0.1:4317/
-npx --no access-design .design --port 0   # serve the viewer on any free port
+npx --no access-design .design            # serve Studio at http://127.0.0.1:4317/
+npx --no access-design .design --port 0   # serve Studio on any free port
 ```
 
 - Both commands only read the folder. They never create or change files.
 - If npx reports that the package is missing, follow [Install or update](#install-or-update).
-- The viewer runs until it gets Ctrl+C or SIGTERM. Start it as a background process. Read the URL from its line `Open http://127.0.0.1:<port>/`.
-- A busy port stops the command with a `--port` hint. Reuse the running viewer only if you know that it serves this folder. Otherwise use `--port 0`.
-- Stop each viewer that you started before you finish.
+- Studio runs until it gets Ctrl+C or SIGTERM. Start it as a background process. Read the URL from its line `Open http://127.0.0.1:<port>/`.
+- A busy port stops the command with a `--port` hint. Reuse the running Studio only if you know that it serves this folder. Otherwise use `--port 0`.
+- Stop each Studio process that you started before you finish.
 
 ## Folder format
 
@@ -44,11 +44,11 @@ npx --no access-design .design --port 0   # serve the viewer on any free port
     images/logo.svg
 ```
 
-- Each folder below `screens/` is a page. Empty folders are pages too. To group or regroup screens, create, move, or rename files and folders. There is no registry, `workspace.json`, coordinate file, or comment file. Do not create one.
+- Each folder below `screens/` is a page. Empty folders are pages too. To group or regroup screens, create, move, or rename files and folders. There is no registry, coordinate file, or comment file. Do not create one.
 - After you move a screen to a folder of another depth, correct its relative references. Remove a folder that the move left empty, unless the user wants that page.
 - The page name comes from the folder name. `booking-flow` becomes "Booking flow".
 - The screen name is the `<title>` text. Without a title, the filename is used: `choose-a_space.html` becomes "Choose a space".
-- The viewer places screens in one row, sorted by path. It compares text, not numbers. Use `01-`, `02-` prefixes when order matters.
+- Studio places screens in one row, sorted by path. It compares text, not numbers. Use `01-`, `02-` prefixes when order matters.
 
 `example/.design/` beside this file is a complete small folder. It has separate mobile and desktop screens, a nested page, a library page, and a shared stylesheet, font, and image.
 
@@ -88,7 +88,7 @@ npx --no access-design .design --port 0   # serve the viewer on any free port
 
 - Start each screen with `<!doctype html>`.
 - Make one screen file for each size. Put mobile and desktop versions in the same page folder, and say the size in the title.
-- Only `<body>` content renders. From `<head>`, the viewer reads the title, the size metadata, stylesheet links, and `<style>`.
+- Only `<body>` content renders. From `<head>`, Studio reads the title, the size metadata, stylesheet links, and `<style>`.
 - Scripts never run, and clicks, links, and forms do nothing. Show each state (error, empty, open menu) as its own screen with static HTML.
 
 ### Size
@@ -100,10 +100,10 @@ npx --no access-design .design --port 0   # serve the viewer on any free port
 
 - The value is a positive number of CSS pixels without a unit: `390`, `843.5`. `390px`, `0`, `-390`, and `1e3` are errors.
 - Use one tag for each axis. Two tags for the same axis is an error, even with the same value.
-- The viewer resolves each axis separately: metadata, then a definite CSS `width` or `height` on `html`, then on `body`, then the default 1920 × 1080. Content size never sets the frame size.
+- Studio resolves each axis separately: metadata, then a definite CSS `width` or `height` on `html`, then on `body`, then the default 1920 × 1080. Content size never sets the frame size.
 - The frame clips content at its edges. It does not scroll or stretch content. For a long page, set the height to the full content height, such as `2400`.
-- The frame is not a browser viewport. `vw`, `vh`, viewport media queries, and container queries without a container resolve against the viewer window. Do not use them to fit the screen. Use pixel sizes, and make full-height layouts as tall as the screen (`height: 900px`).
-- `rem` uses the viewer root size of 16px. `html { font-size: ... }` does not change it.
+- The frame is not a browser viewport. `vw`, `vh`, viewport media queries, and container queries without a container resolve against the Studio window. Do not use them to fit the screen. Use pixel sizes, and make full-height layouts as tall as the screen (`height: 900px`).
+- `rem` uses the Studio root size of 16px. `html { font-size: ... }` does not change it.
 - Set `body { margin: 0; }`, or the default 8px margin moves the content.
 
 Recommended sizes (any positive size is valid):
@@ -132,7 +132,7 @@ Recommended sizes (any positive size is valid):
 }
 ```
 
-- All screens share one document in the viewer. `@font-face` family names, `@keyframes` names, and element IDs must mean the same thing in every screen.
+- All screens share one document in Studio. `@font-face` family names, `@keyframes` names, and element IDs must mean the same thing in every screen.
 - A nested page screen uses the same files with a longer path:
 
 `example/.design/screens/sign-in/reset-password/mobile.html`:
@@ -148,8 +148,8 @@ Recommended sizes (any positive size is valid):
 1. Find the design folder. Read its screens, shared CSS, fonts, images, and library page, and follow their conventions.
 2. Edit the HTML and CSS files. Write each file completely in one save. Writing to a temporary file and renaming it is best. Keep unrelated screens, source comments, and resources.
 3. Validate the folder. Correct each `error` line, then validate again until the exit code is 0.
-4. Inspect the changed screens in the viewer.
-5. Report the changed files, the validation result, and what you saw in the viewer.
+4. Inspect the changed screens in Studio.
+5. Report the changed files, the validation result, and what you saw in Studio.
 
 ## Validation output
 
@@ -164,21 +164,22 @@ Each problem is one line: `<path>[:<line>:<column>]: <severity> <code>: <message
 | `resource-case-mismatch` | Match the letter case of the file name. |
 | `reference-outside-design-folder` | After a move, correct the number of `../`. For a file outside the design folder, copy it in and use a relative path. |
 | `missing-screens-folder` | Create `screens/` in the design folder. |
+| `screens-folder-outside-design-folder` | `screens` is a link that resolves outside the design folder. Move the screens into the design folder, or link to a folder inside it. |
 | `unreadable-path` | Correct the file permissions. |
-| `viewport-relative-css-size` (warning) | Replace `vw`/`vh` root sizes with pixels or metadata. Check the screen in the viewer. |
+| `viewport-relative-css-size` (warning) | Replace `vw`/`vh` root sizes with pixels or metadata. Check the screen in Studio. |
 | `quirks-mode` (warning) | Add `<!doctype html>`. |
 
 Validation does not check layout, overflow, typography, font or image content, remote URLs, or name collisions between screens. Exit code 0 does not mean the design looks right.
 
-## Inspect in the viewer
+## Inspect in Studio
 
 Use the browser tool that your environment has, such as Playwright or a built-in browser preview. If no browser can start, for example in a sandbox, say that you did not inspect the screens, and give the URL to the user. Validation alone cannot find clipped or overlapping content.
 
-1. Open the viewer URL. The Pages panel lists All pages, each page with its screen count, and the screen rows.
+1. Open the Studio URL. The Pages panel lists All pages, each page with its screen count, and the screen rows.
 2. Click a screen row to focus that screen. The row tooltip is the file path. Focus centres the screen at up to 100%; the toolbar shows the zoom. For 100%, use a window larger than the screen, for example 1800 × 1200 for a 1440 × 900 screen.
 3. Check the label above the frame. It shows the screen name and the resolved size, such as `390 × 844`.
 4. Check the font (not a fallback font), clipped or overflowing content at the bottom and right edges, images, and the requested change.
-5. A "Screen diagnostics" list under the label shows metadata errors. "Showing the last valid version of this screen." means that the viewer rejected the latest save.
+5. A "Screen diagnostics" list under the label shows metadata errors. "Showing the last valid version of this screen." means that Studio rejected the latest save.
 
 For scripted checks, each screen is a `figure` whose accessible name is the screen name. The rendered screen root is `[data-ad-screen="screens/sign-in/mobile.html"]`. Take screenshots of that element at 100%.
 
@@ -188,9 +189,9 @@ For scripted checks, each screen is a `figure` whose accessible name is the scre
 
 ## Apply feedback
 
-1. Find the source file. Feedback names a screen, or points at an element in the viewer. The nearest `data-ad-screen` attribute gives the file path. Find the element by its text and classes.
+1. Find the source file. Feedback names a screen, or points at an element in Studio. The nearest `data-ad-screen` attribute gives the file path. Find the element by its text and classes.
 2. Edit the HTML or CSS source. Change only what the feedback asks for.
-3. Do not add markers, metadata, or files to record the feedback. The viewer has no comment workflow.
+3. Do not add markers, metadata, or files to record the feedback. Studio has no comment workflow.
 4. Validate and inspect again.
 
 ## Install or update

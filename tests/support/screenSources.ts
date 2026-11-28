@@ -5,12 +5,10 @@ export interface ScreenSourceOptions {
   /** Raw `<meta>` tags placed in the head, for example `<meta name="access-design-width" content="390">`. */
   meta?: string[];
   css?: string;
-  /** Attributes on the `<html>` element. */
   htmlAttributes?: string;
   body?: string;
 }
 
-/** Builds a small standards-mode HTML screen. */
 export function screenHtml(options: ScreenSourceOptions = {}): string {
   const title = options.title === undefined ? "" : `  <title>${options.title}</title>\n`;
   const meta = (options.meta ?? []).map((tag) => `  ${tag}\n`).join("");
@@ -33,17 +31,14 @@ export function heightTag(content: string): string {
   return `<meta name="access-design-height" content="${content}">`;
 }
 
-/** The figure that shows one screen, found by its visible name. */
 export function screenFigure(page: Page, name: string): Locator {
   return page.getByRole("figure", { name, exact: true });
 }
 
-/** The rendered screen element inside a figure. Its box is the screen frame. */
 export function screenElement(page: Page, name: string): Locator {
   return screenFigure(page, name).locator("[data-ad-screen]");
 }
 
-/** The diagnostic messages that the viewer shows for one screen. */
 export function screenDiagnostics(page: Page, name: string): Locator {
   return screenFigure(page, name).getByRole("list", { name: "Screen diagnostics" }).getByRole("listitem");
 }

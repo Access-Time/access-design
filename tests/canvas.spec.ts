@@ -3,7 +3,7 @@ import path from "node:path";
 import { expect, test as base, type Locator, type Page } from "@playwright/test";
 import { createDesignFolder, snapshotTree, type DisposableDesignFolder } from "./support/designFolder.js";
 import { frameSize, screenElement, screenFigure, screenHtml, widthTag, heightTag } from "./support/screenSources.js";
-import { startViewer, type RunningViewer } from "./support/viewerProcess.js";
+import { startStudio, type RunningStudio } from "./support/studioProcess.js";
 import { comparisonDesignFiles } from "./support/visualReference.js";
 
 /**
@@ -13,8 +13,8 @@ import { comparisonDesignFiles } from "./support/visualReference.js";
  */
 interface OpenCanvas {
   folder: DisposableDesignFolder;
-  viewer: RunningViewer;
-  /** File hashes taken before the viewer started. */
+  studio: RunningStudio;
+  /** File hashes taken before Studio started. */
   initialTree: Record<string, string>;
 }
 
@@ -23,13 +23,13 @@ const test = base.extend<{ canvas: OpenCanvas }>({
     async ({ page }, use) => {
       const folder = await createDesignFolder(await comparisonDesignFiles());
       const initialTree = await snapshotTree(folder.designDir);
-      const viewer = await startViewer(folder.designDir);
+      const studio = await startStudio(folder.designDir);
       try {
-        await page.goto(viewer.url);
+        await page.goto(studio.url);
         await waitForScreens(page, 4);
-        await use({ folder, viewer, initialTree });
+        await use({ folder, studio, initialTree });
       } finally {
-        await viewer.stop();
+        await studio.stop();
         await folder.dispose();
       }
     },
@@ -51,7 +51,6 @@ const navigationButton = (page: Page, name: string): Locator =>
 
 type Box = { x: number; y: number; width: number; height: number };
 
-/** The on-screen box of every shown screen figure, by name. */
 async function figureBoxes(page: Page): Promise<Record<string, Box>> {
   return canvasElement(page).evaluate((canvas) => {
     const boxes: Record<string, Box> = {};
@@ -63,7 +62,6 @@ async function figureBoxes(page: Page): Promise<Record<string, Box>> {
   });
 }
 
-/** Shifts every box by (dx, dy). */
 function shifted(boxes: Record<string, Box>, dx: number, dy: number): Record<string, Box> {
   return Object.fromEntries(Object.entries(boxes).map(([name, box]) => [name, { ...box, x: box.x + dx, y: box.y + dy }]));
 }
@@ -77,7 +75,6 @@ function expectBoxesClose(actual: Record<string, Box>, expected: Record<string, 
   }
 }
 
-/** Drags with the primary button from one viewport point to another in small steps. */
 async function drag(page: Page, from: { x: number; y: number }, by: { x: number; y: number }): Promise<void> {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
@@ -91,7 +88,6 @@ async function centreOf(locator: Locator): Promise<{ x: number; y: number }> {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-/** What browser hit testing finds at a viewport point. */
 function hitAt(page: Page, point: { x: number; y: number }) {
   return page.evaluate(({ x, y }) => {
     const element = document.elementFromPoint(x, y);
@@ -99,7 +95,7 @@ function hitAt(page: Page, point: { x: number; y: number }) {
   }, point);
 }
 
-test("fits every screen clear of the Pages panel and the toolbar when the viewer opens", async ({ page }) => {
+test("fits every screen clear of the Pages panel and the toolbar when Studio opens", async ({ page }) => {
   // Fit: the widest extent is 40..2250 canvas pixels; the area right of the panel is 970 pixels wide.
   await expect(zoomLabel(page)).toHaveText("44%");
   const panel = await page.getByRole("complementary", { name: "Page navigation" }).boundingBox();
@@ -129,7 +125,7 @@ test("pans by dragging the background or a screen body; screens never move and n
   // Panning changes the view only: zoom, frame sizes, the URL, and the files stay the same.
   await expect(zoomLabel(page)).toHaveText("44%");
   expect(await frameSize(page, "Foundations")).toEqual(sizesBefore);
-  expect(page.url()).toBe(canvas.viewer.url);
+  expect(page.url()).toBe(canvas.studio.url);
   expect(await snapshotTree(canvas.folder.designDir)).toEqual(canvas.initialTree);
 });
 
@@ -235,6 +231,17 @@ test("pressing the canvas or Escape clears the focused screen without changing t
   await expect(navigationButton(page, "Reserve a desk")).not.toHaveAttribute("aria-current");
   expect(await figureBoxes(page)).toEqual(focusedView);
 
+  // Keyboard focus stays on the Pages panel button after the click.
+  await navigationButton(page, "Reserve a desk").click();
+  await expect(navigationButton(page, "Reserve a desk")).toBeFocused();
+  await expect(screenFigure(page, "Reserve a desk")).toHaveAttribute("aria-current", "true");
+  const panelFocusView = await figureBoxes(page);
+  await page.keyboard.press("ArrowLeft");
+  expect(await figureBoxes(page)).toEqual(panelFocusView);
+  await page.keyboard.press("Escape");
+  await expect(page.locator('figure[aria-current="true"]')).toHaveCount(0);
+  await expect(navigationButton(page, "Reserve a desk")).not.toHaveAttribute("aria-current");
+
   await navigationButton(page, "Reserve a desk").click();
   await canvasElement(page).focus();
   await page.keyboard.press("Escape");
@@ -281,7 +288,7 @@ test("internal elements stay targetable through the final frames after pan, zoom
   await button.click();
   expect(await clicked).toBe("BUTTON");
   expect(await figureBoxes(page)).toEqual(view);
-  expect(page.url()).toBe(canvas.viewer.url);
+  expect(page.url()).toBe(canvas.studio.url);
   expect(await snapshotTree(canvas.folder.designDir)).toEqual(canvas.initialTree);
 });
 
@@ -305,13 +312,13 @@ test("labels each screen with its name and resolved size", async ({ page }) => {
   const folder = await createDesignFolder({
     "screens/one.html": screenHtml({ title: "One", meta: [widthTag("390"), heightTag("844")] }),
   });
-  const viewer = await startViewer(folder.designDir);
+  const studio = await startStudio(folder.designDir);
   try {
-    await page.goto(viewer.url);
+    await page.goto(studio.url);
     await waitForScreens(page, 1);
     await expect(screenFigure(page, "One").locator("figcaption")).toHaveText("One390 × 844");
   } finally {
-    await viewer.stop();
+    await studio.stop();
     await folder.dispose();
   }
 });

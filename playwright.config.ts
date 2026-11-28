@@ -4,8 +4,9 @@ import { defineConfig, devices } from "@playwright/test";
 // the real CLI against a disposable design folder.
 export default defineConfig({
   testDir: "tests",
-  // The packed-install test has its own command: `pnpm run test:package`.
-  testIgnore: "package/**",
+  // The packed-install test and the large-folder test have their own commands:
+  // `pnpm run test:package` and `pnpm run test:large`.
+  testIgnore: ["package/**", "largeFolder.spec.ts"],
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   reporter: "list",

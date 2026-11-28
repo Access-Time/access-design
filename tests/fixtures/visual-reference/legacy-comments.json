@@ -1,0 +1,13 @@
+[
+  {
+    "id": "comment-1",
+    "frame": "reserve",
+    "element": "reserve-cta",
+    "x": 0.5,
+    "y": 0.82,
+    "text": "Can we make this action more specific? Show the price and say what happens next.",
+    "status": "open",
+    "revision": 1,
+    "replies": []
+  }
+]

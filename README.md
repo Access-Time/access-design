@@ -8,11 +8,11 @@ Use it to try ideas and iterate on the designs of smaller projects without Figma
 2. Review all screens together on a local canvas. The canvas updates when a file changes.
 3. Give feedback. The agent edits the files, and you see the result at once.
 
-The package contains the local viewer, a `validate` command that finds authoring errors, and an agent skill that teaches Codex and Claude Code the folder format. Neither command changes your files.
+The package contains Studio (the local review app), a `validate` command that finds authoring errors, and an agent skill that teaches Codex and Claude Code the folder format. Neither command changes your files.
 
-![The Access Design viewer. The Pages panel lists each page folder and its screens. The canvas shows every screen of the design folder at its own size.](media/canvas-all-pages.webp)
+![Access Design Studio. The Pages panel lists each page folder and its screens. The canvas shows every screen of the design folder at its own size.](media/canvas-all-pages.webp)
 
-*The skill's example folder in the viewer. Each folder below `screens/` is a page, and each HTML file is a screen.*
+*The skill's example folder in Studio. Each folder below `screens/` is a page, and each HTML file is a screen.*
 
 ## Requirements
 
@@ -20,7 +20,7 @@ Node.js 22 or later.
 
 ## Install and run the release
 
-The npm package includes the built viewer and CLI. You do not need to clone this repository or build the source.
+The npm package includes the built Studio app and the CLI. You do not need to clone this repository or build the source.
 
 ### Install globally
 
@@ -36,19 +36,19 @@ The npm package includes the built viewer and CLI. You do not need to clone this
    npx --yes skills add Access-Time/access-design --skill access-design
    ```
 
-   Follow the prompts to choose your coding agents. Add `--global` to make the skill available across projects. This installs the skill from the repository's default branch. Skip this step if you only need the viewer and validator.
+   Follow the prompts to choose your coding agents. Add `--global` to make the skill available across projects. This installs the skill from the repository's default branch. Skip this step if you only need Studio and the validator.
 
 3. Ask your agent to create a design. For example:
 
    > Use the access-design skill to create a sign-in page with mobile and desktop screens.
 
-4. From your project's root folder, start the viewer after the agent creates the `.design/` folder:
+4. From your project's root folder, start Studio after the agent creates the `.design/` folder:
 
    ```sh
    access-design
    ```
 
-   Open the URL printed in the terminal. The viewer follows saved changes. Press Ctrl+C to stop it.
+   Open the URL printed in the terminal. Studio follows saved changes. Press Ctrl+C to stop it.
 
 5. To check the design folder for authoring errors, run:
 
@@ -82,19 +82,19 @@ Run these steps from your project's root folder.
    npx --yes skills add ./node_modules/access-design
    ```
 
-   The skill teaches your agent how to create and edit design screens. Follow the prompts to choose your coding agents. Skip this step if you only need the viewer and validator.
+   The skill teaches your agent how to create and edit design screens. Follow the prompts to choose your coding agents. Skip this step if you only need Studio and the validator.
 
 3. Ask your agent to create a design. For example:
 
    > Use the access-design skill to create a sign-in page with mobile and desktop screens.
 
-4. Start the viewer after the agent creates the `.design/` folder:
+4. Start Studio after the agent creates the `.design/` folder:
 
    ```sh
    npx --no access-design .design
    ```
 
-   Open the URL printed in the terminal. Keep the viewer running as the agent edits the screens. Press Ctrl+C to stop it.
+   Open the URL printed in the terminal. Keep Studio running as the agent edits the screens. Press Ctrl+C to stop it.
 
 With `--no`, npx runs the version installed in the project and never downloads another one.
 
@@ -120,21 +120,23 @@ Run commands from your project's root folder.
 
 | Command | What it does |
 | --- | --- |
-| `access-design` | Serve the viewer for `.design/` at `http://127.0.0.1:4317/`. |
-| `access-design path/to/design` | Serve the viewer for another design folder. |
+| `access-design` | Serve Studio for `.design/` at `http://127.0.0.1:4317/`. |
+| `access-design path/to/design` | Serve Studio for another design folder. |
 | `access-design --port 4320` | Use a specific port. |
 | `access-design --port 0` | Use any free port. Open the URL printed in the terminal. |
 | `access-design validate` | Check `.design/` for authoring errors. |
 | `access-design validate path/to/design` | Check another design folder. |
-| `access-design --help` | Print usage. |
+| `access-design --help` | Show commands and options. |
+| `access-design validate --help` | Show validation options and exit codes. |
 
-## Use the viewer
+## Use Studio
 
 - Click a page in the Pages panel to show only that page and its nested pages. Click **All pages** to show every screen again.
 - Click a screen row to focus that screen. The canvas centres it at up to 100%, and the frame gets a blue outline.
 - Each frame label shows the screen name (from `<title>`) and its resolved size.
-- Drag the background or a screen to pan. Scroll or use the arrow keys to pan too.
-- Use **−** and **+**, or Ctrl/Cmd and scroll, to zoom. **Fit** shows all visible screens. Escape clears the focus.
+- Drag the background or a screen to pan. Scroll to pan too. When the canvas has keyboard focus, the arrow keys also pan.
+- Use **−** and **+**, or Ctrl/Cmd and scroll, to zoom. **Fit** shows all visible screens.
+- Press Escape to clear the focused screen. This works wherever keyboard focus is in Studio, including the Pages panel.
 - Opening or closing the Pages panel does not move the view.
 - Clicks, links, and forms inside screens do nothing, so a drag never changes a screen.
 
@@ -156,7 +158,7 @@ Run commands from your project's root folder.
   shared/                   stylesheets, fonts, and images
 ```
 
-- Folders below `screens/` are pages. Empty folders are pages too. There is no workspace file, registry, or coordinate file.
+- Folders below `screens/` are pages. Empty folders are pages too. There is no registry or coordinate file.
 - The `<title>` names the screen. Without a title, the filename is used.
 - Optional size metadata, in CSS pixels without a unit:
 
@@ -167,24 +169,61 @@ Run commands from your project's root folder.
 
 - Each axis resolves separately: metadata, then a definite CSS `width` or `height` on `html` or `body`, then 1920 × 1080.
 - References to stylesheets, fonts, and images are relative to the file that contains them, and must stay inside the design folder.
-- The viewer places screens automatically in one row, grouped by page and sorted by path. You cannot drag screens to new positions.
+- Studio places screens automatically in one row, grouped by page and sorted by path. You cannot drag screens to new positions.
 
-The skill example `skills/access-design/example/.design/` is a complete small folder. Here is its **Sign in** page in the viewer. The page includes its nested page **Reset password**, and each screen keeps its own size:
+The skill example `skills/access-design/example/.design/` is a complete small folder. Here is its **Sign in** page in Studio. The page includes its nested page **Reset password**, and each screen keeps its own size:
 
 ![The Sign in page chosen in the Pages panel. The canvas shows "Sign in · Desktop" at 1440 × 900, "Sign in · Mobile" at 390 × 844, and "Reset password · Mobile" from the nested page.](media/canvas-page.webp)
 
 ## Develop from source
+
+See the [contribution guide](https://github.com/Access-Time/access-design/blob/main/CONTRIBUTING.md) for setup, bug reports, tests, and pull requests. Follow the [coding standards](https://github.com/Access-Time/access-design/blob/main/CODING_STANDARDS.md) when changing code.
 
 Development needs pnpm 10 (`packageManager` in `package.json` pins the version). In the source repository:
 
 ```sh
 pnpm install
 pnpm typecheck
-pnpm test               # builds, then runs the Playwright suite
+pnpm test:unit          # runs workspace Vitest tests without building Studio
+pnpm test               # builds, then runs workspace module tests and Playwright tests
 pnpm test:package       # packs, installs into a temporary npm project, and tests the installed package
+pnpm test:large         # builds, then runs the 240-screen large-folder test alone and logs its timings
 pnpm skill:link         # links skills/access-design into .claude/skills/ and .agents/skills/ for this repo
 pnpm design             # builds, then serves this repo's own .design/ folder
 ```
+
+Run `pnpm --filter @access-design/shared test:watch` to watch shared tests. Replace the package name with `@access-design/cli` or `@access-design/studio` to watch that app. Vitest runs TypeScript tests directly; `pnpm typecheck` checks their types separately. Each workspace package declares its own test dependencies. Studio runs its `src/rendering/` specs and its screen frame spec in headless Chromium through Vitest browser mode, so install Chromium with `pnpm exec playwright install chromium` first.
+
+### Repository structure
+
+The repository is a pnpm workspace with two private apps and a private shared package. The root package assembles and publishes one `access-design` npm package.
+
+```text
+apps/
+  cli/
+  studio/
+packages/
+  shared/
+skills/
+  access-design/
+    SKILL.md
+    example/
+tests/
+```
+
+| Location | Responsibilities |
+| --- | --- |
+| `apps/cli/` | Own the `access-design` command. Read `.design` folders, discover pages and screens, parse HTML metadata, and validate files. Run the local HTTP server and file watcher. Serve screen records, resources, change events, and the built Studio assets. Handle terminal output and process shutdown. |
+| `apps/studio/` | Own the React interface. Render screens and styles, load resources, and resolve dimensions that require browser layout. Handle page navigation, diagnostics display, screen focus, pan, and zoom. Consume the CLI's HTTP API and change events. |
+| `packages/shared/` | Own types and rules that both apps need, such as screen records, change-event definitions, and the resource rules that decide which attributes and links load design files. Both apps declare this package as a dependency. Keep it free of Node.js, DOM, and React dependencies. Add code here only when both apps need it. |
+| `skills/access-design/` | Own the installable agent instructions and example design folder. Keep the skill at the repository root and include it in the published npm package. Support installation from GitHub and from the installed package. |
+| `tests/` | Check complete application workflows and installation of the published package. Keep unit tests and tests for one module beside the code they test in each app or package. |
+
+The CLI owns design-file parsing. Its `/api/screen?path=...` endpoint returns HTML source and parsed metadata from the same file read. Studio uses the metadata for screen names and explicit dimensions, then resolves CSS dimensions in the browser. The shared package contains their common definitions and rules.
+
+The CLI entry point wires the command interface to its handlers. Commander declarations live in `apps/cli/src/commands/createProgram.ts`. The serve and validate handlers own application behavior; Commander generates help and reports argument errors.
+
+Each app owns its dependencies, TypeScript configuration, and build. Both apps declare `@access-design/shared` as a workspace dependency. Run `pnpm build` from the root to build the workspace and assemble the release in `dist/`. The private shared package exports TypeScript source through `./*` → `./src/*.ts`; test modules are excluded from its public exports. It has no separate build or `dist/` directory. Vite bundles shared source into each app build, and Vitest reads the source directly. The published package includes the CLI, built Studio assets, and agent skill; consumers do not need the private workspace packages.
 
 ## Release
 

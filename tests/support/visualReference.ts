@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,15 +7,9 @@ import type { DesignFiles } from "./designFolder.js";
 
 const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
 
-/**
- * The frozen prototype reference. It is not versioned with the product (it
- * lives in the gitignored `.james/` planning folder), so a checkout without it,
- * such as a Git worktree, can point at it with `ACCESS_DESIGN_REFERENCE_DIR`.
- */
+/** The approved prototype is versioned so CI and local runs use the same reference. */
 export const referenceDir =
-  process.env.ACCESS_DESIGN_REFERENCE_DIR ?? path.join(repoRoot, ".james/html-design-canvas/docs/design/reference");
-
-export const referenceAvailable = existsSync(path.join(referenceDir, "REFERENCE.json"));
+  process.env.ACCESS_DESIGN_REFERENCE_DIR ?? path.join(repoRoot, "tests/fixtures/visual-reference");
 
 /** The standalone prototype page. Opened from a file URL, it renders its embedded sample without a server. */
 export const referencePageUrl = (): string => `file://${path.join(referenceDir, "index.html")}`;

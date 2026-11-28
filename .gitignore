@@ -3,7 +3,9 @@ __pycache__/
 *.py[cod]
 .DS_Store
 node_modules/
+.pnpm-store/
 dist/
+.vitest/
 test-results/
 playwright-report/
 .exp/

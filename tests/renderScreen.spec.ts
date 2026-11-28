@@ -7,18 +7,18 @@ import {
   sampleScreenSize,
   sampleScreenTitle,
 } from "./support/sampleScreen.js";
-import { startViewer, type RunningViewer } from "./support/viewerProcess.js";
+import { startStudio, type RunningStudio } from "./support/studioProcess.js";
 
-interface SampleViewer {
+interface SampleStudio {
   folder: DisposableDesignFolder;
-  viewer: RunningViewer;
+  studio: RunningStudio;
   /** Responses with an error status, recorded from the first navigation. */
   failedResponses: string[];
   /** Every requested URL, recorded from the first navigation. */
   requests: string[];
   /** The rendered root of the sample screen, after its fonts and images load. */
   screen: Locator;
-  /** File hashes taken before the viewer started. */
+  /** File hashes taken before Studio started. */
   initialTree: Record<string, string>;
 }
 
@@ -26,25 +26,25 @@ interface SampleViewer {
 // boxes equal layout sizes.
 base.use({ viewport: { width: 1600, height: 1200 } });
 
-const test = base.extend<{ sample: SampleViewer }>({
+const test = base.extend<{ sample: SampleStudio }>({
   sample: async ({ page }, use) => {
     const folder = await createDesignFolder(await sampleDesignFiles());
     const initialTree = await snapshotTree(folder.designDir);
-    const viewer = await startViewer(folder.designDir);
+    const studio = await startStudio(folder.designDir);
     const failedResponses: string[] = [];
     const requests: string[] = [];
     page.on("request", (request) => requests.push(request.url()));
     page.on("response", (response) => {
       if (response.status() >= 400) failedResponses.push(`${response.status()} ${response.url()}`);
     });
-    await page.goto(viewer.url);
+    await page.goto(studio.url);
     const screen = screenRoot(page);
     await expect(screen.getByRole("heading", { name: "Find your rhythm" })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     try {
-      await use({ folder, viewer, failedResponses, requests, screen, initialTree });
+      await use({ folder, studio, failedResponses, requests, screen, initialTree });
     } finally {
-      await viewer.stop();
+      await studio.stop();
       await folder.dispose();
     }
   },
@@ -54,7 +54,7 @@ function screenRoot(page: Page): Locator {
   return page.getByRole("figure", { name: sampleScreenTitle, exact: true }).locator("[data-ad-screen]");
 }
 
-/** Probes compared between the viewer and the same file opened directly in the browser. */
+/** Probes compared between Studio and the same file opened directly in the browser. */
 const probeSelectors = ["header", "h1", ".lede", "img.mark", "figure", "figcaption", "button.primary", 'input[type="text"]'];
 const probeProperties = [
   "fontFamily",
@@ -138,27 +138,27 @@ test("renders a screen with its title, declared size, linked CSS, local image, a
   expect(sample.failedResponses).toEqual([]);
 });
 
-test("ignores workspace files when naming and sizing screens", async ({ page, sample }) => {
-  await expect(page.getByRole("figure", { name: "Workspace name" })).toHaveCount(0);
+test("ignores registry files when naming and sizing screens", async ({ page, sample }) => {
+  await expect(page.getByRole("figure", { name: "Registry name" })).toHaveCount(0);
   const box = await sample.screen.boundingBox();
   expect(box?.width).not.toBe(999);
-  expect(sample.requests.some((url) => url.includes("workspace.json"))).toBe(false);
+  expect(sample.requests.some((url) => url.includes("registry.json"))).toBe(false);
 });
 
 test("renders the screen like the same file opened directly in the browser", async ({ page, context, sample }) => {
-  const viewerProbes = await readProbes(page, "[data-ad-screen]");
+  const studioProbes = await readProbes(page, "[data-ad-screen]");
 
   const standalone = await context.newPage();
   await standalone.setViewportSize(sampleScreenSize);
-  await standalone.goto(new URL(`design/${sampleScreenPath}`, sample.viewer.url).href);
+  await standalone.goto(new URL(`design/${sampleScreenPath}`, sample.studio.url).href);
   await standalone.evaluate(() => document.fonts.ready);
   await expect.poll(() => standalone.locator("img.mark").evaluate((img: HTMLImageElement) => img.complete)).toBe(true);
   const standaloneProbes = await readProbes(standalone, "html");
 
-  expect(viewerProbes).toEqual(standaloneProbes);
+  expect(studioProbes).toEqual(standaloneProbes);
 });
 
-test("keeps screen styles out of the viewer interface", async ({ page, sample }) => {
+test("keeps screen styles out of the Studio interface", async ({ page, sample }) => {
   const label = page.getByRole("figure", { name: sampleScreenTitle, exact: true }).locator("figcaption span").first();
   await expect(label).toHaveText(sampleScreenTitle);
   const labelStyle = await label.evaluate((element) => {
@@ -169,8 +169,8 @@ test("keeps screen styles out of the viewer interface", async ({ page, sample })
   expect(labelStyle.color).not.toBe(sampleColors.text);
   expect(labelStyle.outlineColor).not.toBe(sampleColors.leak);
 
-  const viewerBackground = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  expect(viewerBackground).not.toBe(sampleColors.background);
+  const studioBackground = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  expect(studioBackground).not.toBe(sampleColors.background);
   expect(sample.failedResponses).toEqual([]);
 });
 
@@ -199,19 +199,26 @@ test("browser hit testing reaches internal headings and buttons, not a wrapper",
 
 test("keeps authored interactions inert while elements stay targetable", async ({ page, sample }) => {
   const { screen } = sample;
-  const viewerUrl = page.url();
+  const studioUrl = page.url();
 
   // Playwright clicks only after confirming the element itself receives the pointer event.
+  // A click that starts a navigation waits until the navigation starts.
   await screen.getByRole("link", { name: "See elsewhere" }).click();
   await screen.getByRole("button", { name: "Choose this space" }).click();
   await screen.getByRole("button", { name: "Inline handler" }).click();
   await screen.getByRole("checkbox", { name: "Agree" }).click();
   const note = screen.locator('input[name="note"]');
+  const releasedKeys = await page.evaluateHandle(() => {
+    const keys: string[] = [];
+    window.addEventListener("keyup", (event) => keys.push(event.key), { capture: true });
+    return keys;
+  });
   await note.click();
   await page.keyboard.type("changed");
-  await page.waitForTimeout(200);
+  // A key is released after its typed text would go into a field.
+  await expect.poll(() => releasedKeys.evaluate((keys) => keys.join(""))).toBe("changed");
 
-  expect(page.url()).toBe(viewerUrl);
+  expect(page.url()).toBe(studioUrl);
   await expect(screen.getByRole("checkbox", { name: "Agree" })).not.toBeChecked();
   await expect(note).toHaveValue("Keep");
   expect(await page.evaluate(() => Reflect.get(window, "__screenScriptRan"))).toBeUndefined();
@@ -224,5 +231,5 @@ test("leaves design-folder bytes unchanged while viewing", async ({ page, sample
   await page.reload();
   await expect(sample.screen.getByRole("heading", { name: "Find your rhythm" })).toBeVisible();
   expect(await snapshotTree(sample.folder.designDir)).toEqual(sample.initialTree);
-  expect(sample.initialTree).toHaveProperty(["workspace.json"]);
+  expect(sample.initialTree).toHaveProperty(["registry.json"]);
 });

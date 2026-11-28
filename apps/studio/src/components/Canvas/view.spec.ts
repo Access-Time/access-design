@@ -1,0 +1,42 @@
+import { expect, test } from "vitest";
+import { panView, fitView, focusView, zoomView, zoomPercentage } from "./view";
+const viewport = { width: 1000, height: 800 };
+
+test("zoom clamps its limits and keeps the viewport centre anchored", () => {
+  expect(zoomView({ x: 0, y: 0, zoom: 1 }, 2, viewport)).toEqual({ x: -500, y: -400, zoom: 2 });
+  expect(zoomView({ x: 0, y: 0, zoom: 1 }, 100, viewport).zoom).toBe(2);
+  expect(zoomView({ x: 0, y: 0, zoom: 1 }, 0.001, viewport).zoom).toBe(0.15);
+  expect(zoomPercentage({ x: 0, y: 0, zoom: 0.654 })).toBe("65%");
+});
+
+test("fit handles empty input and includes headings without magnifying small screens", () => {
+  expect(fitView([], viewport, false)).toBeUndefined();
+  expect(fitView([{ x: 0, y: 35, width: 200, height: 332 }], viewport, false)).toEqual({ x: 400, y: 200, zoom: 1 });
+  const fit = fitView([{ x: 0, y: 35, width: 2000, height: 332 }], viewport, false);
+  expect(fit?.zoom).toBe(0.45);
+  expect(fit?.x).toBe(50);
+});
+
+test("focus reserves panel space and scales large frames to the available area", () => {
+  const frame = { x: 0, y: 0, width: 1000, height: 467 };
+  expect(focusView(frame, viewport, true)).toEqual({ x: 260, y: 227.5, zoom: 0.69 });
+  expect(focusView(frame, viewport, false)).toEqual({ x: 50, y: 175, zoom: 0.9 });
+  expect(focusView(frame, { width: 100, height: 100 }, true).zoom).toBe(0.15);
+});
+
+test("pan applies signed viewport deltas without changing zoom or mutating the previous view", () => {
+  const previous = { x: 10, y: -20, zoom: 0.65 };
+  expect(panView(previous, 30, -40)).toEqual({ x: 40, y: -60, zoom: 0.65 });
+  expect(panView(previous, -50, 60)).toEqual({ x: -40, y: 40, zoom: 0.65 });
+  expect(panView(panView(previous, 30, -40), -10, 20)).toEqual({ x: 30, y: -40, zoom: 0.65 });
+  expect(previous).toEqual({ x: 10, y: -20, zoom: 0.65 });
+});
+
+test("fit combines bounds from staggered frames", () => {
+  expect(fitView([
+    { x: -100, y: 135, width: 100, height: 100 },
+    { x: 100, y: 35, width: 100, height: 100 },
+    { x: 300, y: 235, width: 200, height: 100 },
+    { x: 0, y: 335, width: 100, height: 232 },
+  ], viewport, false)).toEqual({ x: 300, y: 100, zoom: 1 });
+});
