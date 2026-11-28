@@ -55,11 +55,6 @@ jobs:
       # Trusted publishing needs npm 11.5.1 or later.
       - run: npm install --global npm@11
 
-      - name: Show publish tool versions
-        run: |
-          node --version
-          npm --version
-
       - run: pnpm install --frozen-lockfile
 
       - name: Check that the tag matches the package version
@@ -77,6 +72,6 @@ jobs:
         run: |
           version="$(node -p 'require("./package.json").version')"
           case "${version}" in
-            *-*) npm publish --access public --tag next --registry=https://registry.npmjs.org --loglevel=verbose ;;
-            *) npm publish --access public --registry=https://registry.npmjs.org --loglevel=verbose ;;
+            *-*) npm publish --access public --tag next --registry=https://registry.npmjs.org ;;
+            *) npm publish --access public --registry=https://registry.npmjs.org ;;
           esac
