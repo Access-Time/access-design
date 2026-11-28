@@ -1,6 +1,6 @@
-# HTML design workspace
+# Access Design
 
-A workspace for agents to create HTML designs and people to review them visually.
+A tool for agents to create HTML designs and people to review them visually.
 
 ## Language
 
@@ -9,17 +9,21 @@ An HTML and CSS representation of a proposed interface, with any required assets
 
 **Design folder**:
 The `.design/` directory that holds designs and the information needed to view and review them together.
+_Avoid_: Workspace
 
 **Screen**:
 An individual interface design shown on the canvas at a defined width and height.
 
+**Studio**:
+The read-only browser app that the `access-design` command serves. It shows the screens of one design folder on the canvas.
+_Avoid_: Viewer
+
 **Canvas**:
-The visual workspace where people view and explore designs from a design folder.
+The area in Studio where people view and explore the screens of a design folder.
 
 **Page**:
 A folder beneath `.design/screens/` that groups screens in the canvas. Nested folders define nested pages.
 _Avoid_: Screen category
 
 **Design library**:
-A collection of design reference screens, which can be stored in an ordinary page named `library`. The viewer does not treat the library as a separate page type.
-
+A collection of design reference screens, which can be stored in an ordinary page named `library`. Studio does not treat the library as a separate page type.

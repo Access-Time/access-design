@@ -1,0 +1,117 @@
+import { expect, test, vi } from "vitest";
+import { createProgram, type CommandHandlers } from "./createProgram.js";
+
+function setup(argv: readonly string[] = []) {
+  const handlers = {
+    serve: vi.fn<CommandHandlers["serve"]>().mockResolvedValue(undefined),
+    validate: vi.fn<CommandHandlers["validate"]>().mockResolvedValue(undefined),
+  };
+  const program = createProgram(handlers, argv);
+  let stdout = "";
+  let stderr = "";
+  for (const command of [program, ...program.commands]) {
+    command.configureOutput({
+      writeOut: (text) => { stdout += text; },
+      writeErr: (text) => { stderr += text; },
+    });
+  }
+  return { program, handlers, stdout: () => stdout, stderr: () => stderr };
+}
+
+test("serves the default design folder on the default port", async () => {
+  const { program, handlers } = setup();
+  await program.parseAsync([], { from: "user" });
+  expect(handlers.serve).toHaveBeenCalledExactlyOnceWith({ designDir: ".design", port: 4317 });
+  expect(handlers.validate).not.toHaveBeenCalled();
+});
+
+test.each([
+  { argv: ["designs", "--port", "0"], designDir: "designs", port: 0 },
+  { argv: ["--port", "65535", "designs"], designDir: "designs", port: 65535 },
+  { argv: ["--port=4320"], designDir: ".design", port: 4320 },
+])("serves with arguments $argv", async ({ argv, designDir, port }) => {
+  const { program, handlers } = setup(argv);
+  await program.parseAsync(argv, { from: "user" });
+  expect(handlers.serve).toHaveBeenCalledExactlyOnceWith({ designDir, port });
+});
+
+test.each([
+  { argv: ["validate"], designDir: ".design" },
+  { argv: ["validate", "designs"], designDir: "designs" },
+])("routes validation for $argv", async ({ argv, designDir }) => {
+  const { program, handlers } = setup(argv);
+  await program.parseAsync(argv, { from: "user" });
+  expect(handlers.validate).toHaveBeenCalledExactlyOnceWith(designDir);
+  expect(handlers.serve).not.toHaveBeenCalled();
+});
+
+test.each([["--help"], ["-h"], ["validate", "--help"], ["validate", "-h"]])("generates help without running a command for %j", async (...argv: string[]) => {
+  const result = setup(argv);
+  await expect(result.program.parseAsync(argv, { from: "user" })).rejects.toMatchObject({ exitCode: 0 });
+  expect(result.stdout()).toContain("Usage: access-design");
+  expect(result.stdout()).toContain("design-folder");
+  expect(result.stderr()).toBe("");
+  expect(result.handlers.serve).not.toHaveBeenCalled();
+  expect(result.handlers.validate).not.toHaveBeenCalled();
+});
+
+test.each(["-1", "65536", "1.5", "1e3", "4317px", "", "Infinity"])("rejects port %j before starting a server", async (port) => {
+  const result = setup();
+  await expect(result.program.parseAsync([`--port=${port}`], { from: "user" })).rejects.toMatchObject({ exitCode: 1 });
+  expect(result.stderr()).toContain("whole number from 0 to 65535");
+  expect(result.handlers.serve).not.toHaveBeenCalled();
+});
+
+test.each([
+  { argv: ["--port"], exitCode: 1 },
+  { argv: ["--unknown"], exitCode: 1 },
+  { argv: ["designs", "other"], exitCode: 1 },
+  { argv: ["validate", "--fix"], exitCode: 2 },
+  { argv: ["validate", "--port", "0"], exitCode: 2 },
+  { argv: ["validate", "designs", "other"], exitCode: 2 },
+])("reports usage errors for $argv with code $exitCode", async ({ argv, exitCode }) => {
+  const result = setup(argv);
+  await expect(result.program.parseAsync(argv, { from: "user" })).rejects.toMatchObject({ exitCode });
+  expect(result.stderr()).toContain("Usage:");
+  expect(result.handlers.serve).not.toHaveBeenCalled();
+  expect(result.handlers.validate).not.toHaveBeenCalled();
+});
+
+
+test.each([
+  { argv: ["--", "validate"], port: 4317 },
+  { argv: ["--port", "0", "validate"], port: 0 },
+])("serves the literal validate folder for $argv", async ({ argv, port }) => {
+  const { program, handlers } = setup(argv);
+  await program.parseAsync(argv, { from: "user" });
+  expect(handlers.serve).toHaveBeenCalledExactlyOnceWith({ designDir: "validate", port });
+  expect(handlers.validate).not.toHaveBeenCalled();
+});
+
+test("serves option-shaped folder names after the end-of-options marker", async () => {
+  const argv = ["--", "-1"];
+  const { program, handlers } = setup(argv);
+  await program.parseAsync(argv, { from: "user" });
+  expect(handlers.serve).toHaveBeenCalledExactlyOnceWith({ designDir: "-1", port: 4317 });
+});
+
+test.each([
+  { argv: ["-h", "--bad"], exitCode: 1 },
+  { argv: ["validate", "--help", "--bad"], exitCode: 2 },
+  { argv: ["--help", "--port", "x"], exitCode: 0 },
+  { argv: ["validate", "one", "two", "--help"], exitCode: 0 },
+  { argv: ["--port", "0", "validate", "other"], exitCode: 1 },
+  { argv: ["-1"], exitCode: 1 },
+  { argv: ["validate", "-1"], exitCode: 2 },
+  { argv: ["-1", "--help"], exitCode: 1 },
+  { argv: ["validate", "-h0"], exitCode: 2 },
+  { argv: ["--port", "--bad", "--help"], exitCode: 1 },
+  { argv: ["--help", "--port", "-1"], exitCode: 1 },
+  { argv: ["--port", "--", "--help"], exitCode: 1 },
+  { argv: ["--help", "--port=-1"], exitCode: 0 },
+])("preserves help and dispatch exit status for $argv", async ({ argv, exitCode }) => {
+  const result = setup(argv);
+  await expect(result.program.parseAsync(argv, { from: "user" })).rejects.toMatchObject({ exitCode });
+  expect(result.handlers.serve).not.toHaveBeenCalled();
+  expect(result.handlers.validate).not.toHaveBeenCalled();
+});

@@ -1,0 +1,83 @@
+/** Pan offsets use viewport pixels; frame coordinates use canvas pixels before zoom. */
+export interface CanvasView {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
+export const initialView: CanvasView = { x: 0, y: 0, zoom: 0.65 };
+
+export const zoomLimits = { min: 0.15, max: 2 } as const;
+export const zoomStep = 1.2;
+export const wheelZoomStep = 1.05;
+export const keyboardPanStep = 40;
+
+export const frameHeadHeight = 33;
+
+/** A shown screen in canvas pixels. `y` is the top of its label; `height` is the body height. */
+export interface FrameBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface ViewportSize {
+  width: number;
+  height: number;
+}
+
+function availableArea(viewport: ViewportSize, panelOpen: boolean) {
+  const inset = panelOpen ? Math.min(260, viewport.width * 0.32) : 50;
+  return {
+    left: inset,
+    top: 90,
+    width: Math.max(150, viewport.width - inset - 50),
+    height: Math.max(200, viewport.height - 180),
+  };
+}
+
+export function fitView(frames: readonly FrameBounds[], viewport: ViewportSize, panelOpen: boolean): CanvasView | undefined {
+  if (frames.length === 0) return undefined;
+  const left = Math.min(...frames.map((frame) => frame.x));
+  const top = Math.min(...frames.map((frame) => frame.y)) - 35;
+  const right = Math.max(...frames.map((frame) => frame.x + frame.width));
+  const bottom = Math.max(...frames.map((frame) => frame.y + frame.height + frameHeadHeight));
+  const area = availableArea(viewport, panelOpen);
+  const zoom = Math.min(area.width / (right - left), area.height / (bottom - top), 1);
+  return {
+    x: area.left + (area.width - (right - left) * zoom) / 2 - left * zoom,
+    y: area.top + (area.height - (bottom - top) * zoom) / 2 - top * zoom,
+    zoom,
+  };
+}
+
+export function focusView(frame: FrameBounds, viewport: ViewportSize, panelOpen: boolean): CanvasView {
+  const area = availableArea(viewport, panelOpen);
+  const fullHeight = frame.height + frameHeadHeight;
+  const zoom = Math.min(area.width / frame.width, area.height / fullHeight, 1);
+  return {
+    x: area.left + (area.width - frame.width * zoom) / 2 - frame.x * zoom,
+    y: area.top + (area.height - fullHeight * zoom) / 2 - frame.y * zoom,
+    zoom,
+  };
+}
+
+export function zoomView(view: CanvasView, factor: number, viewport: ViewportSize): CanvasView {
+  const zoom = Math.max(zoomLimits.min, Math.min(zoomLimits.max, view.zoom * factor));
+  const cx = viewport.width / 2;
+  const cy = viewport.height / 2;
+  return {
+    x: cx - ((cx - view.x) * zoom) / view.zoom,
+    y: cy - ((cy - view.y) * zoom) / view.zoom,
+    zoom,
+  };
+}
+
+export function zoomPercentage(view: CanvasView): string {
+  return `${Math.round(view.zoom * 100)}%`;
+}
+
+export function panView(view: CanvasView, dx: number, dy: number): CanvasView {
+  return { ...view, x: view.x + dx, y: view.y + dy };
+}

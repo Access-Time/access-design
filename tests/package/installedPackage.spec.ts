@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 import { expect, test } from "@playwright/test";
 import { snapshotTree } from "../support/designFolder.js";
 import { startOtherServer } from "../support/otherServer.js";
-import { runCli, startViewer, type CliLaunch } from "../support/viewerProcess.js";
+import { runCli, startStudio, type CliLaunch } from "../support/studioProcess.js";
 
 // The packed-install acceptance test. It packs this checkout with `pnpm pack`,
 // installs the package file into a new consumer project in the system temporary
@@ -22,13 +22,21 @@ import { runCli, startViewer, type CliLaunch } from "../support/viewerProcess.js
 const repoDir = fileURLToPath(new URL("../..", import.meta.url));
 const execFileAsync = promisify(execFile);
 
-/** The example screens that the package ships, as the viewer must show them. */
+/** The example screens that the package ships, as Studio must show them. */
 const exampleScreens = [
   { name: "Components", size: "1200 × 800" },
   { name: "Sign in · Desktop", size: "1440 × 900" },
   { name: "Sign in · Mobile", size: "390 × 844" },
   { name: "Reset password · Mobile", size: "390 × 844" },
 ];
+
+/** The arguments to `skills` in the install command that SKILL.md gives. */
+const skillInstallArgs = ["add", "./node_modules/access-design", "--agent", "claude-code", "codex", "--yes"];
+const documentedSkillInstall = `npx --yes skills ${skillInstallArgs.join(" ")}`;
+
+// The docs leave `skills` unpinned so that users get the current CLI. The test
+// pins it so that a new `skills` release cannot change the release gate.
+const skillsCliVersion = "1.9.1";
 
 /** Named imports from node:fs that only read. Anything else could write to a design folder. */
 const readOnlyFsImports = new Set(["open", "readFile", "readdir", "realpath", "stat", "lstat", "watch", "type FSWatcher"]);
@@ -109,7 +117,7 @@ test.afterAll(async () => {
   if (workDir) await rm(workDir, { recursive: true, force: true });
 });
 
-test("installs the viewer, CLI, skill, and documentation from the package file alone", async () => {
+test("installs Studio, the CLI, the skill, and the documentation from the package file alone", async () => {
   expect(consumerDir.startsWith(repoDir)).toBe(false);
   expect((await lstat(installedDir)).isSymbolicLink(), "the package is copied, not linked to the checkout").toBe(false);
   expect(await realpath(launch.executable)).toBe(path.join(installedDir, "dist", "cli", "main.js"));
@@ -118,9 +126,9 @@ test("installs the viewer, CLI, skill, and documentation from the package file a
   for (const expected of [
     "package.json",
     "README.md",
-    "dist/viewer/THIRD-PARTY-LICENSES.md",
+    "dist/studio/THIRD-PARTY-LICENSES.md",
     "dist/cli/main.js",
-    "dist/viewer/index.html",
+    "dist/studio/index.html",
     "media/canvas-all-pages.webp",
     "skills/access-design/SKILL.md",
     "skills/access-design/example/.design/screens/sign-in/mobile.html",
@@ -129,9 +137,10 @@ test("installs the viewer, CLI, skill, and documentation from the package file a
     expect(files, expected).toContain(expected);
   }
   expect(files.filter((file) => /^(docs|src|tests|\.james|node_modules)\//.test(file))).toEqual([]);
+  expect(files.filter((file) => file.startsWith("dist/") && !/^dist\/(cli|studio)\//.test(file))).toEqual([]);
 
-  // The prebuilt viewer bundles React and Lucide icon shapes. Their notices ship beside it.
-  const notices = await readFile(path.join(installedDir, "dist", "viewer", "THIRD-PARTY-LICENSES.md"), "utf8");
+  // The prebuilt Studio bundles React and Lucide icon shapes. Their notices ship beside it.
+  const notices = await readFile(path.join(installedDir, "dist", "studio", "THIRD-PARTY-LICENSES.md"), "utf8");
   for (const notice of ["## react - ", "## react-dom - ", "## scheduler - ", "Copyright (c) Meta Platforms", "Lucide Icons and Contributors"]) {
     expect(notices).toContain(notice);
   }
@@ -142,12 +151,12 @@ test("installs the viewer, CLI, skill, and documentation from the package file a
     expect(text.includes(repoDir), `${file} does not name the source checkout`).toBe(false);
   }
 
-  // The viewer is prebuilt, so only the validator's parsers are runtime dependencies.
+  // Studio is prebuilt; only Commander and the validators' parsers run in Node.js.
   const manifest = JSON.parse(await readFile(path.join(installedDir, "package.json"), "utf8")) as {
     dependencies?: Record<string, string>;
     engines?: { node?: string };
   };
-  expect(Object.keys(manifest.dependencies ?? {}).sort()).toEqual(["css-tree", "parse5"]);
+  expect(Object.keys(manifest.dependencies ?? {}).sort()).toEqual(["commander", "css-tree", "parse5"]);
 
   // The runtime that runs the installed CLI meets the stated engines range.
   const minimum = /^>=(\d+)(?:\.(\d+))?(?:\.(\d+))?$/.exec(manifest.engines?.node ?? "");
@@ -178,12 +187,13 @@ test("keeps every documentation link inside the installed package", async () => 
 test("installs the skill with the commands that the skill and the README give", async () => {
   const skill = await readFile(path.join(installedDir, "skills", "access-design", "SKILL.md"), "utf8");
   const readme = await readFile(path.join(installedDir, "README.md"), "utf8");
-  const commands = [...skill.matchAll(/`(npx --yes skills add \.\/node_modules\/access-design [^`]+)`/g)].map((match) => match[1] ?? "");
-  expect(commands).toHaveLength(1);
-  const [command = ""] = commands;
-  expect(readme, "the README gives the same install command as the skill").toContain(command);
+  const commands = [...skill.matchAll(/`(npx --yes skills add [^`]*)`/g)].map((match) => match[1] ?? "");
+  expect(commands, "SKILL.md gives exactly the tested install command").toEqual([documentedSkillInstall]);
+  // The README gives the interactive form (agents chosen at a prompt). The skill
+  // adds `--agent ... --yes` so that an agent can run it without a prompt.
+  expect(readme, "the README installs the skill from the same source").toContain("npx --yes skills add ./node_modules/access-design");
   // The skills CLI comes from the npm registry. DO_NOT_TRACK stops its install telemetry.
-  await run("sh", ["-c", command], consumerDir, { ...launch.env, DO_NOT_TRACK: "1" });
+  await run("npx", ["--yes", `skills@${skillsCliVersion}`, ...skillInstallArgs], consumerDir, { ...launch.env, DO_NOT_TRACK: "1" });
   expect((await lstat(path.join(consumerDir, ".claude", "skills", "access-design"))).isSymbolicLink()).toBe(true);
   for (const agentFolder of [".claude", ".agents"]) {
     expect(await readFile(path.join(consumerDir, agentFolder, "skills", "access-design", "SKILL.md"), "utf8")).toBe(skill);
@@ -200,13 +210,13 @@ test("validates the design folder with the documented npx command and leaves it 
 test("serves the design folder from the installed bin, read-only, in the browser", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1800, height: 1200 });
   const before = await snapshotTree(designDir);
-  const viewer = await startViewer(designDir, [], launch);
+  const studio = await startStudio(designDir, [], launch);
   const failed: string[] = [];
   page.on("response", (response) => {
     if (response.status() >= 400) failed.push(`${response.status()} ${response.url()}`);
   });
   try {
-    await page.goto(viewer.url);
+    await page.goto(studio.url);
     for (const screen of exampleScreens) {
       const frame = page.getByRole("figure", { name: screen.name, exact: true });
       await expect(frame.locator("figcaption")).toHaveText(`${screen.name}${screen.size}`);
@@ -221,7 +231,7 @@ test("serves the design folder from the installed bin, read-only, in the browser
     for (const logo of await logos.all()) {
       await expect.poll(() => logo.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
     }
-    // Internal elements stay targetable in the installed viewer.
+    // Internal elements stay targetable in the installed Studio.
     const heading = page.locator('[data-ad-screen="screens/sign-in/mobile.html"] h1');
     const box = await heading.boundingBox();
     expect(box).not.toBeNull();
@@ -230,18 +240,18 @@ test("serves the design folder from the installed bin, read-only, in the browser
       [(box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2],
     );
     expect(hit).toBe("H1");
-    await page.screenshot({ path: testInfo.outputPath("installed-viewer.png") });
+    await page.screenshot({ path: testInfo.outputPath("installed-studio.png") });
     expect(failed).toEqual([]);
 
     // The local process has no write routes.
-    for (const route of ["", "api/workspace", "design/screens/sign-in/mobile.html", "design/screens/new.html"]) {
+    for (const route of ["", "api/design-folder", "design/screens/sign-in/mobile.html", "design/screens/new.html"]) {
       for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
-        const response = await fetch(`${viewer.url}${route}`, { method, body: method === "DELETE" ? undefined : "<p>changed</p>" });
+        const response = await fetch(`${studio.url}${route}`, { method, body: method === "DELETE" ? undefined : "<p>changed</p>" });
         expect(response.status, `${method} /${route}`).toBe(405);
       }
     }
   } finally {
-    expect(await viewer.stop()).toBe(0);
+    expect(await studio.stop()).toBe(0);
   }
   expect(await snapshotTree(designDir)).toEqual(before);
 });
@@ -256,13 +266,13 @@ test("reports a busy port, stops, and restarts on the same port without disturbi
     expect(await (await fetch(`http://127.0.0.1:${other.port}/`)).text()).toBe("other program");
 
     const port = await freePort();
-    const first = await startViewer(designDir, ["--port", String(port)], launch);
+    const first = await startStudio(designDir, ["--port", String(port)], launch);
     expect(first.url).toBe(`http://127.0.0.1:${port}/`);
     expect((await fetch(first.url)).status).toBe(200);
     expect(await first.stop("SIGTERM")).toBe(0);
     expect(await accepts(port), "the port is released after shutdown").toBe(false);
 
-    const second = await startViewer(designDir, ["--port", String(port)], launch);
+    const second = await startStudio(designDir, ["--port", String(port)], launch);
     expect(second.url).toBe(`http://127.0.0.1:${port}/`);
     expect((await fetch(second.url)).status).toBe(200);
     expect(await second.stop("SIGINT")).toBe(0);
@@ -282,8 +292,8 @@ test("reports a missing design folder without creating it", async () => {
   expect(await readdir(consumerDir)).toEqual(before);
 });
 
-test("ships no Node.js code that can write files", async () => {
-  const nodeFiles = (await listFiles(path.join(installedDir, "dist"))).filter((file) => file.endsWith(".js") && !file.startsWith("viewer/"));
+test("uses read-only named filesystem imports and read-mode open calls in bundled Node.js code", async () => {
+  const nodeFiles = (await listFiles(path.join(installedDir, "dist"))).filter((file) => file.endsWith(".js") && !file.startsWith("studio/"));
   expect(nodeFiles.length).toBeGreaterThan(0);
   for (const file of nodeFiles) {
     const code = await readFile(path.join(installedDir, "dist", file), "utf8");

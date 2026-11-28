@@ -1,23 +1,22 @@
 import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { expect, test as base, type Locator, type Page } from "@playwright/test";
+import { expect, test as base, type Locator, type Page, type Request, type Response } from "@playwright/test";
 import { createDesignFolder, snapshotTree, type DesignFiles, type DisposableDesignFolder } from "./support/designFolder.js";
 import { heightTag, screenDiagnostics, screenElement, screenFigure, screenHtml, widthTag } from "./support/screenSources.js";
-import { startViewer, type RunningViewer } from "./support/viewerProcess.js";
+import { startCli, startStudio, type RunningStudio } from "./support/studioProcess.js";
 
 /**
- * Live updates: the author changes files in the design folder while the viewer
+ * Live updates: the author changes files in the design folder while Studio
  * is open. Every test edits a disposable folder through ordinary file calls,
  * as an editor or an agent would.
  */
 interface LiveDesign {
   folder: DisposableDesignFolder;
-  viewer: RunningViewer;
+  studio: RunningStudio;
   write(relativePath: string, contents: string | Buffer): Promise<void>;
   remove(relativePath: string): Promise<void>;
   move(from: string, to: string): Promise<void>;
-  /** Changes the file mode, for example to make a file unreadable for a moment. */
   chmod(relativePath: string, mode: number): Promise<void>;
 }
 
@@ -30,13 +29,13 @@ const test = base.extend<{ openDesign: OpenLiveDesign }>({
       await use(async (files, emptyFolders) => {
         const folder = await createDesignFolder(files, emptyFolders);
         cleanups.push(() => folder.dispose());
-        const viewer = await startViewer(folder.designDir);
-        cleanups.push(() => viewer.stop());
-        await page.goto(viewer.url);
+        const studio = await startStudio(folder.designDir);
+        cleanups.push(() => studio.stop());
+        await page.goto(studio.url);
         const inFolder = (relativePath: string): string => path.join(folder.designDir, relativePath);
         return {
           folder,
-          viewer,
+          studio,
           write: async (relativePath, contents) => {
             await mkdir(path.dirname(inFolder(relativePath)), { recursive: true });
             await writeFile(inFolder(relativePath), contents);
@@ -81,7 +80,6 @@ const mobileScreen = (title: string, body = `<h1>${title}</h1>`): string =>
   screenHtml({ title, meta: [widthTag("360"), heightTag("700")], body });
 
 const navigation = (page: Page): Locator => page.getByRole("navigation", { name: "Folder pages" });
-/** The accessible names of the page rows, such as "Booking, 2 screens". */
 const pageRows = (page: Page): Promise<(string | null)[]> =>
   navigation(page)
     .locator("button.folder-row")
@@ -92,9 +90,22 @@ const zoomLabel = (page: Page): Locator =>
 
 const navigationButton = (page: Page, name: string): Locator => navigation(page).getByRole("button", { name, exact: true });
 
-/** The canvas view: the pan and zoom transform of the canvas world. */
 const viewTransform = (page: Page): Promise<string> =>
   page.locator(".canvas-world").evaluate((world: HTMLElement) => world.style.transform);
+
+/**
+ * Counts the requests that the page has started and that have not ended.
+ * The change stream stays open, so it is not counted.
+ */
+function countOpenRequests(page: Page): () => number {
+  const open = new Set<Request>();
+  page.on("request", (request) => {
+    if (!request.url().endsWith("/api/events")) open.add(request);
+  });
+  page.on("requestfinished", (request) => open.delete(request));
+  page.on("requestfailed", (request) => open.delete(request));
+  return () => open.size;
+}
 
 /** Pans with the wheel. Unlike a press on the canvas, the wheel keeps the focused screen. */
 async function panBy(page: Page, dx: number, dy: number): Promise<void> {
@@ -104,7 +115,6 @@ async function panBy(page: Page, dx: number, dy: number): Promise<void> {
   await expect.poll(() => viewTransform(page)).not.toBe(before);
 }
 
-/** The on-screen box of one screen figure. */
 async function figureBox(page: Page, name: string): Promise<{ x: number; y: number; width: number; height: number }> {
   const box = await screenFigure(page, name).boundingBox();
   if (!box) throw new Error(`${name} is not shown.`);
@@ -321,11 +331,15 @@ test("never changes the design folder while it follows changes", async ({ page, 
   await expect(screenRows(page)).toHaveText(["Reserve a desk", "Empty", "Choose a space"]);
   await expect(screenElement(page, "Choose a space").getByRole("heading")).toHaveCSS("color", "rgb(255, 0, 0)");
   const written = await snapshotTree(design.folder.designDir);
+  const openRequests = countOpenRequests(page);
 
   await panBy(page, 80, 40);
   await navigationButton(page, "Library, 1 screen").click();
   await navigationButton(page, "Choose a space").click();
-  await page.waitForTimeout(500);
+  // Studio shows both choices, and the local process has answered every request they caused.
+  await expect(navigationButton(page, "Library, 1 screen")).toHaveAttribute("aria-current", "page");
+  await expect(screenFigure(page, "Choose a space")).toHaveAttribute("aria-current", "true");
+  await expect.poll(openRequests).toBe(0);
 
   expect(await snapshotTree(design.folder.designDir)).toEqual(written);
 });
@@ -394,11 +408,16 @@ test("keeps pages and screens while a folder cannot be read, then recovers", asy
     "screens/library/foundations.html": mobileScreen("Foundations"),
   });
   await expect(page.locator("[data-ad-screen]")).toHaveCount(2);
+  const isFailedRead = (response: Response): boolean =>
+    response.url().endsWith("/api/design-folder") && !response.ok();
+  const failedRead = page.waitForResponse(isFailedRead);
 
   await design.chmod("screens/booking", 0o000);
-  // A later change makes the viewer read the folder again while part of it is unreadable.
+  // A later change makes Studio read the folder again while part of it is unreadable.
   await design.write("screens/library/colors.html", mobileScreen("Colors"));
-  await page.waitForTimeout(500);
+  await failedRead;
+  // Studio reads again only after it has handled the failed read.
+  await page.waitForResponse(isFailedRead);
 
   await expect(screenRows(page)).toHaveText(["Choose a space", "Foundations"]);
   await expect(screenElement(page, "Choose a space").getByRole("heading")).toBeVisible();
@@ -421,4 +440,50 @@ test("fits the first screen that appears in an empty folder", async ({ page, ope
   const fitted = await viewTransform(page);
   await page.getByRole("toolbar", { name: "Canvas zoom controls" }).getByRole("button", { name: "Fit", exact: true }).click();
   expect(await viewTransform(page)).toBe(fitted);
+});
+
+test("releases screen stylesheets after reloads, filtering, and removal", async ({ page, openDesign }) => {
+  const styled = (title: string, color: string) => screenHtml({ title, meta: [widthTag("360"), heightTag("700")], css: `h1 { color:${color} }`, body: `<h1>${title}</h1>` });
+  const design = await openDesign({
+    "screens/first/a.html": styled("First", "rgb(100,0,0)"),
+    "screens/second/b.html": styled("Second", "rgb(0,100,0)"),
+  });
+  await expect(page.locator("[data-ad-screen]")).toHaveCount(2);
+  const sheets = () => page.evaluate(() => document.adoptedStyleSheets.length);
+  const initial = await sheets();
+  for (const title of ["Updated once", "Updated twice"]) {
+    await design.write("screens/first/a.html", styled(title, "rgb(100,0,0)"));
+    await expect(screenElement(page, title)).toBeVisible();
+    await expect.poll(sheets).toBe(initial);
+    await expect(screenElement(page, "Second").getByRole("heading")).toHaveCSS("color", "rgb(0, 100, 0)");
+  }
+  await navigationButton(page, "First, 1 screen").click();
+  await expect(page.locator("[data-ad-screen]")).toHaveCount(1);
+  await expect.poll(sheets).toBe(initial - 1);
+  await navigationButton(page, "All pages, 2 screens").click();
+  await expect(page.locator("[data-ad-screen]")).toHaveCount(2);
+  await expect.poll(sheets).toBe(initial);
+  await design.remove("screens/first/a.html");
+  await expect(page.locator("[data-ad-screen]")).toHaveCount(1);
+  await expect.poll(sheets).toBe(initial - 1);
+  await expect(screenElement(page, "Second").getByRole("heading")).toHaveCSS("color", "rgb(0, 100, 0)");
+});
+
+test("reads everything again when the command restarts after files changed", async ({ page, openDesign }) => {
+  const design = await openDesign({
+    "screens/home.html": mobileScreen("Home", "<h1>Before the restart</h1>"),
+  });
+  await expect(screenElement(page, "Home").getByRole("heading", { name: "Before the restart" })).toBeVisible();
+  // No change before the stop, so the restarted process sends the same revision as the first.
+  await design.studio.stop();
+  await design.write("screens/home.html", mobileScreen("Home", "<h1>After the restart</h1>"));
+
+  const port = new URL(design.studio.url).port;
+  const restarted = await startCli([design.folder.designDir, "--port", port], path.dirname(design.folder.designDir));
+  try {
+    // The page reconnects by itself, after the EventSource retry delay.
+    await expect(screenElement(page, "Home").getByRole("heading", { name: "After the restart" })).toBeVisible({ timeout: 15_000 });
+  } finally {
+    await restarted.stop();
+  }
 });

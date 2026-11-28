@@ -13,7 +13,7 @@ export const sampleScreenPath = "screens/booking/home.html";
 export const sampleScreenTitle = "Fixture home";
 export const sampleScreenSize = { width: 390, height: 844 };
 
-/** Screen colours. Each is distinctive so leaks into the viewer are easy to detect. */
+/** Screen colours. Each is distinctive so leaks into Studio are easy to detect. */
 export const sampleColors = {
   text: "rgb(37, 62, 53)",
   background: "rgb(250, 251, 248)",
@@ -63,7 +63,7 @@ const tokensCss = `@font-face {
 const themeCss = `@import url("tokens.css");
 * { box-sizing: border-box; }
 html { color: ${sampleColors.text}; }
-/* No font-size here: the screen must inherit the browser default, not the viewer's. */
+/* No font-size here: the screen must inherit the browser default, not Studio's. */
 body { margin: 0; background: ${sampleColors.background}; font-family: "Fixture Script", serif; line-height: 1.5; }
 div, span, figure, figcaption, main, button { outline: 3px solid ${sampleColors.leak}; }
 header { padding: 18px 24px; border-bottom: 1px solid #dce3d9; }
@@ -77,9 +77,9 @@ button { font: inherit; background: var(--accent); color: white; border: 0; bord
 
 const markSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="20" viewBox="0 0 30 20"><rect width="30" height="20" rx="4" fill="#52765a"/></svg>`;
 
-/** A workspace file with conflicting values. The viewer must ignore it. */
-const decoyWorkspace = JSON.stringify({
-  frames: [{ file: sampleScreenPath, name: "Workspace name", width: 999, height: 111, x: 500, y: 500 }],
+/** A registry file with conflicting values, like the one the prototype used. Studio must ignore it. */
+const decoyRegistry = JSON.stringify({
+  frames: [{ file: sampleScreenPath, name: "Registry name", width: 999, height: 111, x: 500, y: 500 }],
 });
 
 export async function sampleDesignFiles(): Promise<DesignFiles> {
@@ -89,6 +89,6 @@ export async function sampleDesignFiles(): Promise<DesignFiles> {
     "shared/tokens.css": tokensCss,
     "images/mark.svg": markSvg,
     "fonts/fixture-script.woff2": await fixtureFont(),
-    "workspace.json": decoyWorkspace,
+    "registry.json": decoyRegistry,
   };
 }

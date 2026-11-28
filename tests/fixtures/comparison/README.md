@@ -1,6 +1,6 @@
 # HTML-only comparison fixture
 
-This folder holds the HTML-only comparison fixture that the specification defines ("HTML-only visual comparison fixture"). It is a derived copy of the Common Ground sample in the frozen prototype reference (`.james/html-design-canvas/docs/design/reference/.design/`). The frozen reference stays unchanged.
+This folder holds the HTML-only comparison fixture that the specification defines ("HTML-only visual comparison fixture"). It is a derived copy of the Common Ground sample in the frozen prototype reference (`tests/fixtures/visual-reference/.design/`). The frozen reference stays unchanged.
 
 ## Changes from the original sample
 
@@ -19,7 +19,7 @@ The rest of the HTML and `shared/theme.css` are byte-for-byte copies. The origin
 
 ## Use
 
-- `tests/visualMatch.spec.ts` renders this fixture in the viewer and the frozen prototype side by side and compares them.
+- `tests/visualMatch.spec.ts` renders this fixture in Studio and the frozen prototype side by side and compares them.
 - `tests/canvas.spec.ts` uses it for pan, zoom, Fit, and focus checks.
 
-Tests copy the fixture into a temporary folder before they start the viewer. Do not edit these files to make a comparison pass.
+Tests copy the fixture into a temporary folder before they start Studio. Do not edit these files to make a comparison pass.

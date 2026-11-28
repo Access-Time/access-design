@@ -1,11 +1,11 @@
 import { expect, test as base, type Page } from "@playwright/test";
 import { createDesignFolder, snapshotTree, type DisposableDesignFolder } from "./support/designFolder.js";
 import { heightTag, screenFigure, screenHtml, widthTag } from "./support/screenSources.js";
-import { startViewer } from "./support/viewerProcess.js";
+import { startStudio } from "./support/studioProcess.js";
 
 /**
  * A multi-screen design folder. Its files are listed out of order on purpose:
- * the viewer must order screens and pages by path, not by creation order,
+ * Studio must order screens and pages by path, not by creation order,
  * title, or a registry.
  */
 const browseFiles = {
@@ -34,8 +34,8 @@ const browseFiles = {
   // Files that are not HTML screens, and resources outside the screens folder.
   "screens/booking/notes.txt": "Not a screen.",
   "shared/theme.css": "body { margin: 0; }",
-  // A registry with other names, order, and coordinates. The viewer must ignore it.
-  "workspace.json": JSON.stringify({
+  // A registry with other names, order, and coordinates. Studio must ignore it.
+  "registry.json": JSON.stringify({
     frames: [
       { file: "screens/about.html", name: "Registry name", x: 900, y: 900, width: 100, height: 100 },
       { file: "screens/booking/choose.html", x: 3000, y: 10 },
@@ -44,17 +44,17 @@ const browseFiles = {
 };
 const emptyFolders = ["screens/drafts"];
 
-/** Every test opens the viewer on a fresh copy of the folder. */
+/** Every test opens Studio on a fresh copy of the folder. */
 const test = base.extend<{ folder: DisposableDesignFolder }>({
   folder: [
     async ({ page }, use) => {
       const folder = await createDesignFolder(browseFiles, emptyFolders);
-      const viewer = await startViewer(folder.designDir);
+      const studio = await startStudio(folder.designDir);
       try {
-        await page.goto(viewer.url);
+        await page.goto(studio.url);
         await use(folder);
       } finally {
-        await viewer.stop();
+        await studio.stop();
         await folder.dispose();
       }
     },

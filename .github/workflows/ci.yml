@@ -41,11 +41,16 @@ jobs:
 
       - run: pnpm typecheck
 
-      # The visual comparison tests skip themselves here: the frozen prototype
-      # reference lives in the gitignored planning folder, not in the repository.
       - run: pnpm test
 
       - run: pnpm test:package
+
+      # The large-folder test records timings, so it runs alone after the other
+      # tests, on the newest Node.js version in the matrix. Its timings are in
+      # this step's log.
+      - name: Run the large-folder test
+        if: matrix.node == 24
+        run: pnpm test:large
 
       - name: Upload the Playwright report
         if: failure()

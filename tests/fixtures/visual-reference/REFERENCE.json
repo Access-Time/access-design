@@ -1,0 +1,29 @@
+{
+  "captured": "2026-11-27",
+  "approval": "User approved the visual direction and requested this reference.",
+  "productionArchitectureAccepted": false,
+  "sha256": {
+    "build.py": "2a7c0556e55f6a0fdf38e3e29614ce43ce37815aa59a314bfd8b1398d494c08a",
+    "iframe-viewer.reference.html": "74ef2b25728a051b0034413d723749ec246184825eee96e8befcc43a3bf36b46",
+    "index.html": "f51f465e525cfdc12b649f73df875e73ff14c31644137d9392a5408a9da3f936",
+    "serve.py": "e0925b8bc495ab2c6b229e348f14ad02415761003534336712f9c796afec9789",
+    "README.md": "7b14595ff162a17b79fcc5171e950998fc49cf27c73762013a35b7ae7132ee9d",
+    "viewer.template.html": "8e263337f1922c305a6152dd578ae67038cbf97e1afc69067184073a269489f5",
+    "legacy-comments.json": "b3ac38e5477568efa2871684db8a2c6b96f140a5538c38d895d4f429435b1843",
+    ".design/workspace.json": "0d91a38e114272cf584cd87d877c05d18f6750b13fc70e14487ab032f8fd3112",
+    "vendor/lucide/SOURCES.json": "1a9d49d27c16079ce346cbdd115ed1a2a210de58dcfeb273096874c785c9ae28",
+    "vendor/lucide/layout-grid.svg": "b8903f61d09b1d75e55c71158277d26570962f69c2099446a251871e0a2d6678",
+    "vendor/lucide/LICENSE": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57",
+    "vendor/lucide/file-text.svg": "52ca55846c202335fb870c8aa23e9345630ec10489303756d62e750f7109605c",
+    "vendor/lucide/plus.svg": "7f6af73bf1ff6c4bca3f18351c8d1bdec6749c0c2530c4de5da85d520c21df17",
+    "vendor/lucide/panel-left.svg": "029f67b9e3eeb7ddf7c7c499b174c50388725e8ea50d4ea59ed7dbaf8d61cb82",
+    "vendor/lucide/folder.svg": "f0d92b94b797a8ab7d4c4ae33c3236c47f64068351b4e14bdb5014ee42898a39",
+    "vendor/lucide/minus.svg": "a0c743ab6dbf545d8a6e19ef3874f48ede686ce68d25e231bd81f540d97b1f19",
+    ".design/shared/theme.css": "2d66e7c703db38462c8af83276ad22f15c7f1292069592c85bc2d291ec4d4c9f",
+    ".design/screens/booking/choose.html": "3697951be01690234216fc73e634f266b2aaa961472a6450e3813d6ff4184cad",
+    ".design/screens/booking/reserve.html": "4c9df2ad691413a1cf0190005a8dbe1da35561f3add509c3a83ba10f4e92f185",
+    ".design/screens/library/foundations.html": "bcfa8f126116ba3303dcf6053d0693b755fa125d42a865135824a6c6d85939ae",
+    ".design/screens/confirmation/confirmed.html": "49797731fafac104ced988f39c47dcd0da5c55b90013cd37bbddca7650262721"
+  },
+  "overviewSha256": "0a5e0d763d2b8bc86c62e2e29bcda51ff123c66d9806aea4615304dda6cbaa57"
+}

@@ -9,7 +9,7 @@ export interface OtherServer {
 /**
  * Starts an unrelated HTTP server that answers "other program", on a free port.
  * Without `host`, it listens on all interfaces, as Node.js servers do by default.
- * Tests use it to show that the viewer never takes or stops another program's port.
+ * Tests use it to show that Studio never takes or stops another program's port.
  */
 export async function startOtherServer(host?: string): Promise<OtherServer> {
   const server = createServer((_request, response) => response.end("other program"));
