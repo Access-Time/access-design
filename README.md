@@ -235,7 +235,7 @@ Each app owns its dependencies, TypeScript configuration, and build. Both apps d
 
 To retry an unpublished version with an updated release workflow, open **Actions → Release → Run workflow**. Select `main` and enter the existing release tag, such as `v0.1.0`. The workflow tests and publishes the code at that tag. Rerunning an old job uses the old workflow; the manual run uses the updated workflow without moving the tag.
 
-The publish step selects the npm registry directly, so `setup-node` does not create a token-based authentication file. Verbose npm output and the Node.js and npm versions help diagnose OIDC failures. The workflow uses no stored npm token.
+The release workflow uses the public npm registry and authenticates through Trusted Publishing (OIDC), without a stored npm token.
 
 One-time setup for npm trusted publishing (OIDC):
 
