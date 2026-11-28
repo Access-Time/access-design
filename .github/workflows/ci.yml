@@ -6,6 +6,12 @@ on:
   pull_request:
   # The release workflow runs these checks before it publishes.
   workflow_call:
+    inputs:
+      ref:
+        description: Git ref to test for a release retry.
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -25,6 +31,8 @@ jobs:
         node: [22, 24]
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
 
       # Reads the pnpm version from `packageManager` in package.json.
       - uses: pnpm/action-setup@v6

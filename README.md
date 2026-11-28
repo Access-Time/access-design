@@ -233,9 +233,13 @@ Each app owns its dependencies, TypeScript configuration, and build. Both apps d
 2. Run `git push --follow-tags`.
 3. Watch the Release workflow in GitHub Actions. A prerelease version goes to the `next` dist-tag, so `npm install @accesstime/access-design` does not pick it.
 
-The workflow uses npm trusted publishing (OIDC), so the repository stores no npm token. One-time setup:
+To retry an unpublished version with an updated release workflow, open **Actions → Release → Run workflow**. Select `main` and enter the existing release tag, such as `v0.1.0`. The workflow tests and publishes the code at that tag. Rerunning an old job uses the old workflow; the manual run uses the updated workflow without moving the tag.
 
-1. Create or join the `accesstime` organization on npm and confirm that your account can publish packages in its scope. With Node.js 22.14 or later and npm 11.15 or later, run `npm login`, then `npm stage publish --access public`. Staging creates a public placeholder for `@accesstime/access-design`; leave the staged version unapproved so GitHub can publish the release version.
+The publish step selects the npm registry directly, so `setup-node` does not create a token-based authentication file. Verbose npm output and the Node.js and npm versions help diagnose OIDC failures. The workflow uses no stored npm token.
+
+One-time setup for npm trusted publishing (OIDC):
+
+1. Create or join the `accesstime` organization on npm and confirm that your account can publish packages in its scope. With Node.js 22.14 or later and npm 11.15 or later, run `npm login`. Stage a separate bootstrap archive with a different version, such as `0.0.0-bootstrap.0`, using `npm stage publish /path/to/bootstrap.tgz --access public --tag bootstrap`. This creates the package placeholder without reserving the release version. Keep the bootstrap stage unapproved until CI publishes the real release; rejecting the only stage before then can remove the placeholder and its Trusted Publisher settings.
 2. On npmjs.com, open the settings for `@accesstime/access-design`. Add a trusted publisher: GitHub Actions, repository `Access-Time/access-design`, workflow `release.yml`, environment `npm`. Enable **Allow npm publish**. Complete the first trusted publish within two days of configuring it; otherwise, recreate the trusted publisher.
 3. Commit the release files with `package.json` set to the first release version, `0.1.0`. Create its tag with `git tag -a v0.1.0 -m "Release 0.1.0"`, then run `git push --follow-tags`. The workflow builds and publishes the release through OIDC.
 4. Optional: in the GitHub repository settings, add protection rules, such as required reviewers, to the `npm` environment.
