@@ -7,7 +7,7 @@ description: Use when creating, editing, or reviewing HTML/CSS design screens in
 
 A design folder (usually `.design/`) holds screens as ordinary HTML and CSS files. The `access-design` command validates the folder and serves Studio, a read-only browser app that shows the screens on a canvas. You change designs only by editing files. Studio follows each saved file.
 
-This skill ships in the access-design package. It follows screen sizing contract version 1 and validation contract version 1.
+This skill ships in the `@accesstime/access-design` package. It follows screen sizing contract version 1 and validation contract version 1.
 
 ## Commands
 
@@ -196,6 +196,6 @@ For scripted checks, each screen is a `figure` whose accessible name is the scre
 
 ## Install or update
 
-1. In the project, run `npm install --save-dev access-design`. With pnpm, run `pnpm add -D access-design`.
-2. Add this skill from the installed package: `npx --yes skills add ./node_modules/access-design --agent claude-code codex --yes`. This puts the skill in `.agents/skills/access-design` for Codex and links `.claude/skills/access-design` to it for Claude Code.
-3. To update, run `npm install --save-dev access-design@latest`, then run the `skills add` command again. Claude Code and Codex detect changed skill files. If the skill does not change, start a new session.
+1. In the project, run `npm install --save-dev @accesstime/access-design`. With pnpm, run `pnpm add -D @accesstime/access-design`.
+2. Add this skill from the installed package: `npx --yes skills add ./node_modules/@accesstime/access-design --agent claude-code codex --yes`. This puts the skill in `.agents/skills/access-design` for Codex and links `.claude/skills/access-design` to it for Claude Code.
+3. To update, run `npm install --save-dev @accesstime/access-design@latest`, then run the `skills add` command again. Claude Code and Codex detect changed skill files. If the skill does not change, start a new session.
