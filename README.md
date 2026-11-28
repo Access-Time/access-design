@@ -27,7 +27,7 @@ The npm package includes the built Studio app and the CLI. You do not need to cl
 1. Install the latest release:
 
    ```sh
-   npm install --global access-design@latest
+   npm install --global @accesstime/access-design@latest
    ```
 
 2. From your project's root folder, install the agent skill from GitHub with the [skills](https://github.com/vercel-labs/skills) CLI (Node.js 22.20 or later):
@@ -67,19 +67,19 @@ Run these steps from your project's root folder.
 1. Install Access Design as a development dependency:
 
    ```sh
-   npm install --save-dev access-design
+   npm install --save-dev @accesstime/access-design
    ```
 
    Or, with pnpm:
 
    ```sh
-   pnpm add -D access-design
+   pnpm add -D @accesstime/access-design
    ```
 
 2. Add the agent skill for Claude Code and Codex with the [skills](https://github.com/vercel-labs/skills) CLI (Node.js 22.20 or later):
 
    ```sh
-   npx --yes skills add ./node_modules/access-design
+   npx --yes skills add ./node_modules/@accesstime/access-design
    ```
 
    The skill teaches your agent how to create and edit design screens. Follow the prompts to choose your coding agents. Skip this step if you only need Studio and the validator.
@@ -103,13 +103,13 @@ With `--no`, npx runs the version installed in the project and never downloads a
 1. Update the package with your project's package manager:
 
    ```sh
-   npm install --save-dev access-design@latest
+   npm install --save-dev @accesstime/access-design@latest
    ```
 
    Or, with pnpm:
 
    ```sh
-   pnpm add -D access-design@latest
+   pnpm add -D @accesstime/access-design@latest
    ```
 
 2. If you installed the agent skill, run the `skills add` command from step 2 again to refresh it.
@@ -196,7 +196,7 @@ Run `pnpm --filter @access-design/shared test:watch` to watch shared tests. Repl
 
 ### Repository structure
 
-The repository is a pnpm workspace with two private apps and a private shared package. The root package assembles and publishes one `access-design` npm package.
+The repository is a pnpm workspace with two private apps and a private shared package. The root package assembles and publishes one `@accesstime/access-design` npm package.
 
 ```text
 apps/
@@ -231,10 +231,11 @@ Each app owns its dependencies, TypeScript configuration, and build. Both apps d
 
 1. On an up-to-date `main`, run `npm version patch` (or `minor`, `major`, or a prerelease such as `prerelease --preid beta`). This commits the new version and makes the tag `v<version>`.
 2. Run `git push --follow-tags`.
-3. Watch the Release workflow in GitHub Actions. A prerelease version goes to the `next` dist-tag, so `npm install access-design` does not pick it.
+3. Watch the Release workflow in GitHub Actions. A prerelease version goes to the `next` dist-tag, so `npm install @accesstime/access-design` does not pick it.
 
 The workflow uses npm trusted publishing (OIDC), so the repository stores no npm token. One-time setup:
 
-1. npm configures trusted publishers in the settings of an existing package. Publish the first version by hand: `npm login`, then `npm publish --access public` in a clean checkout of the release commit.
-2. On npmjs.com, open the package settings. Add a trusted publisher: GitHub Actions, repository `Access-Time/access-design`, workflow `release.yml`, environment `npm`.
-3. Optional: in the GitHub repository settings, add protection rules, such as required reviewers, to the `npm` environment.
+1. Create or join the `accesstime` organization on npm and confirm that your account can publish packages in its scope. With Node.js 22.14 or later and npm 11.15 or later, run `npm login`, then `npm stage publish --access public`. Staging creates a public placeholder for `@accesstime/access-design`; leave the staged version unapproved so GitHub can publish the release version.
+2. On npmjs.com, open the settings for `@accesstime/access-design`. Add a trusted publisher: GitHub Actions, repository `Access-Time/access-design`, workflow `release.yml`, environment `npm`. Enable **Allow npm publish**. Complete the first trusted publish within two days of configuring it; otherwise, recreate the trusted publisher.
+3. Commit the release files with `package.json` set to the first release version, `0.1.0`. Create its tag with `git tag -a v0.1.0 -m "Release 0.1.0"`, then run `git push --follow-tags`. The workflow builds and publishes the release through OIDC.
+4. Optional: in the GitHub repository settings, add protection rules, such as required reviewers, to the `npm` environment.

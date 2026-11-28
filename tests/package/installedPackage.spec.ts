@@ -31,7 +31,7 @@ const exampleScreens = [
 ];
 
 /** The arguments to `skills` in the install command that SKILL.md gives. */
-const skillInstallArgs = ["add", "./node_modules/access-design", "--agent", "claude-code", "codex", "--yes"];
+const skillInstallArgs = ["add", "./node_modules/@accesstime/access-design", "--agent", "claude-code", "codex", "--yes"];
 const documentedSkillInstall = `npx --yes skills ${skillInstallArgs.join(" ")}`;
 
 // The docs leave `skills` unpinned so that users get the current CLI. The test
@@ -105,7 +105,7 @@ test.beforeAll(async () => {
 
   await run("npm", ["init", "-y"], consumerDir);
   await run("npm", ["install", "--save-dev", "--no-audit", "--no-fund", "--prefer-offline", path.join(packDir, tarball)], consumerDir);
-  installedDir = path.join(consumerDir, "node_modules", "access-design");
+  installedDir = path.join(consumerDir, "node_modules", "@accesstime", "access-design");
   launch = { executable: path.join(consumerDir, "node_modules", ".bin", "access-design"), env: cliEnvironment() };
 
   // An existing design folder: a copy of the example that the package ships.
@@ -191,7 +191,7 @@ test("installs the skill with the commands that the skill and the README give", 
   expect(commands, "SKILL.md gives exactly the tested install command").toEqual([documentedSkillInstall]);
   // The README gives the interactive form (agents chosen at a prompt). The skill
   // adds `--agent ... --yes` so that an agent can run it without a prompt.
-  expect(readme, "the README installs the skill from the same source").toContain("npx --yes skills add ./node_modules/access-design");
+  expect(readme, "the README installs the skill from the same source").toContain("npx --yes skills add ./node_modules/@accesstime/access-design");
   // The skills CLI comes from the npm registry. DO_NOT_TRACK stops its install telemetry.
   await run("npx", ["--yes", `skills@${skillsCliVersion}`, ...skillInstallArgs], consumerDir, { ...launch.env, DO_NOT_TRACK: "1" });
   expect((await lstat(path.join(consumerDir, ".claude", "skills", "access-design"))).isSymbolicLink()).toBe(true);
