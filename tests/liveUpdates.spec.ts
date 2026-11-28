@@ -407,6 +407,8 @@ test("keeps pages and screens while a folder cannot be read, then recovers", asy
     "screens/booking/choose.html": mobileScreen("Choose a space"),
     "screens/library/foundations.html": mobileScreen("Foundations"),
   });
+  // Screen names must load before the folder becomes unreadable.
+  await expect(screenRows(page)).toHaveText(["Choose a space", "Foundations"]);
   await expect(page.locator("[data-ad-screen]")).toHaveCount(2);
   const isFailedRead = (response: Response): boolean =>
     response.url().endsWith("/api/design-folder") && !response.ok();

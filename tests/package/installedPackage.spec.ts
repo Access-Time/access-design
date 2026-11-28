@@ -39,7 +39,7 @@ const documentedSkillInstall = `npx --yes skills ${skillInstallArgs.join(" ")}`;
 const skillsCliVersion = "1.9.1";
 
 /** Named imports from node:fs that only read. Anything else could write to a design folder. */
-const readOnlyFsImports = new Set(["open", "readFile", "readdir", "realpath", "stat", "lstat", "watch", "type FSWatcher"]);
+const readOnlyFsImports = new Set(["open", "readFile", "readdir", "realpath", "stat", "lstat", "lstatSync", "readdirSync", "watch", "type FSWatcher"]);
 
 let workDir: string;
 let consumerDir: string;
