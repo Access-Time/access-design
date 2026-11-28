@@ -4,6 +4,8 @@ import { watchDesignFolder } from "./watchDesignFolder.js";
 
 const { watch } = vi.hoisted(() => ({ watch: vi.fn() }));
 vi.mock("node:fs", () => ({ watch }));
+// Linux uses FolderTreeWatcher. Both watchers give the same events here.
+vi.mock("./folderTreeWatcher.js", () => ({ FolderTreeWatcher: function FolderTreeWatcher(root: string) { return watch(root); } }));
 afterEach(() => { vi.useRealTimers(); vi.resetAllMocks(); });
 
 function setup() {

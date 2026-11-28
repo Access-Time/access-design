@@ -1,10 +1,18 @@
-import { watch, type FSWatcher } from "node:fs";
+import { watch } from "node:fs";
 import path from "node:path";
+import { FolderTreeWatcher } from "./folderTreeWatcher.js";
 
 /** Quiet period that groups the several file events of one editor save. */
 const settleMilliseconds = 50;
 
 export interface DesignFolderWatcher {
+  close(): void;
+}
+
+/** The part of `FSWatcher` that `FolderTreeWatcher` also provides. */
+interface FolderEvents {
+  on(event: "change", listener: (eventType: string, fileName: string | null) => void): unknown;
+  on(event: "error", listener: (error: Error) => void): unknown;
   close(): void;
 }
 
@@ -23,9 +31,12 @@ export function watchDesignFolder(
 ): DesignFolderWatcher {
   let timer: NodeJS.Timeout | undefined;
   let pending: Set<string> | undefined = new Set();
-  let watcher: FSWatcher;
+  let watcher: FolderEvents;
   try {
-    watcher = watch(designDir, { recursive: true, persistent: false });
+    // See FolderTreeWatcher for why Linux does not use the recursive option.
+    watcher = process.platform === "linux"
+      ? new FolderTreeWatcher(designDir)
+      : watch(designDir, { recursive: true, persistent: false });
   } catch (error) {
     onError(error instanceof Error ? error : new Error(String(error)));
     return { close: () => undefined };
