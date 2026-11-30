@@ -18,7 +18,7 @@ const data: EntryDocumentData = {
   screens: [{
     path: "screens/booking/a.html",
     page: "booking",
-    metadata: { name: "Notes </script><script>alert(1)</script> <!-- & \u2028", size: { width: 390 }, diagnostics: [] },
+    name: "Notes </script><script>alert(1)</script> <!-- & \u2028",
   }],
 };
 

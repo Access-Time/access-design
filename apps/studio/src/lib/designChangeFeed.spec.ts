@@ -11,7 +11,7 @@ class Events {
 }
 afterEach(() => vi.unstubAllGlobals());
 
-const screen = (name: string) => ({ path: "screens/a.html", page: "", metadata: { name, size: {}, diagnostics: [] } });
+const screen = (name: string) => ({ path: "screens/a.html", page: "", name });
 const folder = (name: string) => ({ pages: [], screens: [screen(name)] });
 const message = (instanceId: string, revision: number, name: string, paths?: unknown): string =>
   JSON.stringify({ instanceId, revision, ...folder(name), ...(paths === undefined ? {} : { paths }) });
@@ -20,7 +20,7 @@ function openFeed(start: EntryDocumentData = { ...folder("Start"), live: { insta
   vi.stubGlobal("EventSource", Events);
   const stream = createDesignChangeFeed(start);
   const seen: unknown[] = [];
-  const unsubscribe = stream.feed.subscribe((changes) => seen.push([changes, stream.feed.versionOf("screens/a.html"), stream.feed.data().screens[0]?.metadata.name]));
+  const unsubscribe = stream.feed.subscribe((changes) => seen.push([changes, stream.feed.versionOf("screens/a.html"), stream.feed.data().screens[0]?.name]));
   const stop = stream.connect();
   return { events: Events.latest, stream, seen, unsubscribe, stop };
 }

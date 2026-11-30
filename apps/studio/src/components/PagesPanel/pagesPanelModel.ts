@@ -27,7 +27,7 @@ export function pageRows(data: DesignFolderData) {
         .filter((screen) => screen.page === entry.path)
         .map((screen) => ({
           screen,
-          name: screen.metadata.name,
+          name: screen.name,
           paddingLeft: 29 + entry.depth * 12,
         })),
     })),

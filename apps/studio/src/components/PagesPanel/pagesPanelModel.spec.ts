@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { pageRows } from "./pagesPanelModel";
 
 test("builds nested counts, exact screen lists, names, and root-last navigation", () => {
-  const screen = (path: string, page: string, name: string) => ({ path, page, metadata: { name, size: {}, diagnostics: [] } });
+  const screen = (path: string, page: string, name: string) => ({ path, page, name });
   const screens = [screen("screens/booking/a.html", "booking", "Custom name"), screen("screens/booking/mobile/sign-in.html", "booking/mobile", "Sign in"), screen("screens/booking-flow/b.html", "booking-flow", "B"), screen("screens/root.html", "", "Root")];
   const model = pageRows({ pages: [{ path: "booking" }, { path: "booking/mobile" }, { path: "booking-flow" }], screens });
   expect(model.allPages).toMatchObject({ count: 4, page: null, title: undefined, ariaLabel: "All pages, 4 screens", icon: "layout-grid" });

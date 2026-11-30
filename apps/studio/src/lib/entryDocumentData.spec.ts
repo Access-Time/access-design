@@ -11,8 +11,7 @@ test("reads the data of a built entry document and of a live one", () => {
 test.each([
   ["a page without a data element", null],
   ["text that is not JSON", "{"],
-  ["a snapshot without screen metadata", JSON.stringify({ pages: [], screens: [{ path: "screens/a.html", page: "" }] })],
-  ["metadata with an invalid size", JSON.stringify({ pages: [], screens: [{ path: "screens/a.html", page: "", metadata: { name: "A", size: { width: 0 } , diagnostics: [] } }] })],
+  ["a snapshot without screen names", JSON.stringify({ pages: [], screens: [{ path: "screens/a.html", page: "" }] })],
   ["a missing page list", JSON.stringify({ screens: [] })],
   ["an invalid live revision", JSON.stringify({ pages: [], screens: [], live: { instanceId: "a" } })],
 ])("rejects %s", (_name, text) => {

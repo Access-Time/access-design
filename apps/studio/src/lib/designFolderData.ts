@@ -1,5 +1,4 @@
 import type { DesignFolderData, LiveRevision } from "@access-design/shared/snapshot";
-import { isScreenMetadata } from "./isScreenMetadata";
 
 export function isDesignFolderData(value: unknown): value is DesignFolderData {
   if (typeof value !== "object" || value === null) return false;
@@ -10,8 +9,7 @@ export function isDesignFolderData(value: unknown): value is DesignFolderData {
     typeof record === "object" && record !== null && typeof Reflect.get(record, key) === "string";
   return (
     value.pages.every((page: unknown) => hasString(page, "path")) &&
-    value.screens.every((screen: unknown) =>
-      hasString(screen, "path") && hasString(screen, "page") && isScreenMetadata(Reflect.get(Object(screen), "metadata")))
+    value.screens.every((screen: unknown) => hasString(screen, "path") && hasString(screen, "page") && hasString(screen, "name"))
   );
 }
 

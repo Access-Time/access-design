@@ -24,7 +24,7 @@ const retryMilliseconds = 1_000;
 
 /**
  * Watches the design folder and reads its data again after each burst of
- * changes that can change the pages, screens, or metadata. Resolves after the
+ * changes that can change the pages, screens, or screen names. Resolves after the
  * first read. One read runs at a time. A read that fails keeps the last data
  * and tries again, and the next data that is sent names every path that
  * changed since the last data that was sent. When the first read fails, the
@@ -132,7 +132,7 @@ async function anyCanChangeData(designDir: string, paths: string[]): Promise<boo
 }
 
 /**
- * True for a path that can change the pages, screens, or metadata: the screens
+ * True for a path that can change the pages, screens, or screen names: the screens
  * folder, or an item in it that is not an existing file of a known non-HTML
  * type. A page folder can have a name such as `Next.js`, and a removed item
  * can have been such a folder, so only a file that exists now is a resource.

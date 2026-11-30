@@ -8,7 +8,7 @@ import { isMissingPath, readDesignFolder } from "./readDesignFolder.js";
 
 export interface ReadDataOptions {
   /**
-   * List a screen that cannot be read with the metadata of an empty file, so
+   * List a screen that cannot be read with a name made from its file name, so
    * Studio still shows its frame and the read error there. Otherwise such a
    * screen stops the read.
    */
@@ -16,7 +16,7 @@ export interface ReadDataOptions {
 }
 
 /**
- * Lists the pages and screens of the design folder with the metadata of each
+ * Lists the pages and screens of the design folder with the name of each
  * screen. A screen removed during the read is left out.
  */
 export async function readDesignFolderData(designDir: string, options: ReadDataOptions = {}): Promise<DesignFolderData> {
@@ -32,7 +32,7 @@ export async function readDesignFolderData(designDir: string, options: ReadDataO
       source = "";
     }
     const fileName = screen.path.slice(screen.path.lastIndexOf("/") + 1);
-    records.push({ ...screen, metadata: readScreenMetadata(readScreenDocument(source).head, fileName) });
+    records.push({ ...screen, name: readScreenMetadata(readScreenDocument(source).head, fileName).name });
   }
   return { pages, screens: records };
 }

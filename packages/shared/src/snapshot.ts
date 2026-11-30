@@ -1,5 +1,3 @@
-import type { ScreenMetadata } from "./screenMetadata.js";
-
 /** Lists use path tree order; empty page folders remain listed. */
 export interface DesignFolderSnapshot {
   pages: PageRecord[];
@@ -19,16 +17,18 @@ export interface ScreenRecord {
 }
 
 /**
- * The snapshot with the metadata of each screen: everything that Studio needs
- * to list the design folder. Screen sources and resources stay in their files
- * and load by URL.
+ * The snapshot with the name of each screen: everything that Studio needs to
+ * list the design folder. Screen sources and resources stay in their files and
+ * load by URL. Each frame reads its size and metadata diagnostics from the
+ * source that it renders, so the data does not carry them.
  */
 export interface DesignFolderData extends DesignFolderSnapshot {
   screens: ScreenData[];
 }
 
 export interface ScreenData extends ScreenRecord {
-  metadata: ScreenMetadata;
+  /** The title of the screen, or a name made from its file name. */
+  name: string;
 }
 
 /**

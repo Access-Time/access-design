@@ -4,7 +4,7 @@ import type { DesignFolderData, LiveRevision } from "./snapshot.js";
  * The data in an entry document. `access-design build` writes the document to
  * the design folder. `access-design run` makes the same document in memory for
  * each request. A static server cannot list folders or parse screens, so the
- * document carries the list and the metadata.
+ * document carries the list of pages and screens, with the name of each screen.
  */
 export interface EntryDocumentData extends DesignFolderData {
   /**

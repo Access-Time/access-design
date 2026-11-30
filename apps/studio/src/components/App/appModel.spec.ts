@@ -3,11 +3,10 @@ import { canvasMessage, shownScreens, startStudio } from "./appModel";
 import { initialStudioState } from "./studioState";
 import { entryData, entryPage } from "../../test/entryDocument";
 
-const metadata = { name: "Screen", size: {}, diagnostics: [] };
 const data = { pages: [{ path: "booking" }], screens: [
-  { path: "screens/booking/a.html", page: "booking", metadata },
-  { path: "screens/booking/mobile/b.html", page: "booking/mobile", metadata },
-  { path: "screens/booking-flow/c.html", page: "booking-flow", metadata },
+  { path: "screens/booking/a.html", page: "booking", name: "Screen" },
+  { path: "screens/booking/mobile/b.html", page: "booking/mobile", name: "Screen" },
+  { path: "screens/booking-flow/c.html", page: "booking-flow", name: "Screen" },
 ] };
 
 test("filters descendants without matching sibling prefixes", () => {

@@ -46,7 +46,7 @@ async function write(dir: string, file: string, text: string): Promise<void> {
   await writeFile(path.join(dir, file), text);
 }
 
-const screen = (file: string, page: string, name: string) => ({ path: file, page, metadata: { name, size: {}, diagnostics: [] } });
+const screen = (file: string, page: string, name: string) => ({ path: file, page, name });
 
 /** Serves `events` on a local port, as the CLI server does. */
 async function serveEvents(events: ChangeEvents, onTestFinished: (cleanup: () => Promise<void>) => void) {
@@ -206,7 +206,7 @@ test("sends a resource change at once with the current data, without reading the
   watcher.changed(["screens/a.html"]);
   await vi.waitFor(() => expect(reads.count).toBe(readsBefore + 1));
 
-  // Stylesheets and images cannot change pages, screens, or metadata, even inside screens/.
+  // Stylesheets and images cannot change pages, screens, or screen names, even inside screens/.
   watcher.changed(["screens/booking/hero.png", "styles/site.css"]);
   expect(await readChange(reader)).toEqual({ ...start, revision: 1, paths: ["screens/booking/hero.png", "styles/site.css"] });
   release();

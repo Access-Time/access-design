@@ -10,7 +10,7 @@ export function deferred<T>() {
 }
 
 /** A feed whose data lists `screens/a.html` by default. */
-export function changeFeed(data: DesignFolderData = { pages: [], screens: [{ path: "screens/a.html", page: "", metadata: { name: "A", size: {}, diagnostics: [] } }] }) {
+export function changeFeed(data: DesignFolderData = { pages: [], screens: [{ path: "screens/a.html", page: "", name: "A" }] }) {
   const listeners = new Set<(changes: DesignChangeSet) => void>();
   const feed: DesignChangeFeed = {
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },

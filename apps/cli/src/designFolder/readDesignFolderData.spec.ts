@@ -37,7 +37,7 @@ async function write(designDir: string, file: string, text: string): Promise<voi
   await writeFile(path.join(designDir, file), text);
 }
 
-test("lists nested and empty pages, and each screen with its metadata, in path order", async ({ designDir }) => {
+test("lists nested and empty pages, and each screen with its name only, in path order", async ({ designDir }) => {
   await write(designDir, "screens/sign-in/reset/mobile.html", '<title>Reset</title><meta name="access-design-width" content="390">');
   await write(designDir, "screens/overview.html", '<meta name="access-design-height" content="0">');
   await mkdir(path.join(designDir, "screens/archive"));
@@ -46,11 +46,11 @@ test("lists nested and empty pages, and each screen with its metadata, in path o
 
   const data = await readDesignFolderData(designDir);
   expect(data.pages).toEqual([{ path: "archive" }, { path: "sign-in" }, { path: "sign-in/reset" }]);
-  expect(data.screens.map(({ path, page, metadata }) => ({ path, page, name: metadata.name, size: metadata.size }))).toEqual([
-    { path: "screens/overview.html", page: "", name: "Overview", size: {} },
-    { path: "screens/sign-in/reset/mobile.html", page: "sign-in/reset", name: "Reset", size: { width: 390 } },
+  // Frames read the size and the metadata diagnostics from the screen source, so the data does not carry them.
+  expect(data.screens).toEqual([
+    { path: "screens/overview.html", page: "", name: "Overview" },
+    { path: "screens/sign-in/reset/mobile.html", page: "sign-in/reset", name: "Reset" },
   ]);
-  expect(data.screens[0]?.metadata.diagnostics).toMatchObject([{ code: "invalid-dimension-metadata", axis: "height" }]);
 });
 
 test("gives no pages or screens without a screens folder", async ({ designDir }) => {
@@ -63,7 +63,7 @@ test.skipIf(process.getuid?.() === 0)("names a screen that cannot be read, or li
   await expect(readDesignFolderData(designDir)).rejects.toThrow("Could not read screens/locked_screen.html");
   expect(await readDesignFolderData(designDir, { listUnreadableScreens: true })).toEqual({
     pages: [],
-    screens: [{ path: "screens/locked_screen.html", page: "", metadata: { name: "Locked screen", size: {}, diagnostics: [] } }],
+    screens: [{ path: "screens/locked_screen.html", page: "", name: "Locked screen" }],
   });
 });
 
@@ -71,7 +71,7 @@ test("leaves out a screen that is removed after the folder is listed", async ({ 
   await write(designDir, "screens/kept.html", "<title>Kept</title>");
   await write(designDir, "screens/removed.html", "<title>Removed</title>");
   listing.afterList = () => rm(path.join(designDir, "screens/removed.html"));
-  const kept = [{ path: "screens/kept.html", page: "", metadata: { name: "Kept", size: {}, diagnostics: [] } }];
+  const kept = [{ path: "screens/kept.html", page: "", name: "Kept" }];
 
   expect(await readDesignFolderData(designDir)).toEqual({ pages: [], screens: kept });
   await write(designDir, "screens/removed.html", "<title>Removed</title>");

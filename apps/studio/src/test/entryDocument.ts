@@ -3,7 +3,7 @@ import { entryDocumentDataId, type EntryDocumentData } from "@access-design/shar
 export const entryData: EntryDocumentData = {
   pages: [{ path: "booking" }, { path: "empty" }],
   screens: [
-    { path: "screens/booking/a #.html", page: "booking", metadata: { name: "Choose", size: { width: 390 }, diagnostics: [] } },
+    { path: "screens/booking/a #.html", page: "booking", name: "Choose" },
   ],
 };
 

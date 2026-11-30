@@ -1,16 +1,14 @@
 import { expect, test } from "vitest";
 import { initialStudioState, studioReducer } from "./studioState";
-const screen = { path: "screens/booking/mobile/a.html", page: "booking/mobile", metadata: { name: "A", size: { width: 390 }, diagnostics: [] } };
+const screen = { path: "screens/booking/mobile/a.html", page: "booking/mobile", name: "A" };
 const data = { pages: [{ path: "booking" }, { path: "booking/mobile" }], screens: [screen] };
 const loaded = studioReducer(initialStudioState, { type: "dataLoaded", data });
 
-test("clears an initial error, preserves unchanged data identity, and takes changed metadata", () => {
+test("clears an initial error, preserves unchanged data identity, and takes a changed name", () => {
   expect(studioReducer({ ...initialStudioState, loadError: "denied" }, { type: "dataLoaded", data }).loadError).toBeUndefined();
   expect(studioReducer(loaded, { type: "dataLoaded", data: structuredClone(data) })).toBe(loaded);
-  for (const metadata of [{ ...screen.metadata, name: "B" }, { ...screen.metadata, size: { width: 391 } }]) {
-    const changed = { ...data, screens: [{ ...screen, metadata }] };
-    expect(studioReducer(loaded, { type: "dataLoaded", data: changed }).data).toBe(changed);
-  }
+  const changed = { ...data, screens: [{ ...screen, name: "B" }] };
+  expect(studioReducer(loaded, { type: "dataLoaded", data: changed }).data).toBe(changed);
 });
 
 test("page choices request fit, screen choices request focus, and clear preserves view", () => {

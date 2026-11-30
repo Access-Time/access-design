@@ -54,7 +54,7 @@ test("answers / and /index.html with a live entry document of the current folder
     expect(html).toContain("<title>Studio</title>");
     expect(entryData(html)).toEqual({
       pages: [{ path: "booking" }],
-      screens: [{ path: "screens/booking/a.html", page: "booking", metadata: { name: "Choose", size: { width: 390 }, diagnostics: [] } }],
+      screens: [{ path: "screens/booking/a.html", page: "booking", name: "Choose" }],
       live: { instanceId: expect.any(String), revision: 0 },
     });
   }
@@ -111,7 +111,7 @@ test("lists and serves screens through a screens link only when the link stays i
     return typeof data === "object" && data !== null && "screens" in data ? data.screens : undefined;
   };
 
-  expect(await listed()).toEqual([{ path: "screens/home.html", page: "", metadata: { name: "Home", size: {}, diagnostics: [] } }]);
+  expect(await listed()).toEqual([{ path: "screens/home.html", page: "", name: "Home" }]);
   expect((await fetch(`${server.url}screens/home.html`)).status).toBe(200);
 
   await rm(screens);
