@@ -1,10 +1,10 @@
 import { execFile } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { cp, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { expect, test } from "@playwright/test";
-import { snapshotTree } from "./support/designFolder.js";
+import { createDesignFolder, snapshotTree } from "./support/designFolder.js";
 import { runCli, startCli, startStudio } from "./support/studioProcess.js";
 
 // The shipped agent skill must not drift from the product. These tests read the
@@ -70,8 +70,10 @@ test("has discovery frontmatter that Codex and Claude Code accept", async () => 
 test("documents only the delivered command forms, and each one works on the example folder", async () => {
   const commands = documentedCommands(await readSkill());
   const validateCommands = commands.filter((command) => command.startsWith(`${commandPrefix} validate`));
-  const serveCommands = commands.filter((command) => !command.startsWith(`${commandPrefix} validate`));
+  const buildCommands = commands.filter((command) => command.startsWith(`${commandPrefix} build`));
+  const serveCommands = commands.filter((command) => !validateCommands.includes(command) && !buildCommands.includes(command));
   expect(validateCommands.length).toBeGreaterThan(0);
+  expect(buildCommands.length).toBeGreaterThan(0);
   expect(serveCommands.length).toBeGreaterThan(0);
 
   for (const command of commands) {
@@ -88,8 +90,8 @@ test("documents only the delivered command forms, and each one works on the exam
   }
   for (const command of serveCommands) {
     const args = command.slice(commandPrefix.length).trim().split(/\s+/).filter(Boolean);
-    // The serve form: an optional design folder, then an optional --port <number>.
-    expect(args.join(" ")).toMatch(/^(\.design)?( ?--port \d+)?$/);
+    // The serve form: run, an optional design folder, then an optional --port <number>.
+    expect(args.join(" ")).toMatch(/^run( \.design)?( --port \d+)?$/);
     // Use an OS-selected port so documentation checks can run concurrently.
     const portIndex = args.indexOf("--port");
     if (portIndex >= 0) args[portIndex + 1] = "0";
@@ -102,6 +104,24 @@ test("documents only the delivered command forms, and each one works on the exam
     }
   }
   expect(await snapshotTree(exampleDir)).toEqual(before);
+
+  // A build writes into the design folder, so it runs on a copy of the example.
+  for (const command of buildCommands) {
+    const args = command.slice(commandPrefix.length).trim().split(/\s+/);
+    expect(args).toEqual(["build", ".design"]);
+    const copy = await createDesignFolder({});
+    try {
+      await cp(exampleDesignDir, copy.designDir, { recursive: true });
+      const copied = await snapshotTree(copy.designDir);
+      const result = await runCli(args, copy.projectDir);
+      expect(result.exitCode, `${command}\n${result.stdout}${result.stderr}`).toBe(0);
+      const { "index.html": entry, ...rest } = await snapshotTree(copy.designDir);
+      expect(entry).toBeDefined();
+      expect(rest).toEqual(copied);
+    } finally {
+      await copy.dispose();
+    }
+  }
 });
 
 test("shows example snippets exactly as they appear in the example folder", async () => {
