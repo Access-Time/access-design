@@ -43,7 +43,7 @@ export function useCanvas({ screens, viewRequest, panelOpen, onClearFocus }: Can
 
   // Apply each view request once, as soon as every shown screen has its final size.
   // With no shown screens there is nothing to fit, so the request waits. This also
-  // covers the first render, before the snapshot has loaded.
+  // covers the first render, before the screens have loaded.
   const [applyRequest] = useState(createViewRequests);
   useLayoutEffect(() => {
     const next = applyRequest(viewRequest, frameBounds, viewportSize, panelOpen);

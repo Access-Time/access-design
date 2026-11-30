@@ -1,12 +1,9 @@
 import { pageRows } from "./pagesPanelModel";
-import type { DesignFolderSnapshot, ScreenRecord } from "@access-design/shared/snapshot";
-import type { DesignChangeFeed } from "../../lib/designChangeFeed";
+import type { DesignFolderData, ScreenRecord } from "@access-design/shared/snapshot";
 import { LucideIcon } from "../LucideIcon";
-import { useScreenNames } from "./useScreenNames";
 
 interface PagesPanelProps {
-  snapshot: DesignFolderSnapshot;
-  changes: DesignChangeFeed;
+  snapshot: DesignFolderData;
   /** The chosen page path, or `null` for All pages. */
   selectedPage: string | null;
   focusedScreen: string | null;
@@ -18,7 +15,6 @@ interface PagesPanelProps {
 
 export function PagesPanel({
   snapshot,
-  changes,
   selectedPage,
   focusedScreen,
   open,
@@ -26,8 +22,7 @@ export function PagesPanel({
   onSelectPage,
   onFocusScreen,
 }: PagesPanelProps) {
-  const names = useScreenNames(snapshot.screens, changes);
-  const { allPages, entries } = pageRows(snapshot, names);
+  const { allPages, entries } = pageRows(snapshot);
 
   const pageRow = (row: ReturnType<typeof pageRows>["allPages"]) => {
     const { label, page, count, ariaLabel, title, paddingLeft, icon } = row;

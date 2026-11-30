@@ -1,11 +1,7 @@
-import { isInPage, pageName, rootPagePath, screensFolder, readableName } from "@access-design/shared/pages";
-import type { DesignFolderSnapshot } from "@access-design/shared/snapshot";
+import { isInPage, pageName, rootPagePath, screensFolder } from "@access-design/shared/pages";
+import type { DesignFolderData } from "@access-design/shared/snapshot";
 
-export function provisionalScreenName(path: string): string {
-  return readableName((path.split("/").pop() ?? path).replace(/\.html$/i, ""));
-}
-
-export function pageRows(snapshot: DesignFolderSnapshot, names: ReadonlyMap<string, string>) {
+export function pageRows(snapshot: DesignFolderData) {
   const entries = snapshot.pages.map((page) => ({ path: page.path, depth: page.path.split("/").length - 1 }));
   if (snapshot.screens.some((screen) => screen.page === rootPagePath)) entries.push({ path: rootPagePath, depth: 0 });
 
@@ -31,7 +27,7 @@ export function pageRows(snapshot: DesignFolderSnapshot, names: ReadonlyMap<stri
         .filter((screen) => screen.page === entry.path)
         .map((screen) => ({
           screen,
-          name: names.get(screen.path) ?? provisionalScreenName(screen.path),
+          name: screen.metadata.name,
           paddingLeft: 29 + entry.depth * 12,
         })),
     })),

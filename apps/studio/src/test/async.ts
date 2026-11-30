@@ -1,3 +1,4 @@
+import type { DesignFolderData } from "@access-design/shared/snapshot";
 import type { DesignChangeFeed } from "../lib/designChangeFeed";
 import type { DesignChangeSet } from "../lib/designChanges";
 
@@ -8,11 +9,13 @@ export function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-export function changeFeed() {
+/** A feed whose data lists `screens/a.html` by default. */
+export function changeFeed(data: DesignFolderData = { pages: [], screens: [{ path: "screens/a.html", page: "", metadata: { name: "A", size: {}, diagnostics: [] } }] }) {
   const listeners = new Set<(changes: DesignChangeSet) => void>();
   const feed: DesignChangeFeed = {
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     versionOf: () => 0,
+    data: () => data,
   };
   return { feed, emit(changes: DesignChangeSet) { for (const listener of listeners) listener(changes); }, listeners };
 }

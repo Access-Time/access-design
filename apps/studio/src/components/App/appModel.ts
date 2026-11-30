@@ -1,9 +1,9 @@
+import type { EntryDocumentData } from "@access-design/shared/entryDocument";
 import { isInPage } from "@access-design/shared/pages";
-import { designFolderSnapshotPath, type DesignFolderSnapshot, type ScreenRecord } from "@access-design/shared/snapshot";
-import { isDesignFolderSnapshot } from "../../lib/designFolderSnapshot";
-import { staticCanvasData } from "../../lib/staticCanvas";
+import type { ScreenRecord } from "@access-design/shared/snapshot";
+import { readEntryDocumentData } from "../../lib/entryDocumentData";
 import type { CanvasMessage } from "../Canvas";
-import type { StudioState } from "./studioState";
+import { initialStudioState, type StudioState } from "./studioState";
 
 export function shownScreens(state: StudioState): ScreenRecord[] {
   return state.snapshot?.screens.filter((screen) => state.selectedPage === null || isInPage(screen.page, state.selectedPage)) ?? [];
@@ -18,12 +18,18 @@ export function canvasMessage(state: StudioState, shownScreens: readonly ScreenR
   return { title: "No screens on this page.", detail: "Add an HTML file to this folder to see it here." };
 }
 
-export async function loadSnapshot(): Promise<DesignFolderSnapshot> {
-  const data = staticCanvasData();
-  if (data) return data;
-  const response = await fetch(designFolderSnapshotPath.slice(1), { cache: "no-store" });
-  if (!response.ok) throw new Error(`Could not read the design folder: HTTP ${response.status}`);
-  const snapshot: unknown = await response.json();
-  if (!isDesignFolderSnapshot(snapshot)) throw new Error("The local process sent an unexpected design folder snapshot.");
-  return snapshot;
+export interface StudioStart {
+  data: EntryDocumentData;
+  state: StudioState;
+}
+
+/** Studio starts from the data of the entry document. Data that cannot be read shows its error over an empty folder. */
+export function startStudio(page: Document): StudioStart {
+  try {
+    const data = readEntryDocumentData(page);
+    return { data, state: { ...initialStudioState, snapshot: { pages: data.pages, screens: data.screens } } };
+  } catch (error) {
+    const loadError = error instanceof Error ? error.message : String(error);
+    return { data: { pages: [], screens: [] }, state: { ...initialStudioState, loadError } };
+  }
 }

@@ -298,13 +298,16 @@ test("focuses a screen that was hidden by its size after it loads again, not its
   // The hidden screen changes size on disk.
   const foundationsPath = path.join(canvas.folder.designDir, "screens/library/foundations.html");
   const source = await readFile(foundationsPath, "utf8");
-  await writeFile(foundationsPath, source.replace('content="860"', 'content="500"').replace('content="760"', 'content="400"'));
+  const resized = source.replace('content="860"', 'content="500"').replace('content="760"', 'content="400"');
+  await writeFile(foundationsPath, resized.replace("<title>Foundations</title>", "<title>Small foundations</title>"));
+  // The new title shows that the change has reached Studio.
+  await expect(navigationButton(page, "Small foundations")).toBeVisible();
 
-  await navigationButton(page, "Foundations").click();
-  await expect(screenFigure(page, "Foundations").locator("figcaption")).toHaveText("Foundations500 × 400");
+  await navigationButton(page, "Small foundations").click();
+  await expect(screenFigure(page, "Small foundations").locator("figcaption")).toHaveText("Small foundations500 × 400");
   // 500 × 433 with its label fits the 970 × 540 area at 100%; the earlier 860 × 760 would give 68%.
   await expect(zoomLabel(page)).toHaveText("100%");
-  const box = (await figureBoxes(page))["Foundations"]!;
+  const box = (await figureBoxes(page))["Small foundations"]!;
   expect(box.x + box.width / 2).toBeCloseTo(260 + 970 / 2, 3);
 });
 

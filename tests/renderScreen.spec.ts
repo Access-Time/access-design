@@ -133,7 +133,7 @@ test("renders a screen with its title, declared size, linked CSS, local image, a
 
   const image = screen.getByRole("img", { name: "Common Ground mark" });
   await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(30);
-  await expect(screen.locator("main")).toHaveCSS("background-image", /\/design\/images\/mark\.svg/);
+  await expect(screen.locator("main")).toHaveCSS("background-image", /127\.0\.0\.1:\d+\/images\/mark\.svg/);
 
   expect(sample.failedResponses).toEqual([]);
 });
@@ -150,7 +150,7 @@ test("renders the screen like the same file opened directly in the browser", asy
 
   const standalone = await context.newPage();
   await standalone.setViewportSize(sampleScreenSize);
-  await standalone.goto(new URL(`design/${sampleScreenPath}`, sample.studio.url).href);
+  await standalone.goto(new URL(sampleScreenPath, sample.studio.url).href);
   await standalone.evaluate(() => document.fonts.ready);
   await expect.poll(() => standalone.locator("img.mark").evaluate((img: HTMLImageElement) => img.complete)).toBe(true);
   const standaloneProbes = await readProbes(standalone, "html");

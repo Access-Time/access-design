@@ -1,10 +1,11 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { designPathOf, designResourceUrl } from "./designResourceUrl";
-import { stubStaticDocument } from "../test/staticCanvas";
 
 afterEach(() => vi.unstubAllGlobals());
+const stubPage = (url: string): void => { vi.stubGlobal("document", { baseURI: url }); };
+
 test("round trips design paths with spaces, Unicode, hashes and query characters", () => {
-  vi.stubGlobal("window", { location: { href: "http://localhost:3000/studio/" } });
+  stubPage("http://localhost:3000/studio/");
   const path = "screens/café/a #?.html";
   const url = designResourceUrl(path);
   expect(url.hash).toBe(""); expect(url.search).toBe("");
@@ -14,8 +15,8 @@ test("round trips design paths with spaces, Unicode, hashes and query characters
   expect(designPathOf(new URL("%ZZ", designResourceUrl("screens/")))).toBeUndefined();
 });
 
-test("uses the folder of a static entry document as the design folder, at any hosting path", () => {
-  stubStaticDocument("https://example.test/team/designs/index.html");
+test("uses the folder of the entry document as the design folder, at any hosting path", () => {
+  stubPage("https://example.test/team/designs/index.html");
   const url = designResourceUrl("screens/café/a #?.html");
   expect(url.href).toBe("https://example.test/team/designs/screens/caf%C3%A9/a%20%23%3F.html");
   expect(designPathOf(url)).toBe("screens/café/a #?.html");
@@ -34,7 +35,7 @@ test.each([
   ["the domain root", "https://example.test", "https://example.test/"],
   ["the entry document at the domain root", "https://example.test/index.html", "https://example.test/"],
 ])("finds the design folder from %s", (_name, pageUrl, folder) => {
-  stubStaticDocument(pageUrl);
+  stubPage(pageUrl);
   expect(designResourceUrl("screens/home.html").href).toBe(`${folder}screens/home.html`);
   expect(designPathOf(new URL(`${folder}shared/theme.css`))).toBe("shared/theme.css");
 });

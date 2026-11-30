@@ -131,11 +131,8 @@ test("installs Studio, the CLI, the skill, and the documentation from the packag
   for (const expected of [
     "package.json",
     "README.md",
-    "dist/studio/THIRD-PARTY-LICENSES.md",
     "dist/cli/main.js",
     `dist/${entryDocumentWriter}`,
-    "dist/studio/index.html",
-    "dist/studio/static-canvas.html",
     "media/canvas-all-pages.webp",
     "skills/access-design/SKILL.md",
     "skills/access-design/example/.design/screens/sign-in/mobile.html",
@@ -144,6 +141,8 @@ test("installs Studio, the CLI, the skill, and the documentation from the packag
     expect(files, expected).toContain(expected);
   }
   expect(files.filter((file) => /^(docs|src|tests|\.james|node_modules)\//.test(file))).toEqual([]);
+  // Studio ships as the entry document template only, with no separate script or style files.
+  expect(files.filter((file) => file.startsWith("dist/studio/")).sort()).toEqual(["dist/studio/THIRD-PARTY-LICENSES.md", "dist/studio/entry-document.html"]);
   expect(files.filter((file) => file.startsWith("dist/") && !/^dist\/(cli|studio)\//.test(file))).toEqual([]);
 
   // The prebuilt Studio bundles React and Lucide icon shapes. Their notices ship beside it.
@@ -251,7 +250,7 @@ test("serves the design folder from the installed bin, read-only, in the browser
     expect(failed).toEqual([]);
 
     // The local process has no write routes.
-    for (const route of ["", "api/design-folder", "design/screens/sign-in/mobile.html", "design/screens/new.html"]) {
+    for (const route of ["", "index.html", "api/events", "screens/sign-in/mobile.html", "screens/new.html"]) {
       for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
         const response = await fetch(`${studio.url}${route}`, { method, body: method === "DELETE" ? undefined : "<p>changed</p>" });
         expect(response.status, `${method} /${route}`).toBe(405);

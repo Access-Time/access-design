@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
-import { staticCanvasTemplateName } from "@access-design/shared/staticCanvas";
+import { entryDocumentTemplateName } from "@access-design/shared/entryDocument";
 import { inlineEntryDocument } from "./build/inlineEntryDocument";
 
 const noticesFileName = "THIRD-PARTY-LICENSES.md";
@@ -28,13 +28,14 @@ function vendoredNotices(): Plugin {
 }
 
 /**
- * Adds the template of the static entry document: the Studio page with its
- * script and stylesheet inside. Studio served by the CLI and the static entry
- * document run the same bundle; the entry document carries its own data.
+ * Replaces the Studio page, script, and stylesheet with the template of the
+ * entry document: the Studio page with its script and stylesheet inside. The
+ * CLI adds the design folder data to it, for `run` in memory and for `build`
+ * in the design folder. Only the template and the notices remain.
  */
-function staticCanvasTemplate(): Plugin {
+function entryDocumentTemplate(): Plugin {
   return {
-    name: "access-design:static-canvas-template",
+    name: "access-design:entry-document-template",
     apply: "build",
     generateBundle: {
       order: "post",
@@ -46,28 +47,26 @@ function staticCanvasTemplate(): Plugin {
         for (const output of Object.values(bundle)) {
           if (output.type === "chunk") {
             if (output.imports.length > 0 || output.dynamicImports.length > 0) {
-              throw new Error(`The static entry document needs one script, but ${output.fileName} imports other chunks.`);
+              throw new Error(`The entry document needs one script, but ${output.fileName} imports other chunks.`);
             }
             files.set(output.fileName, output.code);
           } else if (output.fileName.endsWith(".css")) {
             files.set(output.fileName, String(output.source));
           }
         }
-        this.emitFile({
-          type: "asset",
-          fileName: staticCanvasTemplateName,
-          source: inlineEntryDocument(String(page.source), files, String(notices.source)),
-        });
+        const template = inlineEntryDocument(String(page.source), files, String(notices.source));
+        for (const fileName of ["index.html", ...files.keys()]) delete bundle[fileName];
+        this.emitFile({ type: "asset", fileName: entryDocumentTemplateName, source: template });
       },
     },
   };
 }
 
-// Studio is built once and served by the local process from dist/studio.
+// Studio is built once into dist/studio. The CLI reads the template from there.
 export default defineConfig({
   root: "src",
   base: "./",
-  plugins: [react(), vendoredNotices(), staticCanvasTemplate()],
+  plugins: [react(), vendoredNotices(), entryDocumentTemplate()],
   build: {
     outDir: "../dist",
     emptyOutDir: true,

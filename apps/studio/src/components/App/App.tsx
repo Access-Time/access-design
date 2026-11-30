@@ -22,7 +22,6 @@ export function App() {
       {snapshot && (
         <PagesPanel
           snapshot={snapshot}
-          changes={feed}
           selectedPage={selectedPage}
           focusedScreen={focusedScreen}
           open={panelOpen}

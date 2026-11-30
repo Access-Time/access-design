@@ -216,6 +216,24 @@ test("keeps old and rejected dependencies until a valid replacement removes obso
   stop();
 });
 
+test("fails a screen that the design folder data does not list", async () => {
+  const load = vi.fn();
+  const frame = watch(load, changeFeed({ pages: [], screens: [] }));
+  await settle();
+  expect(frame.state()).toMatchObject({ status: "failed", message: "screens/a.html is not in the design folder." });
+  expect(load).not.toHaveBeenCalled();
+  frame.stop();
+});
+
+test("prepares the screen with its metadata from the design folder data", async () => {
+  const load = vi.fn().mockResolvedValue(prepared());
+  const metadata = { name: "Listed", size: { width: 390 }, diagnostics: [] };
+  const frame = watch(load, changeFeed({ pages: [], screens: [{ path: "screens/a.html", page: "", metadata }] }));
+  await settle();
+  expect(load).toHaveBeenCalledExactlyOnceWith(expect.any(URL), "screens/a.html", metadata, expect.any(Function));
+  frame.stop();
+});
+
 test("mounts a real screen and reports the size from its authored CSS", async () => {
   serveDesignFiles({
     "screens/a.html": "<!doctype html><html><head><style>html { width: 390px; } body { height: 844px; }</style></head><body><p>Inside</p></body></html>",

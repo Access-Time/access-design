@@ -1,7 +1,7 @@
 import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { expect, test as base, type Locator, type Page, type Request, type Response } from "@playwright/test";
+import { expect, test as base, type Locator, type Page, type Request } from "@playwright/test";
 import { createDesignFolder, snapshotTree, type DesignFiles, type DisposableDesignFolder } from "./support/designFolder.js";
 import { heightTag, screenDiagnostics, screenElement, screenFigure, screenHtml, widthTag } from "./support/screenSources.js";
 import { startCli, startStudio, type RunningStudio } from "./support/studioProcess.js";
@@ -410,16 +410,11 @@ test("keeps pages and screens while a folder cannot be read, then recovers", asy
   // Screen names must load before the folder becomes unreadable.
   await expect(screenRows(page)).toHaveText(["Choose a space", "Foundations"]);
   await expect(page.locator("[data-ad-screen]")).toHaveCount(2);
-  const isFailedRead = (response: Response): boolean =>
-    response.url().endsWith("/api/design-folder") && !response.ok();
-  const failedRead = page.waitForResponse(isFailedRead);
 
   await design.chmod("screens/booking", 0o000);
-  // A later change makes Studio read the folder again while part of it is unreadable.
+  // A later change makes the local process read the folder again while part of it is unreadable.
   await design.write("screens/library/colors.html", mobileScreen("Colors"));
-  await failedRead;
-  // Studio reads again only after it has handled the failed read.
-  await page.waitForResponse(isFailedRead);
+  await expect.poll(() => design.studio.output()).toContain("access-design: could not read the design folder");
 
   await expect(screenRows(page)).toHaveText(["Choose a space", "Foundations"]);
   await expect(screenElement(page, "Choose a space").getByRole("heading")).toBeVisible();

@@ -1,6 +1,5 @@
 import { focusableSelector, makeInteractionsInert } from "./inertInteractions";
 import { designPathOf } from "../lib/designResourceUrl";
-import { loadScreenSource } from "../lib/loadScreenSource";
 import { resolveInlineStyleUrls, resolveReference, resolveSrcset, cssString, type LinkResource } from "./resourceUrls";
 import { installScreenBaseStyles, screenAttribute } from "./screenBaseStyles";
 import {
@@ -46,6 +45,7 @@ export class ScreenLoadError extends Error {
 export async function prepareScreen(
   sourceUrl: URL,
   screenPath: string,
+  metadata: ScreenMetadata,
   versionOf: (path: string) => number = () => 0,
 ): Promise<PreparedScreen> {
   const dependencies = new Set([screenPath]);
@@ -57,11 +57,9 @@ export async function prepareScreen(
     versioned.searchParams.set(versionParameter, String(versionOf(dependency)));
     return versioned.href;
   };
-  let source: Document, metadata: ScreenMetadata, css: ScreenCss;
+  let source: Document, css: ScreenCss;
   try {
-    const loaded = await loadScreenSource(screenPath);
-    metadata = loaded.metadata;
-    source = new DOMParser().parseFromString(loaded.source, "text/html");
+    source = new DOMParser().parseFromString(await loadScreenSource(sourceUrl, screenPath), "text/html");
     css = await collectScreenCss(await readCssSources(source, sourceUrl, link), link);
     sanitizeAndResolve(source, sourceUrl, link);
   } catch (error) {
@@ -95,6 +93,14 @@ export async function prepareScreen(
       };
     },
   };
+}
+
+async function loadScreenSource(url: URL, screenPath: string): Promise<string> {
+  const response = await fetch(url, { cache: "no-store" });
+  if (!response.ok) throw new Error(`Could not load ${screenPath}.`);
+  const text = await response.text();
+  if (text.trim() === "") throw new Error(`${screenPath} is empty. It may still be being written.`);
+  return text;
 }
 
 async function readCssSources(source: Document, sourceUrl: URL, link: LinkResource): Promise<CssSource[]> {

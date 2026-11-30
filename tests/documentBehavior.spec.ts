@@ -88,8 +88,8 @@ test("loads responsive image references relative to each screen", async ({ page 
   try {
     const screen = screenElement(page, "Srcset");
     for (const [selector, file] of [
-      ["img.density", "/design/shared/images/mark.svg"],
-      ["img.picture", "/design/shared/images/wide.svg"],
+      ["img.density", "/shared/images/mark.svg"],
+      ["img.picture", "/shared/images/wide.svg"],
     ] as const) {
       const image = screen.locator(selector);
       await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)).toBe(true);

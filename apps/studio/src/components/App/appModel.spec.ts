@@ -1,13 +1,13 @@
-import { afterEach, expect, test, vi } from "vitest";
-import { canvasMessage, loadSnapshot, shownScreens } from "./appModel";
+import { expect, test } from "vitest";
+import { canvasMessage, shownScreens, startStudio } from "./appModel";
 import { initialStudioState } from "./studioState";
-import { staticData, stubStaticDocument } from "../../test/staticCanvas";
+import { entryData, entryPage } from "../../test/entryDocument";
 
-afterEach(() => vi.unstubAllGlobals());
+const metadata = { name: "Screen", size: {}, diagnostics: [] };
 const snapshot = { pages: [{ path: "booking" }], screens: [
-  { path: "screens/booking/a.html", page: "booking" },
-  { path: "screens/booking/mobile/b.html", page: "booking/mobile" },
-  { path: "screens/booking-flow/c.html", page: "booking-flow" },
+  { path: "screens/booking/a.html", page: "booking", metadata },
+  { path: "screens/booking/mobile/b.html", page: "booking/mobile", metadata },
+  { path: "screens/booking-flow/c.html", page: "booking-flow", metadata },
 ] };
 
 test("filters descendants without matching sibling prefixes", () => {
@@ -24,29 +24,15 @@ test("distinguishes loading, initial failure, empty design folder, and empty pag
   expect(canvasMessage({ ...initialStudioState, snapshot }, snapshot.screens)).toBeUndefined();
 });
 
-test("loads a validated snapshot without caching", async () => {
-  const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => snapshot });
-  vi.stubGlobal("fetch", fetcher);
-  expect(await loadSnapshot()).toEqual(snapshot);
-  expect(fetcher).toHaveBeenCalledWith(expect.any(String), { cache: "no-store" });
+test("starts from the data of the entry document", () => {
+  const live = { ...entryData, live: { instanceId: "a", revision: 2 } };
+  const start = startStudio(entryPage(JSON.stringify(live)));
+  expect(start.data).toEqual(live);
+  expect(start.state).toEqual({ ...initialStudioState, snapshot: entryData });
 });
 
-test.each([null, {}, { pages: [null], screens: [] }, { pages: [], screens: [{ path: "a" }] }])("rejects invalid snapshot %j", async (data) => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => data }));
-  await expect(loadSnapshot()).rejects.toThrow("unexpected design folder snapshot");
-});
-
-test("reports HTTP and transport failures", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 403 }));
-  await expect(loadSnapshot()).rejects.toThrow("HTTP 403");
-  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
-  await expect(loadSnapshot()).rejects.toThrow("offline");
-});
-
-test("loads the snapshot of a static entry document without a request", async () => {
-  stubStaticDocument("http://example.test/designs/");
-  const fetcher = vi.fn();
-  vi.stubGlobal("fetch", fetcher);
-  expect(await loadSnapshot()).toEqual(staticData);
-  expect(fetcher).not.toHaveBeenCalled();
+test("shows an error over an empty folder when the entry document has no valid data", () => {
+  const start = startStudio(entryPage(null));
+  expect(start.data).toEqual({ pages: [], screens: [] });
+  expect(canvasMessage(start.state, [])).toEqual({ title: expect.stringContaining("Run access-design build again"), alert: true });
 });

@@ -95,8 +95,8 @@ test(`follows changes in a folder of ${screenCount} screens and records timings`
       };
     });
     const zoom = await page.locator(".zoom-label").textContent();
-    const fontRequests = requests.get("/design/shared/fonts/display.woff2") ?? 0;
-    const imageRequests = [...requests].filter(([key]) => key.startsWith("/design/shared/images/")).reduce((n, [, c]) => n + c, 0);
+    const fontRequests = requests.get("/shared/fonts/display.woff2") ?? 0;
+    const imageRequests = [...requests].filter(([key]) => key.startsWith("/shared/images/")).reduce((n, [, c]) => n + c, 0);
 
     // Edit one screen in the middle of the folder.
     const middle = Math.floor(screenCount / 2);

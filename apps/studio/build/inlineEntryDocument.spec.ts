@@ -36,7 +36,7 @@ test("rejects a referenced file that the bundle does not contain", () => {
   expect(() => inlineEntryDocument(page, new Map([["assets/index-1.js", ""]]), "")).toThrow("assets/index-2.css");
 });
 
-test("rejects other references to local files, which a static entry document cannot carry", () => {
+test("rejects other references to local files, which an entry document cannot carry", () => {
   const withIcon = page.replace("</head>", `<link rel="icon" href="./assets/icon.svg"></head>`);
   expect(() => inlineEntryDocument(withIcon, files, "")).toThrow("./assets/icon.svg");
 });

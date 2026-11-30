@@ -1,21 +1,17 @@
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import type { ScreenRecord } from "@access-design/shared/snapshot";
 import { useDesignChanges } from "../../hooks/useDesignChanges";
-import { initialStudioState, studioReducer } from "./studioState";
-import { shownScreens, canvasMessage, loadSnapshot } from "./appModel";
-import { watchSnapshot } from "./watchSnapshot";
+import { studioReducer } from "./studioState";
+import { shownScreens, canvasMessage, startStudio } from "./appModel";
 import { escapeClearsFocus } from "./escapeKey";
 
 export function useApp() {
-  const [state, dispatch] = useReducer(studioReducer, initialStudioState);
+  const [start] = useState(() => startStudio(document));
+  const [state, dispatch] = useReducer(studioReducer, start.state);
   const [panelOpen, setPanelOpen] = useState(true);
-  const { connected, feed } = useDesignChanges();
+  const feed = useDesignChanges(start.data);
 
-  // Read the folder only once the change stream is open, so no change is missed.
-  useEffect(() => {
-    if (!connected) return;
-    return watchSnapshot(feed, dispatch, loadSnapshot);
-  }, [connected, feed]);
+  useEffect(() => feed.subscribe(() => dispatch({ type: "snapshotLoaded", snapshot: feed.data() })), [feed]);
 
   const { snapshot, selectedPage, focusedScreen, viewRequest } = state;
   const screens = useMemo(() => shownScreens(state), [snapshot, selectedPage]);
