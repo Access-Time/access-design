@@ -3,7 +3,9 @@ import { designPathOf } from "../lib/designResourceUrl";
 import { resolveInlineStyleUrls, resolveReference, resolveSrcset, cssString, type LinkResource } from "./resourceUrls";
 import { installScreenBaseStyles, screenAttribute } from "./screenBaseStyles";
 import {
+  readScreenMetadata,
   type PartialScreenSize,
+  type ScreenHead,
   type ScreenMetadata,
 } from "@access-design/shared/screenMetadata";
 import { removedElementNames } from "@access-design/shared/removedElements";
@@ -40,12 +42,13 @@ export class ScreenLoadError extends Error {
 
 /**
  * Use real DOM instead of an iframe so hit testing and feedback tools reach internal elements.
+ * The metadata comes from the same source that is rendered, so a screen that
+ * changes during a save never shows one version at the size of another.
  * Rejects with a `ScreenLoadError`.
  */
 export async function prepareScreen(
   sourceUrl: URL,
   screenPath: string,
-  metadata: ScreenMetadata,
   versionOf: (path: string) => number = () => 0,
 ): Promise<PreparedScreen> {
   const dependencies = new Set([screenPath]);
@@ -57,9 +60,10 @@ export async function prepareScreen(
     versioned.searchParams.set(versionParameter, String(versionOf(dependency)));
     return versioned.href;
   };
-  let source: Document, css: ScreenCss;
+  let source: Document, metadata: ScreenMetadata, css: ScreenCss;
   try {
     source = new DOMParser().parseFromString(await loadScreenSource(sourceUrl, screenPath), "text/html");
+    metadata = readScreenMetadata(readScreenHead(source), screenPath.slice(screenPath.lastIndexOf("/") + 1));
     css = await collectScreenCss(await readCssSources(source, sourceUrl, link), link);
     sanitizeAndResolve(source, sourceUrl, link);
   } catch (error) {
@@ -93,6 +97,17 @@ export async function prepareScreen(
       };
     },
   };
+}
+
+/**
+ * The title and metadata tags as the CLI reads them: HTML elements only, and
+ * not inside `<template>` content.
+ */
+function readScreenHead(source: Document): ScreenHead {
+  const meta = Array.from(source.getElementsByTagName("meta"))
+    .filter((element) => element instanceof HTMLMetaElement && element.hasAttribute("name"))
+    .map((element) => ({ name: element.getAttribute("name") ?? "", content: element.getAttribute("content") }));
+  return { title: source.title, meta };
 }
 
 async function loadScreenSource(url: URL, screenPath: string): Promise<string> {

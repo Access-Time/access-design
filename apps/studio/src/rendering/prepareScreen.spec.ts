@@ -13,7 +13,6 @@ afterEach(() => {
 });
 
 const href = (path: string) => designResourceUrl(path).href;
-const metadata = { name: "Home", size: { width: 390 }, diagnostics: [] };
 
 function find(root: ParentNode, selector: string): Element {
   const element = root.querySelector(selector);
@@ -23,7 +22,7 @@ function find(root: ParentNode, selector: string): Element {
 
 async function mountScreen(files: Record<string, DesignFile>, path = "screens/home.html", versionOf?: (path: string) => number) {
   const served = serveDesignFiles(files);
-  const prepared = await prepareScreen(designResourceUrl(path), path, metadata, versionOf);
+  const prepared = await prepareScreen(designResourceUrl(path), path, versionOf);
   const host = document.createElement("div");
   document.body.append(host);
   const mounted = prepared.mount(host);
@@ -108,11 +107,20 @@ test("loads a screen whose url() values hold out-of-range CSS escapes", async ()
   expect(screen.querySelector("#banner")?.getAttribute("style")).toBe(`background: url("${href("assets/banner\uFFFD.png")}?ad-v=0")`);
 });
 
-test("passes the screen metadata through", async () => {
-  const files = { "screens/home.html": "<p>Home</p>" };
-  serveDesignFiles(files);
-  const prepared = await prepareScreen(designResourceUrl("screens/home.html"), "screens/home.html", metadata);
-  expect(prepared).toMatchObject(metadata);
+test("reads the name, size, and metadata diagnostics from the source that it renders", async () => {
+  serveDesignFiles({
+    "screens/sized.html": `<title> Small\n foundations </title><meta name=" Access-Design-Width " content="500">
+      <meta name="access-design-height" content="400"><template><meta name="access-design-width" content="1"></template>`,
+    "screens/booking-flow_start.html": '<svg><title>Icon</title></svg><meta name="access-design-height" content="tall"><p>Start</p>',
+  });
+  const prepare = (path: string) => prepareScreen(designResourceUrl(path), path);
+  expect(await prepare("screens/sized.html")).toMatchObject({ name: "Small foundations", size: { width: 500, height: 400 }, diagnostics: [] });
+  // Without an HTML title, the name comes from the file name. A title inside SVG does not count.
+  expect(await prepare("screens/booking-flow_start.html")).toMatchObject({
+    name: "Booking flow start",
+    size: {},
+    diagnostics: [{ code: "invalid-dimension-metadata", axis: "height", values: ["tall"] }],
+  });
 });
 
 test("rejects when the screen is missing, empty, or cannot be read, or one of its stylesheets cannot be read", async () => {
@@ -122,7 +130,7 @@ test("rejects when the screen is missing, empty, or cannot be read, or one of it
     "screens/home.html": '<link rel="stylesheet" href="theme.css">',
     "screens/theme.css": { status: 500 },
   });
-  const prepare = (path: string) => prepareScreen(designResourceUrl(path), path, metadata);
+  const prepare = (path: string) => prepareScreen(designResourceUrl(path), path);
   await expect(prepare("screens/locked.html")).rejects.toThrow("Could not load screens/locked.html.");
   await expect(prepare("screens/missing.html")).rejects.toThrow("Could not load screens/missing.html.");
   await expect(prepare("screens/empty.html")).rejects.toThrow("screens/empty.html is empty. It may still be being written.");
@@ -139,7 +147,7 @@ test("a rejection carries the design files found before the failure", async () =
     "shared/later.css": "p { margin: 0; }",
   });
   const failure = async (path: string) => {
-    const error: unknown = await prepareScreen(designResourceUrl(path), path, metadata).catch((reason: unknown) => reason);
+    const error: unknown = await prepareScreen(designResourceUrl(path), path).catch((reason: unknown) => reason);
     if (!(error instanceof ScreenLoadError)) throw new Error("prepareScreen did not reject with a ScreenLoadError.");
     return error;
   };

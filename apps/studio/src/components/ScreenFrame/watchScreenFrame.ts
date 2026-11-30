@@ -120,11 +120,7 @@ export function watchScreenFrame(
   onState(loadingFrame);
   const read = followRead(changes, {
     watch: [path],
-    load: () => {
-      const screen = changes.data().screens.find((record) => record.path === path);
-      if (!screen) return Promise.reject(new Error(`${path} is not in the design folder.`));
-      return prepare(designResourceUrl(path), path, screen.metadata, changes.versionOf);
-    },
+    load: () => prepare(designResourceUrl(path), path, changes.versionOf),
     loaded(screen, watched) {
       version = acceptVersion(version, screen);
       publish();
