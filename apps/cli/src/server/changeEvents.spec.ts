@@ -174,15 +174,17 @@ test("reads the data again for a page folder whose name looks like a resource fi
   const reader = await open();
   const start = await readChange(reader);
 
-  // An empty page folder named like a file, and a moved one that no longer exists.
+  // An empty page folder named like a file.
   await mkdir(path.join(dir, "screens/Next.js"));
-  watcher.changed(["screens/Next.js", "screens/app.json"]);
-  expect(await readChange(reader)).toEqual({
-    ...start,
-    revision: 1,
-    pages: [{ path: "Next.js" }],
-    paths: ["screens/Next.js", "screens/app.json"],
-  });
+  watcher.changed(["screens/Next.js"]);
+  const created = { ...start, revision: 1, pages: [{ path: "Next.js" }] };
+  expect(await readChange(reader)).toEqual({ ...created, paths: ["screens/Next.js"] });
+
+  // A path that no longer exists may have been such a folder, so it is read again too.
+  const readsBefore = reads.count;
+  watcher.changed(["screens/app.json"]);
+  expect(await readChange(reader)).toEqual({ ...created, revision: 2, paths: ["screens/app.json"] });
+  expect(reads.count).toBe(readsBefore + 1);
 });
 
 test("sends a resource change at once with the current data, without reading the screens again", async ({ onTestFinished }) => {
