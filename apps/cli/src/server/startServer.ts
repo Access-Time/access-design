@@ -1,3 +1,4 @@
+import type { BigIntStats } from "node:fs";
 import { open, realpath, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { connect } from "node:net";
@@ -135,7 +136,7 @@ async function handleRequest(
     return;
   }
 
-  await sendFile(request, response, requested === undefined ? undefined : await resolveFile(designDir, requested));
+  await sendFile(request, response, designDir, requested);
 }
 
 /**
@@ -156,28 +157,38 @@ function parseRequestPath(requestUrl: string): string | undefined {
   }
 }
 
-async function sendFile(request: IncomingMessage, response: ServerResponse, filePath: string | undefined): Promise<void> {
-  if (filePath === undefined) {
+async function sendFile(request: IncomingMessage, response: ServerResponse, root: string, candidate: string | undefined): Promise<void> {
+  const file = candidate === undefined ? undefined : await resolveFile(root, candidate);
+  if (candidate === undefined || file === undefined) {
     sendText(response, 404, "Not found.");
     return;
   }
   // Open before the headers, so a file that cannot be read gives an error
   // status instead of a broken 200 response.
-  const handle = await open(filePath, "r");
+  const handle = await open(file.path, "r");
   try {
-    const info = await handle.stat();
+    const info = await handle.stat({ bigint: true });
+    // A folder on the path can become a link that leaves root between the
+    // check and the open. Serve the file only if a check after the open still
+    // names the same file inside root.
+    const named = await resolveFile(root, candidate);
+    if (named === undefined || !isSameFile(named.info, info)) {
+      sendText(response, 404, "Not found.");
+      return;
+    }
+    const size = Number(info.size);
     response.writeHead(200, {
-      "Content-Type": contentTypeFor(filePath),
-      "Content-Length": info.size,
+      "Content-Type": contentTypeFor(file.path),
+      "Content-Length": size,
       // Design files change while people review them. Never show stale bytes.
       "Cache-Control": "no-store",
     });
-    if (request.method === "HEAD" || info.size === 0) {
+    if (request.method === "HEAD" || size === 0) {
       response.end();
       return;
     }
     // Send exactly the announced length, even if the file grows during the read.
-    await pipeline(handle.createReadStream({ autoClose: false, start: 0, end: info.size - 1 }), response);
+    await pipeline(handle.createReadStream({ autoClose: false, start: 0, end: size - 1 }), response);
   } finally {
     await handle.close();
   }
@@ -197,16 +208,21 @@ function designFolderPath(root: string, encodedPath: string): string | undefined
 }
 
 /** Rejects folders, missing files, and symlinks that leave root. */
-async function resolveFile(root: string, candidate: string): Promise<string | undefined> {
+async function resolveFile(root: string, candidate: string): Promise<{ path: string; info: BigIntStats } | undefined> {
   try {
     const resolved = await realpath(candidate);
     if (!isInsideFolder(root, resolved)) return undefined;
     // The root itself counts as inside, and this check rejects it as a folder.
-    return (await stat(resolved)).isFile() ? resolved : undefined;
+    const info = await stat(resolved, { bigint: true });
+    return info.isFile() ? { path: resolved, info } : undefined;
   } catch (error) {
     if (isMissingPath(error)) return undefined;
     throw error;
   }
+}
+
+function isSameFile(a: BigIntStats, b: BigIntStats): boolean {
+  return a.dev === b.dev && a.ino === b.ino;
 }
 
 function sendText(response: ServerResponse, status: number, text: string): void {

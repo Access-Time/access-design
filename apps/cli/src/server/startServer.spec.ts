@@ -1,4 +1,4 @@
-import { chmod, mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, mkdir, rename, rm, symlink, writeFile, type FileHandle } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -14,6 +14,31 @@ vi.mock("./changeEvents.js", async (importOriginal) => {
     startChangeEvents: async (designDir: string) => {
       await firstRead.held;
       return actual.startChangeEvents(designDir);
+    },
+  };
+});
+
+/**
+ * Runs `before` and `after` around the next open of a path that ends with
+ * `suffix`, and keeps the handle that it opens.
+ */
+const opening = vi.hoisted(() => ({
+  next: undefined as { suffix: string; before(): Promise<void>; after(): Promise<void> } | undefined,
+  handles: [] as FileHandle[],
+}));
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs/promises")>();
+  return {
+    ...actual,
+    open: async (...args: Parameters<typeof actual.open>) => {
+      const hook = opening.next;
+      if (!hook || !String(args[0]).endsWith(hook.suffix)) return actual.open(...args);
+      opening.next = undefined;
+      await hook.before();
+      const handle = await actual.open(...args);
+      opening.handles.push(handle);
+      await hook.after();
+      return handle;
     },
   };
 });
@@ -94,6 +119,48 @@ test("serves design files at the root, preserves bytes, and rejects escaping lin
   for (const file of ["escape.bin", "%2e%2e%2f", "%2e%2e%2foutside.bin", absolute, "%ZZ", "%00", "folder", "missing.bin"]) {
     expect((await fetch(`${server.url}${file}`)).status, file).toBe(404);
   }
+});
+
+test("refuses a file when a folder on its path becomes a link that leaves the design folder before the file opens", async ({ onTestFinished }) => {
+  const { dir, designDir } = await folder(onTestFinished, "access-design-swap-");
+  await mkdir(path.join(designDir, "screens/page"), { recursive: true });
+  await mkdir(path.join(dir, "outside"));
+  await writeFile(path.join(designDir, "screens/page/a.html"), "public");
+  await writeFile(path.join(dir, "outside/a.html"), "private");
+  const server = await startServer({ designDir, template, port: 0 });
+  onTestFinished(() => server.close());
+  const page = path.join(designDir, "screens/page");
+  const swapOut = async (): Promise<void> => {
+    await rename(page, `${page}-real`);
+    await symlink(path.join(dir, "outside"), page);
+  };
+  const swapBack = async (): Promise<void> => {
+    await rm(page);
+    await rename(`${page}-real`, page);
+  };
+  const suffix = path.join("screens", "page", "a.html");
+
+  // The link stays while the file is sent.
+  opening.next = { suffix, before: swapOut, after: async () => {} };
+  const kept = await fetch(`${server.url}screens/page/a.html`);
+  expect(kept.status).toBe(404);
+  expect(await kept.text()).not.toContain("private");
+  await swapBack();
+
+  // The folder is back before the check after the open, so only the file identity tells.
+  for (const method of ["GET", "HEAD"]) {
+    opening.next = { suffix, before: swapOut, after: swapBack };
+    const restored = await fetch(`${server.url}screens/page/a.html`, { method });
+    expect(restored.status, method).toBe(404);
+    expect(await restored.text()).not.toContain("private");
+  }
+  expect(opening.handles).toHaveLength(3);
+  // A closed handle has no file descriptor.
+  for (const handle of opening.handles) expect(handle.fd).toBe(-1);
+
+  const unchanged = await fetch(`${server.url}screens/page/a.html`);
+  expect(unchanged.status).toBe(200);
+  expect(await unchanged.text()).toBe("public");
 });
 
 test("lists and serves screens through a screens link only when the link stays inside the design folder", async ({ onTestFinished }) => {
