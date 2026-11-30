@@ -419,6 +419,11 @@ test("keeps pages and screens while a folder cannot be read, then recovers", asy
   await expect(screenRows(page)).toHaveText(["Choose a space", "Foundations"]);
   await expect(screenElement(page, "Choose a space").getByRole("heading")).toBeVisible();
 
+  // An edit to a screen in a folder that can be read still shows.
+  await design.write("screens/library/foundations.html", mobileScreen("Foundations", "<h1>Updated foundations</h1>"));
+  await expect(screenElement(page, "Foundations").getByRole("heading")).toHaveText("Updated foundations");
+  await expect(screenRows(page)).toHaveText(["Choose a space", "Foundations"]);
+
   await design.chmod("screens/booking", 0o755);
 
   await expect(screenRows(page)).toHaveText(["Choose a space", "Colors", "Foundations"]);

@@ -150,18 +150,19 @@ test.skipIf(process.getuid?.() === 0)(
     await chmod(path.join(dir, "screens/booking"), 0o000);
     onTestFinished(() => chmod(path.join(dir, "screens/booking"), 0o755));
     watcher.changed(["screens/booking"]);
+    expect(await readChange(reader)).toEqual({ ...before, revision: 1, paths: ["screens/booking"] });
     await write(dir, "screens/b.html", "<title>B</title>");
     watcher.changed(["screens/b.html"]);
-    await vi.waitFor(() => expect(stderr).toHaveBeenCalled());
+    expect(await readChange(reader)).toEqual({ ...before, revision: 2, paths: ["screens/b.html"] });
     // A second failed read, a second later, is not reported again.
     await new Promise((resolve) => setTimeout(resolve, 1_200));
     expect(stderr).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^access-design: could not read the design folder: .*EACCES/));
-    expect(events.current()).toEqual(before);
+    expect(events.current()).toEqual({ ...before, revision: 2 });
 
     // Restoring access gives no file event. The next timed read finds it.
     await chmod(path.join(dir, "screens/booking"), 0o755);
     const after = await readChange(reader);
-    expect(after).toMatchObject({ revision: 1, paths: ["screens/booking", "screens/b.html"] });
+    expect(after).toMatchObject({ revision: 3, paths: ["screens/booking", "screens/b.html"] });
     expect(after.screens).toEqual([screen("screens/b.html", "", "B"), screen("screens/booking/a.html", "booking", "A")]);
   },
   10_000,
@@ -244,6 +245,61 @@ test.skipIf(process.getuid?.() === 0)(
     const recovered = { instanceId: failed.instanceId, revision: 1, pages: [], screens: [screen("screens/a.html", "", "A")] };
     expect(await readChange(reader)).toEqual({ ...recovered, paths: null });
     expect(events.current()).toEqual(recovered);
+  },
+  10_000,
+);
+
+test.skipIf(process.getuid?.() === 0)(
+  "sends an edit at once with the last data while another folder cannot be read, and sends it once",
+  async ({ onTestFinished }) => {
+    const dir = await designFolder(onTestFinished, {
+      "screens/booking/a.html": "<title>A</title>",
+      "screens/library/b.html": "<title>B</title>",
+    });
+    const events = await startChangeEvents(dir);
+    const { open } = await serveEvents(events, onTestFinished);
+    const reader = await open();
+    const before = await readChange(reader);
+    const stderr = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await chmod(path.join(dir, "screens/booking"), 0o000);
+    onTestFinished(() => chmod(path.join(dir, "screens/booking"), 0o755));
+    await write(dir, "screens/library/b.html", "<title>Changed</title>");
+    watcher.changed(["screens/library/b.html"]);
+    // The read fails, so the last data goes with the changed path, and the frame reloads.
+    expect(await readChange(reader)).toEqual({ ...before, revision: 1, paths: ["screens/library/b.html"] });
+    expect(stderr).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^access-design: could not read the design folder: .*EACCES/));
+
+    // The timed reads that fail again send nothing. The next message is the new data.
+    await new Promise((resolve) => setTimeout(resolve, 1_200));
+    await chmod(path.join(dir, "screens/booking"), 0o755);
+    expect(await readChange(reader)).toEqual({
+      ...before,
+      revision: 2,
+      screens: [screen("screens/booking/a.html", "booking", "A"), screen("screens/library/b.html", "library", "Changed")],
+      paths: ["screens/library/b.html"],
+    });
+  },
+  10_000,
+);
+
+test.skipIf(process.getuid?.() === 0)(
+  "sends an unknown change at once with the last data while the folder cannot be read",
+  async ({ onTestFinished }) => {
+    const dir = await designFolder(onTestFinished, { "screens/booking/a.html": "<title>A</title>" });
+    const events = await startChangeEvents(dir);
+    const { open } = await serveEvents(events, onTestFinished);
+    const reader = await open();
+    const before = await readChange(reader);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await chmod(path.join(dir, "screens/booking"), 0o000);
+    onTestFinished(() => chmod(path.join(dir, "screens/booking"), 0o755));
+    watcher.changed(undefined);
+    expect(await readChange(reader)).toEqual({ ...before, revision: 1, paths: null });
+
+    await chmod(path.join(dir, "screens/booking"), 0o755);
+    expect(await readChange(reader)).toEqual({ ...before, revision: 2, paths: null });
   },
   10_000,
 );
