@@ -1,11 +1,12 @@
 import { screenSourcePath } from "@access-design/shared/snapshot";
 import type { ScreenSource } from "@access-design/shared/screenSource";
 import type { ScreenMetadataDiagnostic } from "@access-design/shared/screenMetadata";
+import { fetchWithRetry } from "./fetchWithRetry";
 
 export async function loadScreenSource(path: string): Promise<ScreenSource> {
   const url = new URL(screenSourcePath, window.location.href);
   url.searchParams.set("path", path);
-  const response = await fetch(url, { cache: "no-store" });
+  const response = await fetchWithRetry(url, { cache: "no-store" });
   if (!response.ok) throw new Error(`Could not load ${path}.`);
   const data: unknown = await response.json();
   if (!isScreenSource(data)) throw new Error("The local process sent an unexpected screen source.");

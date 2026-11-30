@@ -1,7 +1,7 @@
 import { comparePaths, rootPagePath } from "@access-design/shared/pages";
 import type { ScreenRecord } from "@access-design/shared/snapshot";
 
-export const placementSpacing = { originX: 40, originY: 70, gap: 90, labelOffset: 38 } as const;
+export const placementSpacing = { originX: 40, originY: 70, gap: 90 } as const;
 
 export interface PlacedScreen {
   screen: ScreenRecord;
@@ -14,8 +14,6 @@ export interface PlacedScreen {
 
 export interface PlacedGroup {
   page: string;
-  labelX: number;
-  labelY: number;
   screens: PlacedScreen[];
 }
 
@@ -29,10 +27,10 @@ export function placeScreens(screens: readonly ScreenRecord[], widthOf: (screen:
   }
   const pages = [...byPage.keys()].sort(comparePagesRootLast);
 
-  const { originX, originY, gap, labelOffset } = placementSpacing;
+  const { originX, originY, gap } = placementSpacing;
   let x = originX;
   return pages.map((page) => {
-    const group: PlacedGroup = { page, labelX: x, labelY: originY - labelOffset, screens: [] };
+    const group: PlacedGroup = { page, screens: [] };
     for (const screen of byPage.get(page) ?? []) {
       const width = widthOf(screen);
       group.screens.push({ screen, x, y: originY, width });

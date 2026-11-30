@@ -89,6 +89,14 @@ test("tracks every loaded design file, versions its URL, and leaves navigation a
   expect(screen.querySelector("#remote")?.getAttribute("src")).toBe("https://example.com/remote.png");
 });
 
+test("reads linked and imported stylesheets through the given reader, at their versioned URLs", async () => {
+  serveDesignFiles({ "screens/home.html": '<link rel="stylesheet" href="../shared/theme.css">' });
+  const styles: Record<string, string> = { "/design/shared/theme.css": '@import url("fonts.css"); p { color: red; }', "/design/shared/fonts.css": "p { margin: 0; }" };
+  const read = vi.fn(async (url: URL) => styles[url.pathname]);
+  await prepareScreen(designResourceUrl("screens/home.html"), "screens/home.html", () => 2, read);
+  expect(read.mock.calls.map(([url]) => url.href)).toEqual([`${href("shared/theme.css")}?ad-v=2`, `${href("shared/fonts.css")}?ad-v=2`]);
+});
+
 test("reads stylesheet links whose link type has any letter case and skips disabled links", async () => {
   const { served } = await mountScreen({
     "screens/home.html": '<link rel="StyleSheet" href="cased.css"><link rel="stylesheet" disabled href="disabled.css">',

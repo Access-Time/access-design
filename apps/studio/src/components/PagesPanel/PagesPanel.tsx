@@ -1,4 +1,4 @@
-import { pageRows } from "./pagesPanelModel";
+import { pageRows, type PageEntry } from "./pagesPanelModel";
 import type { DesignFolderSnapshot, ScreenRecord } from "@access-design/shared/snapshot";
 import type { DesignChangeFeed } from "../../lib/designChangeFeed";
 import { LucideIcon } from "../LucideIcon";
@@ -7,12 +7,12 @@ import { useScreenNames } from "./useScreenNames";
 interface PagesPanelProps {
   snapshot: DesignFolderSnapshot;
   changes: DesignChangeFeed;
-  /** The chosen page path, or `null` for All pages. */
+  /** The shown page path, or `null` when there is none. */
   selectedPage: string | null;
   focusedScreen: string | null;
   open: boolean;
   onToggle(): void;
-  onSelectPage(page: string | null): void;
+  onSelectPage(page: string): void;
   onFocusScreen(screen: ScreenRecord): void;
 }
 
@@ -27,10 +27,10 @@ export function PagesPanel({
   onFocusScreen,
 }: PagesPanelProps) {
   const names = useScreenNames(snapshot.screens, changes);
-  const { allPages, entries } = pageRows(snapshot, names);
+  const entries = pageRows(snapshot, names);
 
-  const pageRow = (row: ReturnType<typeof pageRows>["allPages"]) => {
-    const { label, page, count, ariaLabel, title, paddingLeft, icon } = row;
+  const pageRow = (row: PageEntry["row"]) => {
+    const { label, page, count, ariaLabel, title, paddingLeft } = row;
     return (
       <button
         type="button"
@@ -42,7 +42,7 @@ export function PagesPanel({
         onClick={() => onSelectPage(page)}
       >
         <span className="folder-icon">
-          <LucideIcon name={icon} />
+          <LucideIcon name="folder" />
         </span>
         <span className="row-name">{label}</span>
         <span className="count">{count}</span>
@@ -64,7 +64,6 @@ export function PagesPanel({
         <strong>Pages</strong>
       </div>
       <nav className="page-list" aria-label="Folder pages">
-        {pageRow(allPages)}
         {entries.map((entry) => (
           <div key={entry.row.page} className="page-entry">
             {pageRow(entry.row)}

@@ -49,11 +49,11 @@ test(`lists, fits, and follows an edit in a folder of ${screenCount} screens`, a
   try {
     await page.goto(studio.url);
 
-    // Listing: two page folders of 15 and 5 screens, in path order.
+    // Listing: the parent page, then two page folders of 15 and 5 screens, in path order.
     await expect(page.locator("[data-ad-screen]")).toHaveCount(screenCount);
     await expect
       .poll(() => navigation.locator("button.folder-row").evaluateAll((rows) => rows.map((row) => row.getAttribute("aria-label"))))
-      .toEqual(["All pages, 20 screens", "Area 000, 15 screens", "Area 001, 5 screens"]);
+      .toEqual(["Project, 20 screens", "Area 000, 15 screens", "Area 001, 5 screens"]);
     await expect(navigation.locator("button.screen-row")).toHaveText(
       Array.from({ length: screenCount }, (_, index) => `Screen ${index}`),
     );

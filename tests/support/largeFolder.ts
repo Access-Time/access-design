@@ -7,6 +7,9 @@ const require = createRequire(import.meta.url);
 /** Screens per page folder in the larger-folder fixture. */
 export const screensPerPage = 15;
 
+/** The page that holds every page folder, so Studio shows all screens on the page it opens. */
+export const parentPage = "project";
+
 /** The five ways a fixture screen gets its size, in turn. */
 const sizeKinds = [
   { kind: "mobile metadata", meta: { width: 390, height: 844 } },
@@ -37,8 +40,8 @@ export interface LargeFolder {
 }
 
 /**
- * Builds a representative larger design folder: page folders (every fourth one
- * nested in the one before), each with `screensPerPage` screens. Every screen
+ * Builds a representative larger design folder: page folders in `parentPage`
+ * (every fourth one nested in the one before), each with `screensPerPage` screens. Every screen
  * links a shared stylesheet that imports a token sheet with a local font, shows
  * four of eight shared SVG images, and has about 70 elements. Sizes cycle
  * through metadata, CSS, and fallback sizes.
@@ -55,7 +58,7 @@ export async function largeDesignFolder(screenCount: number): Promise<LargeFolde
   const pagePaths: string[] = [];
   for (let page = 0; page < pageCount; page += 1) {
     const name = `area-${String(page).padStart(3, "0")}`;
-    pagePaths.push(page % 4 === 3 && pagePaths.length > 0 ? `${pagePaths[pagePaths.length - 1]}/${name}` : name);
+    pagePaths.push(page % 4 === 3 && pagePaths.length > 0 ? `${pagePaths[pagePaths.length - 1]}/${name}` : `${parentPage}/${name}`);
   }
 
   const screenPaths: string[] = [];
@@ -80,7 +83,7 @@ export async function largeDesignFolder(screenCount: number): Promise<LargeFolde
     description: {
       screens: screenCount,
       pages: pageCount,
-      nestedPages: pagePaths.filter((pagePath) => pagePath.includes("/")).length,
+      nestedPages: pagePaths.filter((pagePath) => pagePath.split("/").length > 2).length,
       sizeKinds: sizeKinds.map((size) => size.kind),
       sharedStylesheets: 2,
       fonts: 1,

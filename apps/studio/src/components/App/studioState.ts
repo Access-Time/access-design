@@ -1,22 +1,26 @@
-import { isInPage, rootPagePath } from "@access-design/shared/pages";
+import { isInPage } from "@access-design/shared/pages";
 import type { DesignFolderSnapshot, ScreenRecord } from "@access-design/shared/snapshot";
 import type { ViewRequest } from "../Canvas";
+import { navigationPages } from "../../lib/navigationPages";
 
 export interface StudioState {
   snapshot?: DesignFolderSnapshot;
   /** Why the first read failed. A failed later read keeps the shown snapshot. */
   loadError?: string;
-  /** The chosen page path, or `null` for All pages. */
+  /** The shown page path. `null` until a snapshot has a page, and while it has none. */
   selectedPage: string | null;
   focusedScreen: string | null;
-  /** The first request fits the screens once they are sized. Only user choices, and a removed page, make a new one. */
+  /**
+   * The first request fits the screens once they are sized. Only user choices,
+   * and a page selected because the shown one was removed or none existed, make a new one.
+   */
   viewRequest: ViewRequest;
 }
 
 export type StudioAction =
   | { type: "snapshotLoaded"; snapshot: DesignFolderSnapshot }
   | { type: "snapshotFailed"; message: string }
-  | { type: "selectPage"; page: string | null }
+  | { type: "selectPage"; page: string }
   | { type: "focusScreen"; screen: ScreenRecord }
   | { type: "clearFocus" };
 
@@ -38,7 +42,7 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
     case "focusScreen": {
       const { screen } = action;
       // A screen outside the chosen page shows with its own page.
-      const outside = state.selectedPage !== null && !isInPage(screen.page, state.selectedPage);
+      const outside = state.selectedPage === null || !isInPage(screen.page, state.selectedPage);
       return {
         ...state,
         selectedPage: outside ? screen.page : state.selectedPage,
@@ -54,26 +58,29 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
 /** Preserve snapshot identity when unchanged to avoid rerendering every screen. */
 function applySnapshot(state: StudioState, loaded: DesignFolderSnapshot): StudioState {
   const snapshot = state.snapshot && sameSnapshot(state.snapshot, loaded) ? state.snapshot : loaded;
-  const pageRemoved = state.selectedPage !== null && !hasPage(snapshot, state.selectedPage);
+  const selectedPage = pageToShow(snapshot, state.selectedPage);
+  const pageChanged = selectedPage !== state.selectedPage;
   const focusRemoved =
     state.focusedScreen !== null && !snapshot.screens.some((screen) => screen.path === state.focusedScreen);
-  if (snapshot === state.snapshot && state.loadError === undefined && !pageRemoved && !focusRemoved) return state;
+  if (snapshot === state.snapshot && state.loadError === undefined && !pageChanged && !focusRemoved) return state;
   return {
     snapshot,
-    selectedPage: pageRemoved ? null : state.selectedPage,
+    selectedPage,
     focusedScreen: focusRemoved ? null : state.focusedScreen,
-    viewRequest: pageRemoved ? nextRequest(state, "fit") : state.viewRequest,
+    // The first snapshot keeps the initial request, which fits once the screens are sized.
+    viewRequest: pageChanged && state.snapshot ? nextRequest(state, "fit") : state.viewRequest,
   };
+}
+
+/** Keeps the selected page while it exists. Otherwise selects the first page in navigation order, if any. */
+function pageToShow(snapshot: DesignFolderSnapshot, selected: string | null): string | null {
+  const pages = navigationPages(snapshot);
+  if (selected !== null && pages.includes(selected)) return selected;
+  return pages[0] ?? null;
 }
 
 function nextRequest(state: StudioState, kind: "fit"): ViewRequest {
   return { id: state.viewRequest.id + 1, kind };
-}
-
-/** The root page exists while it has screens. Other pages exist while their folder does. */
-function hasPage(snapshot: DesignFolderSnapshot, page: string): boolean {
-  if (page === rootPagePath) return snapshot.screens.some((screen) => screen.page === rootPagePath);
-  return snapshot.pages.some((record) => record.path === page);
 }
 
 function sameSnapshot(a: DesignFolderSnapshot, b: DesignFolderSnapshot): boolean {
