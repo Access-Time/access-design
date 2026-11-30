@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import { staticCanvasTemplateName } from "@access-design/shared/staticCanvas";
+import { inlineEntryDocument } from "./build/inlineEntryDocument";
 
 const noticesFileName = "THIRD-PARTY-LICENSES.md";
 
@@ -25,11 +27,47 @@ function vendoredNotices(): Plugin {
   };
 }
 
+/**
+ * Adds the template of the static entry document: the Studio page with its
+ * script and stylesheet inside. The live page and the static page run the
+ * same bundle; the static page finds its data in the document.
+ */
+function staticCanvasTemplate(): Plugin {
+  return {
+    name: "access-design:static-canvas-template",
+    apply: "build",
+    generateBundle: {
+      order: "post",
+      handler(_options, bundle) {
+        const page = bundle["index.html"];
+        const notices = bundle[noticesFileName];
+        if (page?.type !== "asset" || notices?.type !== "asset") throw new Error("Vite did not write the Studio page and its notices.");
+        const files = new Map<string, string>();
+        for (const output of Object.values(bundle)) {
+          if (output.type === "chunk") {
+            if (output.imports.length > 0 || output.dynamicImports.length > 0) {
+              throw new Error(`The static entry document needs one script, but ${output.fileName} imports other chunks.`);
+            }
+            files.set(output.fileName, output.code);
+          } else if (output.fileName.endsWith(".css")) {
+            files.set(output.fileName, String(output.source));
+          }
+        }
+        this.emitFile({
+          type: "asset",
+          fileName: staticCanvasTemplateName,
+          source: inlineEntryDocument(String(page.source), files, String(notices.source)),
+        });
+      },
+    },
+  };
+}
+
 // Studio is built once and served by the local process from dist/studio.
 export default defineConfig({
   root: "src",
   base: "./",
-  plugins: [react(), vendoredNotices()],
+  plugins: [react(), vendoredNotices(), staticCanvasTemplate()],
   build: {
     outDir: "../dist",
     emptyOutDir: true,
