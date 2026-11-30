@@ -36,3 +36,15 @@ test("removed pages request fit and removed screens clear focus", () => {
   expect(studioReducer(root, { type: "dataLoaded", data: { pages: [], screens: [{ ...screen, path: "screens/a.html", page: "" }] } }).selectedPage).toBe("");
   expect(studioReducer(root, { type: "dataLoaded", data: { pages: [], screens: [] } }).selectedPage).toBeNull();
 });
+
+test("shows a read error until data can be read, and keeps shown data when a later read fails", () => {
+  const failed = studioReducer(initialStudioState, { type: "dataLoaded", data: { pages: [], screens: [] }, readError: "denied" });
+  expect(failed).toEqual({ ...initialStudioState, loadError: "denied" });
+  const failedAgain = studioReducer(failed, { type: "dataLoaded", data: { pages: [], screens: [] }, readError: "still denied" });
+  expect(failedAgain.loadError).toBe("still denied");
+  const recovered = studioReducer(failedAgain, { type: "dataLoaded", data });
+  expect(recovered.data).toBe(data);
+  expect(recovered.loadError).toBeUndefined();
+  // A restarted process whose first read fails sends empty data with its error.
+  expect(studioReducer(loaded, { type: "dataLoaded", data: { pages: [], screens: [] }, readError: "denied" })).toBe(loaded);
+});

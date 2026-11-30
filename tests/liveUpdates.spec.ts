@@ -425,6 +425,31 @@ test("keeps pages and screens while a folder cannot be read, then recovers", asy
   await expect(page.locator("[data-ad-screen]")).toHaveCount(3);
 });
 
+test("shows why the folder could not be read at the start, then shows its screens once it can", async ({ page }) => {
+  const folder = await createDesignFolder({ "screens/booking/choose.html": mobileScreen("Choose a space") });
+  const screensDir = path.join(folder.designDir, "screens");
+  await chmod(screensDir, 0o000);
+  try {
+    const studio = await startStudio(folder.designDir);
+    try {
+      await page.goto(studio.url);
+      await expect(page.getByRole("alert")).toContainText(/Could not read the design folder: .*EACCES/);
+      await expect(page.getByText("No HTML screens found.")).toHaveCount(0);
+
+      // Restoring access gives no file event. The next timed read finds it.
+      await chmod(screensDir, 0o755);
+      await expect(screenRows(page)).toHaveText(["Choose a space"]);
+      await expect(screenElement(page, "Choose a space").getByRole("heading")).toBeVisible();
+      await expect(page.getByRole("alert")).toHaveCount(0);
+    } finally {
+      await studio.stop();
+    }
+  } finally {
+    await chmod(screensDir, 0o755);
+    await folder.dispose();
+  }
+});
+
 test("fits the first screen that appears in an empty folder", async ({ page, openDesign }) => {
   const design = await openDesign({}, ["screens"]);
   await expect(page.getByRole("status")).toContainText("No HTML screens found.");

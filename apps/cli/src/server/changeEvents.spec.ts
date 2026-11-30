@@ -194,3 +194,32 @@ test("sends a resource change at once with the current data, without reading the
   });
   expect(reads.count).toBe(readsBefore + 1);
 });
+
+test.skipIf(process.getuid?.() === 0)(
+  "reports a first read that fails in the data, then clears the error when a read succeeds",
+  async ({ onTestFinished }) => {
+    const dir = await designFolder(onTestFinished, { "screens/a.html": "<title>A</title>" });
+    await chmod(path.join(dir, "screens"), 0o000);
+    onTestFinished(() => chmod(path.join(dir, "screens"), 0o755));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const events = await startChangeEvents(dir);
+    const failed = events.current();
+    expect(failed).toEqual({
+      instanceId: expect.any(String),
+      revision: 0,
+      pages: [],
+      screens: [],
+      readError: expect.stringMatching(/^Could not read the design folder: .*EACCES/),
+    });
+    const { open } = await serveEvents(events, onTestFinished);
+    const reader = await open();
+    expect(await readChange(reader)).toEqual(failed);
+
+    // Restoring access gives no file event. The next timed read finds it.
+    await chmod(path.join(dir, "screens"), 0o755);
+    const recovered = { instanceId: failed.instanceId, revision: 1, pages: [], screens: [screen("screens/a.html", "", "A")] };
+    expect(await readChange(reader)).toEqual({ ...recovered, paths: null });
+    expect(events.current()).toEqual(recovered);
+  },
+  10_000,
+);

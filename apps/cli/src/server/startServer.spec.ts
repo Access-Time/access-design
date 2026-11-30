@@ -176,3 +176,20 @@ async function freePort(): Promise<number> {
   if (!address || typeof address === "string") throw new Error("No probe address");
   return address.port;
 }
+
+test.skipIf(process.getuid?.() === 0)("serves an entry document that says why the design folder could not be read", async ({ onTestFinished }) => {
+  const { designDir } = await folder(onTestFinished, "access-design-unreadable-");
+  await mkdir(path.join(designDir, "screens"));
+  await chmod(path.join(designDir, "screens"), 0o000);
+  onTestFinished(() => chmod(path.join(designDir, "screens"), 0o755));
+  const stderr = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  onTestFinished(() => stderr.mockRestore());
+  const server = await startServer({ designDir, template, port: 0 });
+  onTestFinished(() => server.close());
+
+  expect(entryData(await (await fetch(server.url)).text())).toEqual({
+    pages: [],
+    screens: [],
+    live: { instanceId: expect.any(String), revision: 0, readError: expect.stringMatching(/^Could not read the design folder: .*EACCES/) },
+  });
+});

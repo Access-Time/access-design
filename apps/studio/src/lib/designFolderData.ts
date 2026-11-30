@@ -18,5 +18,6 @@ export function isDesignFolderData(value: unknown): value is DesignFolderData {
 export function isLiveRevision(value: unknown): value is LiveRevision {
   return typeof value === "object" && value !== null &&
     "instanceId" in value && typeof value.instanceId === "string" &&
-    "revision" in value && typeof value.revision === "number";
+    "revision" in value && typeof value.revision === "number" &&
+    (!("readError" in value) || typeof value.readError === "string");
 }

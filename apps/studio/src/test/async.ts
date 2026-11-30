@@ -16,6 +16,7 @@ export function changeFeed(data: DesignFolderData = { pages: [], screens: [{ pat
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     versionOf: () => 0,
     data: () => data,
+    readError: () => undefined,
   };
   return { feed, emit(changes: DesignChangeSet) { for (const listener of listeners) listener(changes); }, listeners };
 }

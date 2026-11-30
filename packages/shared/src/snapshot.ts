@@ -46,6 +46,12 @@ export interface LiveRevision {
   instanceId: string;
   /** Increases by one each time the process reads the design folder again after changes. */
   revision: number;
+  /**
+   * Why the process could not read the design folder. Set only while no read
+   * has succeeded since the process started, so the data is empty. A later
+   * read that fails keeps the last data and sets no error.
+   */
+  readError?: string;
 }
 
 /**

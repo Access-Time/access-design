@@ -11,7 +11,7 @@ export function useApp() {
   const [panelOpen, setPanelOpen] = useState(true);
   const feed = useDesignChanges(start.data);
 
-  useEffect(() => feed.subscribe(() => dispatch({ type: "dataLoaded", data: feed.data() })), [feed]);
+  useEffect(() => feed.subscribe(() => dispatch({ type: "dataLoaded", data: feed.data(), readError: feed.readError() })), [feed]);
 
   const { data, selectedPage, focusedScreen, viewRequest } = state;
   const screens = useMemo(() => shownScreens(state), [data, selectedPage]);

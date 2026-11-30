@@ -73,3 +73,12 @@ test("never opens the event stream for a built entry document", () => {
   expect(stream.feed.data()).toEqual(folder("Built"));
   stop();
 });
+
+test("gives the read error of the entry document, and of each later message", () => {
+  const { events, stream } = openFeed({ pages: [], screens: [], live: { instanceId: "a", revision: 0, readError: "denied" } });
+  expect(stream.feed.readError()).toBe("denied");
+  events.send(JSON.stringify({ instanceId: "a", revision: 1, ...folder("Readable"), paths: null }));
+  expect(stream.feed.readError()).toBeUndefined();
+  events.send(JSON.stringify({ instanceId: "b", revision: 0, pages: [], screens: [], readError: "denied again" }));
+  expect(stream.feed.readError()).toBe("denied again");
+});

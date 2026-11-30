@@ -123,8 +123,9 @@ async function handleRequest(
   // in the design folder is not served here.
   const requested = designFolderPath(designDir, pathname.slice(1));
   if (requested !== undefined && isEntryDocumentPath(designDir, requested)) {
-    const { instanceId, revision, pages, screens } = changes.current();
-    const html = createEntryDocument(template, { pages, screens, live: { instanceId, revision } });
+    const { instanceId, revision, readError, pages, screens } = changes.current();
+    const live = readError === undefined ? { instanceId, revision } : { instanceId, revision, readError };
+    const html = createEntryDocument(template, { pages, screens, live });
     response.writeHead(200, {
       "Content-Type": contentTypeFor(entryDocumentName),
       "Content-Length": Buffer.byteLength(html),

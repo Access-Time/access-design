@@ -35,7 +35,8 @@ test.each([
 
 test("checks a live revision", () => {
   expect(isLiveRevision({ instanceId: "a", revision: 0 })).toBe(true);
-  for (const value of [null, {}, { instanceId: "a" }, { instanceId: 1, revision: 0 }, { instanceId: "a", revision: "1" }]) {
+  expect(isLiveRevision({ instanceId: "a", revision: 0, readError: "denied" })).toBe(true);
+  for (const value of [null, {}, { instanceId: "a" }, { instanceId: 1, revision: 0 }, { instanceId: "a", revision: "1" }, { instanceId: "a", revision: 0, readError: 1 }]) {
     expect(isLiveRevision(value), JSON.stringify(value)).toBe(false);
   }
 });

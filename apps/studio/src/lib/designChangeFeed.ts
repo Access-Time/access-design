@@ -13,6 +13,8 @@ export interface DesignChangeFeed {
   versionOf(path: string): number;
   /** The data of the latest change, or of the entry document before any change. */
   data(): DesignFolderData;
+  /** Why the local process could not read the design folder, with the same data. */
+  readError(): string | undefined;
 }
 
 /**
@@ -28,6 +30,7 @@ export function createDesignChangeFeed(start: EntryDocumentData) {
   const versions = new ResourceVersions();
   let data: DesignFolderData = { pages: start.pages, screens: start.screens };
   let known: LiveRevision | undefined = start.live;
+  let readError = start.live?.readError;
   const feed: DesignChangeFeed = {
     subscribe(listener) {
       listeners.add(listener);
@@ -35,6 +38,7 @@ export function createDesignChangeFeed(start: EntryDocumentData) {
     },
     versionOf: (path) => versions.versionOf(path),
     data: () => data,
+    readError: () => readError,
   };
   const receive = (message: unknown): void => {
     const change = readChange(message);
@@ -44,6 +48,7 @@ export function createDesignChangeFeed(start: EntryDocumentData) {
     const sameProcess = change.instanceId === previous.instanceId;
     if (sameProcess && change.revision === previous.revision) return;
     data = { pages: change.pages, screens: change.screens };
+    readError = change.readError;
     const inOrder = sameProcess && change.revision === previous.revision + 1;
     const changes = inOrder && change.paths ? change.paths : "all";
     // New data and versions first, so listeners that read again get them.
@@ -72,10 +77,11 @@ function readChange(message: unknown): DesignChange | undefined {
     return undefined;
   }
   if (!isLiveRevision(parsed) || !isDesignFolderData(parsed)) return undefined;
-  const { instanceId, revision, pages, screens } = parsed;
-  if (!("paths" in parsed)) return { instanceId, revision, pages, screens };
+  const { instanceId, revision, readError, pages, screens } = parsed;
+  const change: DesignChange = readError === undefined ? { instanceId, revision, pages, screens } : { instanceId, revision, readError, pages, screens };
+  if (!("paths" in parsed)) return change;
   // A malformed path list counts as unknown, so everything is read again.
-  return { instanceId, revision, pages, screens, paths: isPathList(parsed.paths) ? parsed.paths : null };
+  return { ...change, paths: isPathList(parsed.paths) ? parsed.paths : null };
 }
 
 function isPathList(value: unknown): value is string[] {

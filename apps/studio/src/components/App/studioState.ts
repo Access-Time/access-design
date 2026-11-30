@@ -4,7 +4,10 @@ import type { ViewRequest } from "../Canvas";
 
 export interface StudioState {
   data?: DesignFolderData;
-  /** Why the entry document data could not be read. */
+  /**
+   * Why there is no data to show: the entry document has no valid data, or
+   * the local process could not read the design folder.
+   */
   loadError?: string;
   /** The chosen page path, or `null` for All pages. */
   selectedPage: string | null;
@@ -14,7 +17,8 @@ export interface StudioState {
 }
 
 export type StudioAction =
-  | { type: "dataLoaded"; data: DesignFolderData }
+  /** With `readError`, the local process could not read the folder, and `data` is not current. */
+  | { type: "dataLoaded"; data: DesignFolderData; readError?: string }
   | { type: "selectPage"; page: string | null }
   | { type: "focusScreen"; screen: ScreenRecord }
   | { type: "clearFocus" };
@@ -28,7 +32,9 @@ export const initialStudioState: StudioState = {
 export function studioReducer(state: StudioState, action: StudioAction): StudioState {
   switch (action.type) {
     case "dataLoaded":
-      return applyData(state, action.data);
+      if (action.readError === undefined) return applyData(state, action.data);
+      // Keep the data that is shown. The error shows only while there is none.
+      return state.data ? state : { ...state, loadError: action.readError };
     case "selectPage":
       return { ...state, selectedPage: action.page, focusedScreen: null, viewRequest: nextRequest(state, "fit") };
     case "focusScreen": {

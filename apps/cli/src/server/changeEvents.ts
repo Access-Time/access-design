@@ -25,7 +25,8 @@ const retryMilliseconds = 1_000;
  * changes that can change the pages, screens, or metadata. Resolves after the
  * first read. One read runs at a time. A read that fails keeps the last data
  * and tries again, and the next data that is sent names every path that
- * changed since the last data that was sent. A burst that changes only other
+ * changed since the last data that was sent. When the first read fails, the
+ * data is empty and carries the read error until a read succeeds. A burst that changes only other
  * files, such as stylesheets and images, is sent at once with the current data.
  */
 export async function startChangeEvents(designDir: string): Promise<ChangeEvents> {
@@ -56,21 +57,23 @@ export async function startChangeEvents(designDir: string): Promise<ChangeEvents
       while (!closed && (unread === null || unread.length > 0)) {
         const paths = unread;
         unread = [];
+        const first = firstRead;
+        firstRead = false;
         try {
           const data = await readDesignFolderData(designDir, { listUnreadableScreens: true });
-          // The first read gives revision 0, even after a failure. A later one is a change.
-          current = { instanceId: current.instanceId, revision: firstRead ? 0 : current.revision + 1, ...data };
-          firstRead = false;
+          // The first read gives revision 0. A later one is a change.
+          current = { instanceId: current.instanceId, revision: first ? 0 : current.revision + 1, ...data };
           failing = false;
         } catch (error) {
-          firstRead = false;
           unread = paths === null || unread === null ? null : [...paths, ...unread];
+          // Without earlier data, Studio shows why the folder could not be read.
+          if (first) current = { ...current, readError: `Could not read the design folder: ${errorMessage(error)}` };
           if (!failing) console.error(`access-design: could not read the design folder: ${errorMessage(error)}`);
           failing = true;
-          retry = setTimeout(() => void update(), retryMilliseconds).unref();
+          if (!closed) retry = setTimeout(() => void update(), retryMilliseconds).unref();
           return;
         }
-        if (current.revision > 0) for (const client of clients) send(client, { ...current, paths });
+        if (!first) for (const client of clients) send(client, { ...current, paths });
       }
     } finally {
       reading = false;

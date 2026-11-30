@@ -36,3 +36,11 @@ test("shows an error over an empty folder when the entry document has no valid d
   expect(start.data).toEqual({ pages: [], screens: [] });
   expect(canvasMessage(start.state, [])).toEqual({ title: expect.stringContaining("Run access-design build again"), alert: true });
 });
+
+test("shows why the local process could not read the design folder", () => {
+  const failed = { pages: [], screens: [], live: { instanceId: "a", revision: 0, readError: "Could not read the design folder: EACCES" } };
+  const start = startStudio(entryPage(JSON.stringify(failed)));
+  expect(start.data).toEqual(failed);
+  expect(start.state.data).toBeUndefined();
+  expect(canvasMessage(start.state, [])).toEqual({ title: "Could not read the design folder: EACCES", alert: true });
+});
