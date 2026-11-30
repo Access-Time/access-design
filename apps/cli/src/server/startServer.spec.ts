@@ -43,7 +43,9 @@ test("answers / and /index.html with a live entry document of the current folder
   const server = await startServer({ designDir, template, port: 0 });
   onTestFinished(() => server.close());
 
-  for (const route of ["", "index.html", "?from=link"]) {
+  // Other spellings of the same path, such as an encoded letter, a trailing
+  // slash, or other letter case on a case-insensitive file system, also name it.
+  for (const route of ["", "index.html", "?from=link", "%69ndex.html", "Index.html", "INDEX.HTML", "index.html/", "./index.html", "screens/../index.html"]) {
     const response = await fetch(`${server.url}${route}`);
     expect(response.status, route).toBe(200);
     expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8");

@@ -121,7 +121,8 @@ async function handleRequest(
 
   // The entry document always comes from the current data, so an index.html
   // in the design folder is not served here.
-  if (pathname === "/" || pathname === `/${entryDocumentName}`) {
+  const requested = designFolderPath(designDir, pathname.slice(1));
+  if (requested !== undefined && isEntryDocumentPath(designDir, requested)) {
     const { instanceId, revision, pages, screens } = changes.current();
     const html = createEntryDocument(template, { pages, screens, live: { instanceId, revision } });
     response.writeHead(200, {
@@ -133,7 +134,17 @@ async function handleRequest(
     return;
   }
 
-  await sendFile(request, response, designDir, pathname.slice(1));
+  await sendFile(request, response, requested === undefined ? undefined : await resolveFile(designDir, requested));
+}
+
+/**
+ * True for the design folder itself and for its entry document. Paths compare
+ * without letter case and Unicode normalization differences, because common
+ * file systems ignore them.
+ */
+function isEntryDocumentPath(designDir: string, requested: string): boolean {
+  const comparable = (filePath: string): string => filePath.normalize("NFC").toLowerCase();
+  return requested === designDir || comparable(requested) === comparable(path.join(designDir, entryDocumentName));
 }
 
 function parseRequestPath(requestUrl: string): string | undefined {
@@ -144,14 +155,7 @@ function parseRequestPath(requestUrl: string): string | undefined {
   }
 }
 
-/** Reject paths outside root, including symlinks that leave it. */
-async function sendFile(
-  request: IncomingMessage,
-  response: ServerResponse,
-  root: string,
-  encodedPath: string,
-): Promise<void> {
-  const filePath = await resolveInside(root, encodedPath);
+async function sendFile(request: IncomingMessage, response: ServerResponse, filePath: string | undefined): Promise<void> {
   if (filePath === undefined) {
     sendText(response, 404, "Not found.");
     return;
@@ -178,7 +182,8 @@ async function sendFile(
   }
 }
 
-async function resolveInside(root: string, encodedPath: string): Promise<string | undefined> {
+/** The absolute path that an encoded URL path names in root, or `undefined` for a path that is invalid or outside root. */
+function designFolderPath(root: string, encodedPath: string): string | undefined {
   let relativePath: string;
   try {
     relativePath = decodeURIComponent(encodedPath);
@@ -186,10 +191,12 @@ async function resolveInside(root: string, encodedPath: string): Promise<string 
     return undefined;
   }
   if (relativePath.includes("\0")) return undefined;
-
   const candidate = path.resolve(root, relativePath);
-  if (!isInsideFolder(root, candidate)) return undefined;
+  return isInsideFolder(root, candidate) ? candidate : undefined;
+}
 
+/** Rejects folders, missing files, and symlinks that leave root. */
+async function resolveFile(root: string, candidate: string): Promise<string | undefined> {
   try {
     const resolved = await realpath(candidate);
     if (!isInsideFolder(root, resolved)) return undefined;
