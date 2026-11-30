@@ -1,43 +1,45 @@
-import { afterEach, expect, test, vi } from "vitest";
-import { canvasMessage, loadSnapshot, shownScreens } from "./appModel";
+import { expect, test } from "vitest";
+import { canvasMessage, shownScreens, startStudio } from "./appModel";
 import { initialStudioState } from "./studioState";
+import { entryData, entryPage } from "../../test/entryDocument";
 
-afterEach(() => vi.unstubAllGlobals());
-const snapshot = { pages: [{ path: "booking" }], screens: [
-  { path: "screens/booking/a.html", page: "booking" },
-  { path: "screens/booking/mobile/b.html", page: "booking/mobile" },
-  { path: "screens/booking-flow/c.html", page: "booking-flow" },
+const data = { pages: [{ path: "booking" }], screens: [
+  { path: "screens/booking/a.html", page: "booking", name: "Screen" },
+  { path: "screens/booking/mobile/b.html", page: "booking/mobile", name: "Screen" },
+  { path: "screens/booking-flow/c.html", page: "booking-flow", name: "Screen" },
 ] };
 
 test("shows the selected page with its descendants, without matching sibling prefixes", () => {
   expect(shownScreens(initialStudioState)).toEqual([]);
-  expect(shownScreens({ ...initialStudioState, snapshot })).toEqual([]);
-  expect(shownScreens({ ...initialStudioState, snapshot, selectedPage: "booking" })).toEqual(snapshot.screens.slice(0, 2));
+  expect(shownScreens({ ...initialStudioState, data })).toEqual([]);
+  expect(shownScreens({ ...initialStudioState, data, selectedPage: "booking" })).toEqual(data.screens.slice(0, 2));
 });
 
 test("distinguishes loading, initial failure, empty design folder, and empty page", () => {
   expect(canvasMessage(initialStudioState, [])).toBeUndefined();
   expect(canvasMessage({ ...initialStudioState, loadError: "denied" }, [])).toEqual({ title: "denied", alert: true });
-  expect(canvasMessage({ ...initialStudioState, snapshot: { pages: [], screens: [] } }, [])?.title).toBe("No HTML screens found.");
-  expect(canvasMessage({ ...initialStudioState, snapshot }, [])?.title).toBe("No screens on this page.");
-  expect(canvasMessage({ ...initialStudioState, snapshot }, snapshot.screens)).toBeUndefined();
+  expect(canvasMessage({ ...initialStudioState, data: { pages: [], screens: [] } }, [])?.title).toBe("No HTML screens found.");
+  expect(canvasMessage({ ...initialStudioState, data }, [])?.title).toBe("No screens on this page.");
+  expect(canvasMessage({ ...initialStudioState, data }, data.screens)).toBeUndefined();
 });
 
-test("loads a validated snapshot without caching", async () => {
-  const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => snapshot });
-  vi.stubGlobal("fetch", fetcher);
-  expect(await loadSnapshot()).toEqual(snapshot);
-  expect(fetcher).toHaveBeenCalledWith(expect.any(String), { cache: "no-store" });
+test("starts from the data of the entry document", () => {
+  const live = { ...entryData, live: { instanceId: "a", revision: 2 } };
+  const start = startStudio(entryPage(JSON.stringify(live)));
+  expect(start.data).toEqual(live);
+  expect(start.state).toEqual({ ...initialStudioState, data: entryData, selectedPage: "booking" });
 });
 
-test.each([null, {}, { pages: [null], screens: [] }, { pages: [], screens: [{ path: "a" }] }])("rejects invalid snapshot %j", async (data) => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => data }));
-  await expect(loadSnapshot()).rejects.toThrow("unexpected design folder snapshot");
+test("shows an error over an empty folder when the entry document has no valid data", () => {
+  const start = startStudio(entryPage(null));
+  expect(start.data).toEqual({ pages: [], screens: [] });
+  expect(canvasMessage(start.state, [])).toEqual({ title: expect.stringContaining("Run access-design build again"), alert: true });
 });
 
-test("reports HTTP and transport failures", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 403 }));
-  await expect(loadSnapshot()).rejects.toThrow("HTTP 403");
-  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
-  await expect(loadSnapshot()).rejects.toThrow("offline");
+test("shows why the local process could not read the design folder", () => {
+  const failed = { pages: [], screens: [], live: { instanceId: "a", revision: 0, readError: "Could not read the design folder: EACCES" } };
+  const start = startStudio(entryPage(JSON.stringify(failed)));
+  expect(start.data).toEqual(failed);
+  expect(start.state.data).toBeUndefined();
+  expect(canvasMessage(start.state, [])).toEqual({ title: "Could not read the design folder: EACCES", alert: true });
 });

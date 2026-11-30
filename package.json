@@ -1,6 +1,6 @@
 {
   "name": "@accesstime/access-design",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Let coding agents make quick HTML and CSS designs in your project, and review them on a live local canvas.",
   "type": "module",
   "bin": {
@@ -22,7 +22,7 @@
     "test": "pnpm run build && pnpm -r test && playwright test",
     "test:package": "playwright test -c playwright.package.config.ts",
     "test:large": "pnpm run build && playwright test -c playwright.large.config.ts",
-    "design": "pnpm run build && node dist/cli/main.js .design",
+    "design": "pnpm run build && node dist/cli/main.js run .design",
     "design:validate": "pnpm run build:node && node dist/cli/main.js validate .design",
     "skill:link": "mkdir -p .claude/skills .agents/skills && ln -sfn ../../skills/access-design .claude/skills/access-design && ln -sfn ../../skills/access-design .agents/skills/access-design",
     "build:studio": "pnpm --filter @access-design/studio build && node scripts/assemble.mjs studio",

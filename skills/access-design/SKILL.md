@@ -5,7 +5,7 @@ description: Use when creating, editing, or reviewing HTML/CSS design screens in
 
 # Access Design
 
-A design folder (usually `.design/`) holds screens as ordinary HTML and CSS files. The `access-design` command validates the folder and serves Studio, a read-only browser app that shows the screens on a canvas. You change designs only by editing files. Studio follows each saved file.
+A design folder (usually `.design/`) holds screens as ordinary HTML and CSS files. The `access-design` command validates the folder and serves Studio, a read-only browser app that shows the screens on a canvas. It can also write Studio into a static entry document for static hosting. You change designs only by editing files. Studio from `run` follows each saved file.
 
 This skill ships in the `@accesstime/access-design` package. It follows screen sizing contract version 1 and validation contract version 1.
 
@@ -14,12 +14,17 @@ This skill ships in the `@accesstime/access-design` package. It follows screen s
 Run the package that is installed in the project. `npx --no` never downloads a different version from the npm registry.
 
 ```sh
-npx --no access-design validate .design   # check the folder: exit 0 = no errors, 1 = errors, 2 = wrong command or path
-npx --no access-design .design            # serve Studio at http://127.0.0.1:4317/
-npx --no access-design .design --port 0   # serve Studio on any free port
+npx --no access-design validate .design       # check the folder: exit 0 = no errors, 1 = errors, 2 = wrong command or path
+npx --no access-design run .design            # serve Studio with live updates at http://127.0.0.1:4317/
+npx --no access-design run .design --port 0   # serve Studio on any free port
+npx --no access-design build .design          # write .design/index.html for static hosting, then exit
 ```
 
-- Both commands only read the folder. They never create or change files.
+- `validate` and `run` only read the folder. They never create or change files.
+- `access-design .design` without `run` also serves Studio.
+- `run` serves Studio at `/` from the current folder, not from `.design/index.html`. Other design files load from their paths below the root URL, for example `/screens/sign-in/mobile.html`.
+- Run `build` only when the user asks for a static or shared canvas. It writes only `.design/index.html`. It exits with 1 and changes nothing when an `index.html` exists that an earlier build did not write. Do not delete or rename that file without the user's approval.
+- Studio in the static entry document shows the screen list and the Pages panel names from the last build. Build again after you add, move, remove, or rename a screen. Serve the whole `.design/` folder over HTTP to view it.
 - If npx reports that the package is missing, follow [Install or update](#install-or-update).
 - Studio runs until it gets Ctrl+C or SIGTERM. Start it as a background process. Read the URL from its line `Open http://127.0.0.1:<port>/`.
 - A busy port stops the command with a `--port` hint. Reuse the running Studio only if you know that it serves this folder. Otherwise use `--port 0`.
@@ -184,7 +189,7 @@ Use the browser tool that your environment has, such as Playwright or a built-in
 For scripted checks, each screen is a `figure` whose accessible name is the screen name. The rendered screen root is `[data-ad-screen="screens/sign-in/mobile.html"]`. Take screenshots of that element at 100%.
 
 - Saved changes appear in about a second. Do not reload the page. A new empty file shows "... is empty. It may still be being written." until it has content.
-- In the rendered DOM, `html` and `body` are `ad-html` and `ad-body`, and resource URLs look like `/design/shared/images/logo.svg?ad-v=0`. Write the original relative paths in the source files.
+- In the rendered DOM, `html` and `body` are `ad-html` and `ad-body`, and resource URLs look like `/shared/images/logo.svg?ad-v=0`. Write the original relative paths in the source files.
 - In a large folder, choose one page in the Pages panel. Fit on hundreds of screens makes them too small to read.
 
 ## Apply feedback

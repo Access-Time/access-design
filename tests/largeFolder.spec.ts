@@ -98,11 +98,11 @@ test(`follows changes in a folder of ${screenCount} screens and records timings`
     await expect(page.locator("figure[aria-busy]")).toHaveCount(0);
     await expect(page.getByText(/Could not load/)).toHaveCount(0);
     // Screens share each version of a stylesheet: one request each, not one per screen.
-    expect(requests.get("/design/shared/base.css")).toBe(1);
-    expect(requests.get("/design/shared/tokens.css")).toBe(1);
+    expect(requests.get("/shared/base.css")).toBe(1);
+    expect(requests.get("/shared/tokens.css")).toBe(1);
     const zoom = await page.locator(".zoom-label").textContent();
-    const fontRequests = requests.get("/design/shared/fonts/display.woff2") ?? 0;
-    const imageRequests = [...requests].filter(([key]) => key.startsWith("/design/shared/images/")).reduce((n, [, c]) => n + c, 0);
+    const fontRequests = requests.get("/shared/fonts/display.woff2") ?? 0;
+    const imageRequests = [...requests].filter(([key]) => key.startsWith("/shared/images/")).reduce((n, [, c]) => n + c, 0);
 
     // Edit one screen in the middle of the folder.
     const middle = Math.floor(screenCount / 2);
@@ -132,8 +132,8 @@ test(`follows changes in a folder of ${screenCount} screens and records timings`
     const renderedAfterSharedEdit = await unmarkedScreens(page);
     expect(renderedAfterSharedEdit).toBe(screenCount);
     // Only the edited sheet has a new version.
-    expect(requests.get("/design/shared/tokens.css")).toBe(2);
-    expect(requests.get("/design/shared/base.css")).toBe(1);
+    expect(requests.get("/shared/tokens.css")).toBe(2);
+    expect(requests.get("/shared/base.css")).toBe(1);
 
     // Add a screen to the first page, then remove it.
     const addedPath = `screens/${fixture.pagePaths[0]}/screen-added.html`;

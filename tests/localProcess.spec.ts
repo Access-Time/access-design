@@ -1,10 +1,11 @@
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { createDesignFolder } from "./support/designFolder.js";
 import { startOtherServer } from "./support/otherServer.js";
-import { runCli, startStudio } from "./support/studioProcess.js";
+import { screenFigure, screenHtml } from "./support/screenSources.js";
+import { runCli, startCli, startStudio } from "./support/studioProcess.js";
 
 test("reports a missing design folder without creating files", async () => {
   const projectDir = await mkdtemp(path.join(tmpdir(), "access-design-missing-"));
@@ -89,5 +90,49 @@ test("serves an existing design folder on a loopback URL and stops cleanly", asy
     expect(await studio.stop()).toBe(0);
   } finally {
     await folder.dispose();
+  }
+});
+
+test("the run command serves the live canvas and shows saved changes without a build", async ({ page }) => {
+  const folder = await createDesignFolder({ "screens/home.html": screenHtml({ title: "Home" }) });
+  const studio = await startCli(["run", ".design", "--port", "0"], folder.projectDir);
+  try {
+    expect(studio.output()).toContain(folder.designDir);
+    await page.goto(studio.url);
+    await expect(screenFigure(page, "Home")).toBeVisible();
+    await writeFile(path.join(folder.designDir, "screens/home.html"), screenHtml({ title: "Home, edited" }));
+    await expect(screenFigure(page, "Home, edited")).toBeVisible();
+    // Running the live canvas writes no entry document.
+    expect(await readdir(folder.designDir)).toEqual(["screens"]);
+  } finally {
+    await studio.stop();
+    await folder.dispose();
+  }
+});
+
+test("the build command exits after it writes the entry document, without serving", async () => {
+  const folder = await createDesignFolder({ "screens/home.html": screenHtml({ title: "Home" }) });
+  try {
+    const result = await runCli(["build"], folder.projectDir);
+    expect(result.exitCode).toBe(0);
+    // The temporary folder can be reached through a link, so match the end of the path.
+    expect(result.stdout).toMatch(/^Built \/.*\/\.design\/index\.html with 1 screen\.$/m);
+    expect(result.stdout).not.toMatch(/http:\/\//);
+    expect((await readdir(folder.designDir)).sort()).toEqual(["index.html", "screens"]);
+  } finally {
+    await folder.dispose();
+  }
+});
+
+test("the build command reports a missing design folder without creating files", async () => {
+  const projectDir = await mkdtemp(path.join(tmpdir(), "access-design-build-missing-"));
+  try {
+    const result = await runCli(["build"], projectDir);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("Design folder not found");
+    expect(result.stderr).toContain(path.join(projectDir, ".design"));
+    expect(await readdir(projectDir)).toEqual([]);
+  } finally {
+    await rm(projectDir, { recursive: true, force: true });
   }
 });

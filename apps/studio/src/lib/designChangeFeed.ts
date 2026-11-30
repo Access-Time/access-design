@@ -1,81 +1,87 @@
-import { designEventsPath, type DesignChange } from "@access-design/shared/snapshot";
+import type { EntryDocumentData } from "@access-design/shared/entryDocument";
+import { designEventsPath, type DesignChange, type DesignFolderData, type LiveRevision } from "@access-design/shared/snapshot";
 import type { DesignChangeSet } from "./designChanges";
+import { isDesignFolderData, isLiveRevision } from "./designFolderData";
 import { ResourceVersions } from "./resourceVersions";
 
 export type ChangeListener = (changes: DesignChangeSet) => void;
 
-/** The changes to the design folder, as the local process reports them. */
+/** The design folder data and its changes. */
 export interface DesignChangeFeed {
   subscribe(listener: ChangeListener): () => void;
   /** Counts the changes to `path`, so resource URLs change when the file changes. */
   versionOf(path: string): number;
+  /** The data of the latest change, or of the entry document before any change. */
+  data(): DesignFolderData;
+  /** Why the local process could not read the design folder, with the same data. */
+  readError(): string | undefined;
 }
 
-export function createDesignChangeFeed() {
+/**
+ * Starts from the data of the entry document. Only a live document follows the
+ * event stream of the local process. Each message carries the data at its
+ * revision. A message at the known revision changes nothing. The next revision
+ * notifies its paths. A message that skips revisions, or one from a restarted
+ * process, means that changes were missed, so listeners get `"all"`.
+ * `EventSource` reconnects by itself.
+ */
+export function createDesignChangeFeed(start: EntryDocumentData) {
   const listeners = new Set<ChangeListener>();
   const versions = new ResourceVersions();
+  let data: DesignFolderData = { pages: start.pages, screens: start.screens };
+  let known: LiveRevision | undefined = start.live;
+  let readError = start.live?.readError;
   const feed: DesignChangeFeed = {
     subscribe(listener) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
     versionOf: (path) => versions.versionOf(path),
+    data: () => data,
+    readError: () => readError,
   };
-  const notify = (changes: DesignChangeSet): void => {
-    // New versions first, so listeners that reload get the new resource URLs.
+  const receive = (message: unknown): void => {
+    const change = readChange(message);
+    if (!change || !known) return;
+    const previous = known;
+    known = { instanceId: change.instanceId, revision: change.revision };
+    const sameProcess = change.instanceId === previous.instanceId;
+    if (sameProcess && change.revision === previous.revision) return;
+    data = { pages: change.pages, screens: change.screens };
+    readError = change.readError;
+    const inOrder = sameProcess && change.revision === previous.revision + 1;
+    const changes = inOrder && change.paths ? change.paths : "all";
+    // New data and versions first, so listeners that read again get them.
     versions.record(changes);
     for (const listener of [...listeners]) listener(changes);
   };
   return {
     feed,
-    connect(setConnected: (connected: boolean) => void) {
-      let last: { instanceId: string; revision: number } | undefined;
+    /** Opens the event stream of a live document. Returns the function that closes it. */
+    connect(): () => void {
+      if (!start.live) return () => {};
       const events = new EventSource(designEventsPath.slice(1));
-      events.onmessage = (event: MessageEvent<unknown>) => {
-        const change = readChange(event.data);
-        if (!change) return;
-        const previous = last;
-        last = { instanceId: change.instanceId, revision: change.revision };
-        // Studio reads everything when it starts, so the first message only connects.
-        if (!previous) {
-          setConnected(true);
-          return;
-        }
-        // A restarted process counts revisions from 0 again, so its revisions
-        // cannot be compared with the old ones. Files can have changed while it was stopped.
-        if (change.instanceId !== previous.instanceId) {
-          notify("all");
-          return;
-        }
-        if (change.revision === previous.revision) return;
-        const inOrder = change.revision === previous.revision + 1;
-        notify(inOrder && change.paths ? change.paths : "all");
-      };
+      events.onmessage = (event: MessageEvent<unknown>) => receive(event.data);
       return () => events.close();
     },
   };
 }
 
-/** A message without a valid instance ID or revision is ignored, as the CLI in the same package always sends both. */
-function readChange(data: unknown): DesignChange | undefined {
-  if (typeof data !== "string") return undefined;
+/** A message without valid data is ignored, as the CLI in the same package always sends it. */
+function readChange(message: unknown): DesignChange | undefined {
+  if (typeof message !== "string") return undefined;
   let parsed: unknown;
   try {
-    parsed = JSON.parse(data);
+    parsed = JSON.parse(message);
   } catch {
     return undefined;
   }
-  if (
-    typeof parsed !== "object" || parsed === null ||
-    !("instanceId" in parsed) || typeof parsed.instanceId !== "string" ||
-    !("revision" in parsed) || typeof parsed.revision !== "number"
-  ) {
-    return undefined;
-  }
-  const { instanceId, revision } = parsed;
-  if (!("paths" in parsed)) return { instanceId, revision };
+  if (!isLiveRevision(parsed) || !isDesignFolderData(parsed)) return undefined;
+  const { instanceId, revision, readError, pages, screens } = parsed;
+  const change: DesignChange = readError === undefined ? { instanceId, revision, pages, screens } : { instanceId, revision, readError, pages, screens };
+  if (!("paths" in parsed)) return change;
   // A malformed path list counts as unknown, so everything is read again.
-  return { instanceId, revision, paths: isPathList(parsed.paths) ? parsed.paths : null };
+  return { ...change, paths: isPathList(parsed.paths) ? parsed.paths : null };
 }
 
 function isPathList(value: unknown): value is string[] {

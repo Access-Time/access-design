@@ -1,124 +1,226 @@
-import { chmod, mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, mkdir, rename, rm, symlink, writeFile, type FileHandle } from "node:fs/promises";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, vi } from "vitest";
 import { startServer } from "./startServer.js";
 
-test("screen API returns matching source and parsed metadata and confines file reads", async ({ onTestFinished }) => {
-  const dir = await mkdtemp(path.join(tmpdir(), "access-design-api-"));
-  onTestFinished(() => rm(dir, { recursive: true, force: true }));
-  const designDir = path.join(dir, ".design");
-  const studioDir = path.join(dir, "studio");
-  await mkdir(path.join(designDir, "screens"), { recursive: true });
-  await mkdir(studioDir);
-  const source = '<title>Mobile</title><meta name="access-design-width" content="390.5"><h1>First version</h1>';
-  const file = "screens/100% #?.html";
-  await writeFile(path.join(designDir, file), source);
-  await writeFile(path.join(dir, "outside.html"), "private");
-  await symlink(path.join(dir, "outside.html"), path.join(designDir, "screens/linked.html"));
-  const server = await startServer({ designDir, studioDir, port: 0 });
-  onTestFinished(() => server.close());
-  const urlFor = (screen: string): URL => {
-    const url = new URL("api/screen", server.url);
-    url.searchParams.set("path", screen);
-    return url;
+/** While `held` is set, the first read of the design folder waits for it. */
+const firstRead = vi.hoisted(() => ({ held: undefined as Promise<void> | undefined }));
+vi.mock("./changeEvents.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./changeEvents.js")>();
+  return {
+    ...actual,
+    startChangeEvents: async (designDir: string) => {
+      await firstRead.held;
+      return actual.startChangeEvents(designDir);
+    },
   };
-  const response = await fetch(urlFor(file));
-  expect(response.status).toBe(200);
-  expect(response.headers.get("cache-control")).toBe("no-store");
-  expect(await response.json()).toStrictEqual({
-    source, metadata: { name: "Mobile", size: { width: 390.5 }, diagnostics: [] },
-  });
-  await writeFile(path.join(designDir, file), "<title>Updated</title>");
-  expect(await (await fetch(urlFor(file))).json()).toStrictEqual({
-    source: "<title>Updated</title>", metadata: { name: "Updated", size: {}, diagnostics: [] },
-  });
-  for (const rejected of ["screens/../../outside.html", "screens/linked.html", "screens/missing.html", "shared/theme.css", "screens/%2e%2e/outside.html"]) {
-    expect((await fetch(urlFor(rejected))).status, rejected).toBe(404);
-  }
-  const head = await fetch(urlFor(file), { method: "HEAD" });
-  expect(head.status).toBe(200);
-  expect(await head.text()).toBe("");
-  expect((await fetch(urlFor(file), { method: "POST", body: "changed" })).status).toBe(405);
-  expect(await (await fetch(urlFor(file))).text()).toBe(JSON.stringify({
-    source: "<title>Updated</title>", metadata: { name: "Updated", size: {}, diagnostics: [] },
-  }));
 });
 
-test("static routes preserve bytes and reject escaping links, encoded traversal, invalid paths, and directories", async ({ onTestFinished }) => {
-  const dir = await mkdtemp(path.join(tmpdir(), "access-design-static-"));
+/**
+ * Runs `before` and `after` around the next open of a path that ends with
+ * `suffix`, and keeps the handle that it opens.
+ */
+const opening = vi.hoisted(() => ({
+  /** Runs around the next `times` opens (default 1) of a path that ends with `suffix`. */
+  next: undefined as { suffix: string; times?: number; before(): Promise<void>; after(): Promise<void> } | undefined,
+  handles: [] as FileHandle[],
+}));
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs/promises")>();
+  return {
+    ...actual,
+    open: async (...args: Parameters<typeof actual.open>) => {
+      const hook = opening.next;
+      if (!hook || !String(args[0]).endsWith(hook.suffix)) return actual.open(...args);
+      hook.times = (hook.times ?? 1) - 1;
+      if (hook.times <= 0) opening.next = undefined;
+      await hook.before();
+      const handle = await actual.open(...args);
+      opening.handles.push(handle);
+      await hook.after();
+      return handle;
+    },
+  };
+});
+
+const template = "<!doctype html><html><head><title>Studio</title></head><body></body></html>";
+
+async function folder(onTestFinished: (cleanup: () => Promise<void>) => void, prefix: string): Promise<{ dir: string; designDir: string }> {
+  const dir = await mkdtemp(path.join(tmpdir(), prefix));
   onTestFinished(() => rm(dir, { recursive: true, force: true }));
-  const designDir = path.join(dir, "design"), studioDir = path.join(dir, "studio");
+  const designDir = path.join(dir, ".design");
+  await mkdir(designDir);
+  return { dir, designDir };
+}
+
+/** The data element of an entry document, parsed. */
+function entryData(html: string): unknown {
+  const match = /<script type="application\/json" id="access-design-data">(.*?)<\/script>/s.exec(html);
+  if (!match?.[1]) throw new Error(`No entry document data in ${html}`);
+  return JSON.parse(match[1]);
+}
+
+test("answers / and /index.html with a live entry document of the current folder, never with index.html on disk", async ({ onTestFinished }) => {
+  const { designDir } = await folder(onTestFinished, "access-design-entry-");
+  await mkdir(path.join(designDir, "screens/booking"), { recursive: true });
+  await writeFile(path.join(designDir, "screens/booking/a.html"), '<title>Choose</title><meta name="access-design-width" content="390">');
+  await writeFile(path.join(designDir, "index.html"), "<p>Authored entry document</p>");
+  const server = await startServer({ designDir, template, port: 0 });
+  onTestFinished(() => server.close());
+
+  // Other spellings of the same path, such as an encoded letter, a trailing
+  // slash, or other letter case on a case-insensitive file system, also name it.
+  for (const route of ["", "index.html", "?from=link", "%69ndex.html", "Index.html", "INDEX.HTML", "index.html/", "./index.html", "screens/../index.html"]) {
+    const response = await fetch(`${server.url}${route}`);
+    expect(response.status, route).toBe(200);
+    expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const html = await response.text();
+    expect(html).toContain("<title>Studio</title>");
+    expect(entryData(html)).toEqual({
+      pages: [{ path: "booking" }],
+      screens: [{ path: "screens/booking/a.html", page: "booking", name: "Choose" }],
+      live: { instanceId: expect.any(String), revision: 0 },
+    });
+  }
+  const head = await fetch(server.url, { method: "HEAD" });
+  expect(head.status).toBe(200);
+  expect(Number(head.headers.get("content-length"))).toBeGreaterThan(template.length);
+  expect(await head.text()).toBe("");
+  for (const method of ["POST", "PUT", "DELETE"]) expect((await fetch(server.url, { method })).status).toBe(405);
+  for (const removed of ["api/design-folder", "api/screen?path=screens/booking/a.html", "design/screens/booking/a.html"]) {
+    expect((await fetch(`${server.url}${removed}`)).status, removed).toBe(404);
+  }
+});
+
+test("serves design files at the root, preserves bytes, and rejects escaping links, encoded traversal, invalid paths, and folders", async ({ onTestFinished }) => {
+  const { dir, designDir } = await folder(onTestFinished, "access-design-files-");
   const bytes = Buffer.from([0, 1, 127, 255]);
   await writeFile(path.join(dir, "outside.bin"), "private");
-  for (const root of [designDir, studioDir]) {
-    await mkdir(path.join(root, "folder"), { recursive: true });
-    await writeFile(path.join(root, "asset.bin"), bytes);
-    await writeFile(path.join(root, "..x.bin"), bytes);
-    await symlink(path.join(dir, "outside.bin"), path.join(root, "escape.bin"));
-  }
-  const server = await startServer({ designDir, studioDir, port: 0 });
+  await mkdir(path.join(designDir, "folder"));
+  await writeFile(path.join(designDir, "asset.bin"), bytes);
+  await writeFile(path.join(designDir, "..x.bin"), bytes);
+  await symlink(path.join(dir, "outside.bin"), path.join(designDir, "escape.bin"));
+  const server = await startServer({ designDir, template, port: 0 });
   onTestFinished(() => server.close());
-  for (const prefix of ["design/", ""]) {
-    const url = `${server.url}${prefix}asset.bin`;
-    const response = await fetch(url);
-    expect(response.status).toBe(200);
-    expect(Buffer.from(await response.arrayBuffer())).toEqual(bytes);
-    const dotted = await fetch(`${server.url}${prefix}..x.bin`);
-    expect(dotted.status, `${prefix}..x.bin`).toBe(200);
-    expect(Buffer.from(await dotted.arrayBuffer())).toEqual(bytes);
-    const head = await fetch(url, { method: "HEAD" });
-    expect(head.status).toBe(200);
-    expect(head.headers.get("content-length")).toBe("4");
-    expect(await head.text()).toBe("");
-    const absolute = encodeURIComponent(path.join(dir, "outside.bin"));
-    for (const file of ["escape.bin", "%2e%2e%2f", "%2e%2e%2foutside.bin", absolute, "%ZZ", "%00", "folder", "missing.bin"]) {
-      expect((await fetch(`${server.url}${prefix}${file}`)).status, prefix + file).toBe(404);
-    }
+
+  const response = await fetch(`${server.url}asset.bin`);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(Buffer.from(await response.arrayBuffer())).toEqual(bytes);
+  const dotted = await fetch(`${server.url}..x.bin`);
+  expect(dotted.status).toBe(200);
+  expect(Buffer.from(await dotted.arrayBuffer())).toEqual(bytes);
+  const head = await fetch(`${server.url}asset.bin`, { method: "HEAD" });
+  expect(head.status).toBe(200);
+  expect(head.headers.get("content-length")).toBe("4");
+  expect(await head.text()).toBe("");
+  const absolute = encodeURIComponent(path.join(dir, "outside.bin"));
+  for (const file of ["escape.bin", "%2e%2e%2f", "%2e%2e%2foutside.bin", absolute, "%ZZ", "%00", "folder", "missing.bin"]) {
+    expect((await fetch(`${server.url}${file}`)).status, file).toBe(404);
   }
+});
+
+test("never sends a file outside the design folder when a folder on its path becomes a link, and opens a replaced file again", async ({ onTestFinished }) => {
+  const { dir, designDir } = await folder(onTestFinished, "access-design-swap-");
+  await mkdir(path.join(designDir, "screens/page"), { recursive: true });
+  await mkdir(path.join(dir, "outside"));
+  await writeFile(path.join(designDir, "screens/page/a.html"), "public");
+  await writeFile(path.join(dir, "outside/a.html"), "private");
+  const server = await startServer({ designDir, template, port: 0 });
+  onTestFinished(() => server.close());
+  const page = path.join(designDir, "screens/page");
+  const swapOut = async (): Promise<void> => {
+    await rename(page, `${page}-real`);
+    await symlink(path.join(dir, "outside"), page);
+  };
+  const swapBack = async (): Promise<void> => {
+    await rm(page);
+    await rename(`${page}-real`, page);
+  };
+  const suffix = path.join("screens", "page", "a.html");
+
+  // The link stays while the file is sent.
+  opening.next = { suffix, before: swapOut, after: async () => {} };
+  const kept = await fetch(`${server.url}screens/page/a.html`);
+  expect(kept.status).toBe(404);
+  expect(await kept.text()).not.toContain("private");
+  await swapBack();
+
+  // The folder is back before the check after the open, so only the file identity
+  // tells. The outside file is never sent; the file is opened again inside root.
+  for (const method of ["GET", "HEAD"]) {
+    opening.next = { suffix, before: swapOut, after: swapBack };
+    const restored = await fetch(`${server.url}screens/page/a.html`, { method });
+    expect(restored.status, method).toBe(200);
+    expect(restored.headers.get("content-length"), method).toBe("6");
+    expect(await restored.text()).toBe(method === "GET" ? "public" : "");
+  }
+
+  // When every attempt opens a different file, nothing is sent.
+  for (const method of ["GET", "HEAD"]) {
+    opening.next = { suffix, times: 2, before: swapOut, after: swapBack };
+    const swapped = await fetch(`${server.url}screens/page/a.html`, { method });
+    expect(swapped.status, method).toBe(404);
+    expect(await swapped.text()).not.toContain("private");
+  }
+
+  // An editor that saves by renaming a new file over the old one gives the new file, not a 404.
+  const file = path.join(page, "a.html");
+  const saveByRename = async (): Promise<void> => {
+    await writeFile(`${file}.tmp`, "updated");
+    await rename(`${file}.tmp`, file);
+  };
+  opening.next = { suffix, before: async () => {}, after: saveByRename };
+  const saved = await fetch(`${server.url}screens/page/a.html`);
+  expect(saved.status).toBe(200);
+  expect(await saved.text()).toBe("updated");
+  await writeFile(file, "public");
+
+  expect(opening.handles).toHaveLength(8);
+  // A closed handle has no file descriptor.
+  for (const handle of opening.handles) expect(handle.fd).toBe(-1);
+
+  const unchanged = await fetch(`${server.url}screens/page/a.html`);
+  expect(unchanged.status).toBe(200);
+  expect(await unchanged.text()).toBe("public");
 });
 
 test("lists and serves screens through a screens link only when the link stays inside the design folder", async ({ onTestFinished }) => {
-  const dir = await mkdtemp(path.join(tmpdir(), "access-design-linked-"));
-  onTestFinished(() => rm(dir, { recursive: true, force: true }));
-  const designDir = path.join(dir, ".design"), studioDir = path.join(dir, "studio");
-  await mkdir(path.join(designDir, "drafts"), { recursive: true });
+  const { dir, designDir } = await folder(onTestFinished, "access-design-linked-");
+  await mkdir(path.join(designDir, "drafts"));
   await mkdir(path.join(dir, "private"));
-  await mkdir(studioDir);
   await writeFile(path.join(designDir, "drafts/home.html"), "<title>Home</title>");
   await writeFile(path.join(dir, "private/secret.html"), "<title>Secret</title>");
   const screens = path.join(designDir, "screens");
   await symlink(path.join(designDir, "drafts"), screens);
-  const server = await startServer({ designDir, studioDir, port: 0 });
+  const server = await startServer({ designDir, template, port: 0 });
   onTestFinished(() => server.close());
-  const screenStatus = async (screen: string): Promise<number> => {
-    const url = new URL("api/screen", server.url);
-    url.searchParams.set("path", screen);
-    return (await fetch(url)).status;
+  const listed = async (): Promise<unknown> => {
+    const data = entryData(await (await fetch(server.url)).text());
+    return typeof data === "object" && data !== null && "screens" in data ? data.screens : undefined;
   };
-  const snapshot = async (): Promise<unknown> => (await fetch(new URL("api/design-folder", server.url))).json();
 
-  expect(await snapshot()).toEqual({ pages: [], screens: [{ path: "screens/home.html", page: "" }] });
-  expect(await screenStatus("screens/home.html")).toBe(200);
+  expect(await listed()).toEqual([{ path: "screens/home.html", page: "", name: "Home" }]);
+  expect((await fetch(`${server.url}screens/home.html`)).status).toBe(200);
 
   await rm(screens);
   await symlink(path.join(dir, "private"), screens);
-  expect(await snapshot()).toEqual({ pages: [], screens: [] });
-  expect(await screenStatus("screens/secret.html")).toBe(404);
+  // The link change reaches the data through the folder watcher.
+  await expect.poll(listed, { timeout: 5_000 }).toEqual([]);
+  expect((await fetch(`${server.url}screens/secret.html`)).status).toBe(404);
 });
 
 test.skipIf(process.getuid?.() === 0)("answers an unparsable request URL with 400 and hides unexpected failures behind a generic 500", async ({ onTestFinished }) => {
-  const dir = await mkdtemp(path.join(tmpdir(), "access-design-errors-"));
-  onTestFinished(() => rm(dir, { recursive: true, force: true }));
-  const designDir = path.join(dir, ".design"), studioDir = path.join(dir, "studio");
-  await mkdir(designDir);
-  await mkdir(studioDir);
-  const locked = path.join(studioDir, "locked.html");
+  const { designDir } = await folder(onTestFinished, "access-design-errors-");
+  const locked = path.join(designDir, "locked.html");
   await writeFile(locked, "private");
   await chmod(locked, 0o000);
   const stderr = vi.spyOn(console, "error").mockImplementation(() => undefined);
   onTestFinished(() => stderr.mockRestore());
-  const server = await startServer({ designDir, studioDir, port: 0 });
+  const server = await startServer({ designDir, template, port: 0 });
   onTestFinished(() => server.close());
 
   const malformed = await fetch(`${server.url}/`);
@@ -132,4 +234,54 @@ test.skipIf(process.getuid?.() === 0)("answers an unparsable request URL with 40
   expect(await failed.text()).toBe("Internal error.");
   expect(stderr).toHaveBeenCalledOnce();
   expect(stderr).toHaveBeenCalledWith(expect.stringMatching(/^access-design: could not answer GET \/locked\.html: EACCES/));
+});
+
+test("answers 503 until the first read of the design folder ends", async ({ onTestFinished }) => {
+  const { designDir } = await folder(onTestFinished, "access-design-starting-");
+  const port = await freePort();
+  let release = (): void => {};
+  firstRead.held = new Promise((resolve) => { release = resolve; });
+  onTestFinished(() => { release(); firstRead.held = undefined; });
+  const starting = startServer({ designDir, template, port });
+
+  const url = `http://127.0.0.1:${port}/`;
+  // The server listens before the first read, so poll until it answers.
+  await expect.poll(() => fetch(url).then((response) => response.status, () => 0)).toBe(503);
+  for (const route of ["", "api/events", "asset.css"]) {
+    const response = await fetch(`${url}${route}`);
+    expect(response.status, route).toBe(503);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.text()).toBe("Access Design is starting.");
+  }
+
+  release();
+  const server = await starting;
+  onTestFinished(() => server.close());
+  expect((await fetch(server.url)).status).toBe(200);
+});
+
+async function freePort(): Promise<number> {
+  const probe = createServer();
+  await new Promise<void>((resolve) => probe.listen(0, "127.0.0.1", resolve));
+  const address = probe.address();
+  await new Promise<void>((resolve) => probe.close(() => resolve()));
+  if (!address || typeof address === "string") throw new Error("No probe address");
+  return address.port;
+}
+
+test.skipIf(process.getuid?.() === 0)("serves an entry document that says why the design folder could not be read", async ({ onTestFinished }) => {
+  const { designDir } = await folder(onTestFinished, "access-design-unreadable-");
+  await mkdir(path.join(designDir, "screens"));
+  await chmod(path.join(designDir, "screens"), 0o000);
+  onTestFinished(() => chmod(path.join(designDir, "screens"), 0o755));
+  const stderr = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  onTestFinished(() => stderr.mockRestore());
+  const server = await startServer({ designDir, template, port: 0 });
+  onTestFinished(() => server.close());
+
+  expect(entryData(await (await fetch(server.url)).text())).toEqual({
+    pages: [],
+    screens: [],
+    live: { instanceId: expect.any(String), revision: 0, readError: expect.stringMatching(/^Could not read the design folder: .*EACCES/) },
+  });
 });

@@ -272,7 +272,7 @@ test("loads with the screen URL, path, and versions, and stopping the frame abor
   const load = vi.fn((_url: URL, _path: string, _versionOf: (path: string) => number, _signal: AbortSignal) => pending.promise);
   const frame = watch(load);
   const [url, path, versionOf, signal] = load.mock.calls[0] ?? [];
-  expect(url?.pathname).toBe("/design/screens/a.html");
+  expect(url?.pathname).toBe("/screens/a.html");
   expect(path).toBe("screens/a.html");
   expect(versionOf).toBe(frame.changes.feed.versionOf);
   expect(signal?.aborted).toBe(false);

@@ -1,10 +1,12 @@
 import { focusableSelector, makeInteractionsInert } from "./inertInteractions";
 import { designPathOf } from "../lib/designResourceUrl";
-import { loadScreenSource } from "../lib/loadScreenSource";
+import { fetchWithRetry } from "../lib/fetchWithRetry";
 import { resolveInlineStyleUrls, resolveReference, resolveSrcset, cssString, type LinkResource } from "./resourceUrls";
 import { installScreenBaseStyles, screenAttribute } from "./screenBaseStyles";
 import {
+  readScreenMetadata,
   type PartialScreenSize,
+  type ScreenHead,
   type ScreenMetadata,
 } from "@access-design/shared/screenMetadata";
 import { removedElementNames } from "@access-design/shared/removedElements";
@@ -41,6 +43,8 @@ export class ScreenLoadError extends Error {
 
 /**
  * Use real DOM instead of an iframe so hit testing and feedback tools reach internal elements.
+ * The metadata comes from the same source that is rendered, so a screen that
+ * changes during a save never shows one version at the size of another.
  * Rejects with a `ScreenLoadError`. `readStyleSheet` reads each linked and
  * imported stylesheet at its versioned URL.
  */
@@ -61,9 +65,8 @@ export async function prepareScreen(
   };
   let source: Document, metadata: ScreenMetadata, css: ScreenCss;
   try {
-    const loaded = await loadScreenSource(screenPath);
-    metadata = loaded.metadata;
-    source = new DOMParser().parseFromString(loaded.source, "text/html");
+    source = new DOMParser().parseFromString(await loadScreenSource(sourceUrl, screenPath), "text/html");
+    metadata = readScreenMetadata(readScreenHead(source), screenPath.slice(screenPath.lastIndexOf("/") + 1));
     css = await collectScreenCss(await readCssSources(source, sourceUrl, link, readStyleSheet), link, readStyleSheet);
     sanitizeAndResolve(source, sourceUrl, link);
   } catch (error) {
@@ -99,8 +102,23 @@ export async function prepareScreen(
   };
 }
 
-export async function loadScreenMetadata(screenPath: string): Promise<ScreenMetadata> {
-  return (await loadScreenSource(screenPath)).metadata;
+/**
+ * The title and metadata tags as the CLI reads them: HTML elements only, and
+ * not inside `<template>` content.
+ */
+function readScreenHead(source: Document): ScreenHead {
+  const meta = Array.from(source.getElementsByTagName("meta"))
+    .filter((element) => element instanceof HTMLMetaElement && element.hasAttribute("name"))
+    .map((element) => ({ name: element.getAttribute("name") ?? "", content: element.getAttribute("content") }));
+  return { title: source.title, meta };
+}
+
+async function loadScreenSource(url: URL, screenPath: string): Promise<string> {
+  const response = await fetchWithRetry(url, { cache: "no-store" });
+  if (!response.ok) throw new Error(`Could not load ${screenPath}.`);
+  const text = await response.text();
+  if (text.trim() === "") throw new Error(`${screenPath} is empty. It may still be being written.`);
+  return text;
 }
 
 async function readCssSources(

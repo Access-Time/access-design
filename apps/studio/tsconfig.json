@@ -17,6 +17,7 @@
   },
   "include": [
     "src",
+    "build",
     "vite.config.ts",
     "vitest.config.ts"
   ]

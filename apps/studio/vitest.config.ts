@@ -16,7 +16,7 @@ export default defineConfig({
       {
         test: {
           name: "node",
-          include: ["src/**/*.spec.{ts,tsx}"],
+          include: ["src/**/*.spec.{ts,tsx}", "build/**/*.spec.ts"],
           exclude: [...configDefaults.exclude, ...browserSpecs],
           environment: "node",
         },

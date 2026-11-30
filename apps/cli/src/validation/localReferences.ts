@@ -1,7 +1,6 @@
 import { readdir, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { isLocalReference } from "@access-design/shared/resourceRules";
-import { designResourcePrefix } from "@access-design/shared/snapshot";
 import { isInsideFolder } from "../designFolder/isInsideFolder.js";
 import { isMissingPath } from "../designFolder/readDesignFolder.js";
 
@@ -19,12 +18,12 @@ export interface ReferenceProblem {
   message: string;
 }
 
-/** A placeholder origin. Only URL path resolution matters; nothing is fetched. */
-const studioOrigin = "http://access-design.invalid";
+/** A placeholder URL of the design folder. Only URL path resolution matters; nothing is fetched. */
+const designFolderUrl = "http://access-design.invalid/design/";
 
 /**
  * Resolves local references the way Studio loads them: relative to the
- * file that contains them, below the `/design/` route of the local server.
+ * file that contains them, inside the design folder.
  * Only reads the file system. Directory listings are cached for one run.
  */
 export class LocalReferences {
@@ -43,20 +42,20 @@ export class LocalReferences {
     const subject = `The ${label} reference ${JSON.stringify(url)}`;
     if (/^[/\\]/.test(trimmed)) {
       return outside(
-        `${subject} starts with "/", so it resolves against the Studio server root, not the design folder. Use a path relative to this file.`,
+        `${subject} starts with "/", so it resolves against the server root, which is not the design folder when the folder is hosted below a path. Use a path relative to this file.`,
       );
     }
 
-    const base = new URL(`${designResourcePrefix}${fromPath.split("/").map(encodeURIComponent).join("/")}`, studioOrigin);
-    const { pathname } = new URL(trimmed, base);
-    if (!pathname.startsWith(designResourcePrefix)) {
+    const folder = new URL(designFolderUrl);
+    const { pathname } = new URL(trimmed, new URL(fromPath.split("/").map(encodeURIComponent).join("/"), folder));
+    if (!pathname.startsWith(folder.pathname)) {
       return outside(
         `${subject} resolves outside the design folder, which Studio cannot serve. Move the file into the design folder and use a relative path.`,
       );
     }
     let relativePath: string;
     try {
-      relativePath = decodeURIComponent(pathname.slice(designResourcePrefix.length));
+      relativePath = decodeURIComponent(pathname.slice(folder.pathname.length));
     } catch {
       return missing(`${subject} is not a valid percent-encoded path.`);
     }

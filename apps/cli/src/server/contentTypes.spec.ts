@@ -1,5 +1,14 @@
 import { expect, test } from "vitest";
-import { contentTypeFor } from "./contentTypes.js";
+import { contentTypeFor, hasKnownContentType } from "./contentTypes.js";
+
+test("knows a file name by its last extension, without case", () => {
+  for (const filePath of ["shared/theme.css", "screens/Hero.PNG", "fonts/brand.woff2", "screens/home.html"]) {
+    expect(hasKnownContentType(filePath)).toBe(true);
+  }
+  for (const filePath of ["screens/booking", "assets/model.glb", "shared/theme.css.map", "assets/.png", "screens/home."]) {
+    expect(hasKnownContentType(filePath)).toBe(false);
+  }
+});
 
 test.each([
   ["screens/home.html", "text/html; charset=utf-8"],

@@ -8,7 +8,7 @@ Use it to try ideas and iterate on the designs of smaller projects without Figma
 2. Review all screens together on a local canvas. The canvas updates when a file changes.
 3. Give feedback. The agent edits the files, and you see the result at once.
 
-The package contains Studio (the local review app), a `validate` command that finds authoring errors, and an agent skill that teaches Codex and Claude Code the folder format. Neither command changes your files.
+The package contains Studio (the read-only review app), a `validate` command that finds authoring errors, a `build` command that writes Studio into a static entry document for static hosting, and an agent skill that teaches Codex and Claude Code the folder format. Studio and `validate` never change your files. `build` writes only `.design/index.html`.
 
 ![Access Design Studio. The Pages panel lists each page folder and its screens. The canvas shows every screen of the design folder at its own size.](media/canvas-all-pages.webp)
 
@@ -45,7 +45,7 @@ The npm package includes the built Studio app and the CLI. You do not need to cl
 4. From your project's root folder, start Studio after the agent creates the `.design/` folder:
 
    ```sh
-   access-design
+   access-design run
    ```
 
    Open the URL printed in the terminal. Studio follows saved changes. Press Ctrl+C to stop it.
@@ -56,7 +56,7 @@ The npm package includes the built Studio app and the CLI. You do not need to cl
    access-design validate
    ```
 
-Both commands use `.design/` in the current folder by default. To update the global installation, run the install command again.
+The commands use `.design/` in the current folder by default. To update the global installation, run the install command again.
 
 ### Install in a project
 
@@ -91,7 +91,7 @@ Run these steps from your project's root folder.
 4. Start Studio after the agent creates the `.design/` folder:
 
    ```sh
-   npx --no access-design .design
+   npx --no access-design run .design
    ```
 
    Open the URL printed in the terminal. Keep Studio running as the agent edits the screens. Press Ctrl+C to stop it.
@@ -120,14 +120,19 @@ Run commands from your project's root folder.
 
 | Command | What it does |
 | --- | --- |
-| `access-design` | Serve Studio for `.design/` at `http://127.0.0.1:4317/`. |
-| `access-design path/to/design` | Serve Studio for another design folder. |
-| `access-design --port 4320` | Use a specific port. |
-| `access-design --port 0` | Use any free port. Open the URL printed in the terminal. |
+| `access-design run` | Serve Studio for `.design/` at `http://127.0.0.1:4317/`, with live updates. It never writes `index.html`. |
+| `access-design run path/to/design` | Serve Studio for another design folder. |
+| `access-design run --port 4320` | Use a specific port. |
+| `access-design run --port 0` | Use any free port. Open the URL printed in the terminal. |
+| `access-design` | Same as `access-design run`. The folder and `--port` options work the same way. |
+| `access-design build` | Write `.design/index.html` for static hosting, then exit. See [Share a static canvas](#share-a-static-canvas). |
+| `access-design build path/to/design` | Build another design folder. |
 | `access-design validate` | Check `.design/` for authoring errors. |
 | `access-design validate path/to/design` | Check another design folder. |
 | `access-design --help` | Show commands and options. |
 | `access-design validate --help` | Show validation options and exit codes. |
+
+A command name counts only as the first argument. To serve a design folder named `run`, `build`, or `validate` without a command, write `access-design -- build`.
 
 ## Use Studio
 
@@ -141,6 +146,28 @@ Run commands from your project's root folder.
 - Clicks, links, and forms inside screens do nothing, so a drag never changes a screen.
 
 ![A focused mobile screen at 78% zoom. Its row in the Pages panel and its frame are highlighted, and its label shows "Sign in · Mobile" and "390 × 844".](media/canvas-focus.webp)
+
+## Share a static canvas
+
+Use a static build to share the canvas through ordinary static HTTP hosting, for example to link it from a pull request. The build writes a static entry document, and Studio runs from that document with no Access Design process.
+
+1. Build the canvas:
+
+   ```sh
+   access-design build .design
+   ```
+
+   The command writes the static entry document, `.design/index.html`, and exits. The entry document contains Studio and the list of pages and screens, with each screen's name. It references your screens, stylesheets, fonts, and images. It does not copy or change them.
+
+2. Publish the whole `.design/` folder with your static hosting workflow. Keep its folder structure. The canvas works at the domain root or below a nested path, such as `https://example.com/designs/`. Open the folder URL, with or without a trailing `/`, or open its `index.html`. A host may serve the folder without a trailing `/` and without a redirect; the canvas still loads the screens from that folder.
+
+3. After you change the designs, run the build again and publish the folder again. The hosted screen list and Pages panel names come from the last build. Screens and resources load from their files, so publish a build together with the design files it was built from.
+
+Studio in the static entry document has the same pages, screen navigation, pan, zoom, and Fit as Studio from `access-design run`. It does not follow file changes. Serve the folder over HTTP; opening the entry document directly from the file system is not supported.
+
+While `access-design run` is active, it answers `/` and `/index.html` with an entry document made from the current folder. It does not serve a `.design/index.html` file at those paths, in any letter case, whether a build wrote it or not. It also answers `/api/events` with its live event stream, so it does not serve a `.design/api/events` file at that path.
+
+The build replaces an `index.html` that an earlier build wrote. If `.design/index.html` exists and the build did not write it, the build stops with an error and leaves the file unchanged. Move or rename that file, then build again. The entry document is outside `screens/`, so it is never listed as a screen.
 
 ## Design folder format
 
@@ -213,17 +240,22 @@ tests/
 
 | Location | Responsibilities |
 | --- | --- |
-| `apps/cli/` | Own the `access-design` command. Read `.design` folders, discover pages and screens, parse HTML metadata, and validate files. Run the local HTTP server and file watcher. Serve screen records, resources, change events, and the built Studio assets. Handle terminal output and process shutdown. |
-| `apps/studio/` | Own the React interface. Render screens and styles, load resources, and resolve dimensions that require browser layout. Handle page navigation, diagnostics display, screen focus, pan, and zoom. Consume the CLI's HTTP API and change events. |
-| `packages/shared/` | Own types and rules that both apps need, such as screen records, change-event definitions, and the resource rules that decide which attributes and links load design files. Both apps declare this package as a dependency. Keep it free of Node.js, DOM, and React dependencies. Add code here only when both apps need it. |
+| `apps/cli/` | Own the `access-design` command. Read `.design` folders, discover pages and screens, parse HTML metadata, and validate files. Run the local HTTP server and file watcher. Make the entry document from the Studio template and the design folder data, serve it and the design files, and send the live events. Write the static entry document and protect authored files at its path. Handle terminal output and process shutdown. |
+| `apps/studio/` | Own the React interface. Render screens and styles, load resources, and resolve dimensions that require browser layout. Handle page navigation, diagnostics display, screen focus, pan, and zoom. Start from the data in the entry document, and follow the live events when the data says that the document is live. Build `entry-document.html`, the template of the entry document, with the Studio script and styles inside. |
+| `packages/shared/` | Own types and rules that both apps need, such as screen records, change-event definitions, the screen metadata rules, and the resource rules that decide which attributes and links load design files. Both apps declare this package as a dependency. Keep it free of Node.js, DOM, and React dependencies. Add code here only when both apps need it. |
 | `skills/access-design/` | Own the installable agent instructions and example design folder. Keep the skill at the repository root and include it in the published npm package. Support installation from GitHub and from the installed package. |
 | `tests/` | Check complete application workflows and installation of the published package. Keep unit tests and tests for one module beside the code they test in each app or package. |
 
-The CLI owns design-file parsing. Its `/api/screen?path=...` endpoint returns HTML source and parsed metadata from the same file read. Studio uses the metadata for screen names and explicit dimensions, then resolves CSS dimensions in the browser. The shared package contains their common definitions and rules.
+The CLI reads the design folder data: the pages, the screens, and the name of each screen. The Pages panel uses those names. The data does not carry sizes or metadata diagnostics. Each screen frame reads its name, explicit dimensions, and metadata diagnostics from the same source that it renders, with the same shared metadata rules, so a frame never shows one version of a file at the size of another. Studio then resolves CSS dimensions in the browser. The shared package contains their common definitions and rules.
 
-The CLI entry point wires the command interface to its handlers. Commander declarations live in `apps/cli/src/commands/createProgram.ts`. The serve and validate handlers own application behavior; Commander generates help and reports argument errors.
+Studio always starts from an entry document. The Studio build writes `entry-document.html`, the template: the Studio page with its script and styles inside. The CLI adds a `<meta name="access-design-generated" content="static-canvas">` marker and a JSON element with the design folder data. Studio reads the data from that element and loads screens and resources relative to the entry document URL.
 
-Each app owns its dependencies, TypeScript configuration, and build. Both apps declare `@access-design/shared` as a workspace dependency. Run `pnpm build` from the root to build the workspace and assemble the release in `dist/`. The private shared package exports TypeScript source through `./*` → `./src/*.ts`; test modules are excluded from its public exports. It has no separate build or `dist/` directory. Vite bundles shared source into each app build, and Vitest reads the source directly. The published package includes the CLI, built Studio assets, and agent skill; consumers do not need the private workspace packages.
+- `access-design build` writes the entry document to `.design/index.html`. Its data has no live revision, so Studio never requests the event stream.
+- `access-design run` serves the design folder as plain files at the server root. It answers `/` and `/index.html` with an entry document made in memory, and never writes it to disk. Its data includes a live revision: a random instance ID that the process makes when it starts, and a revision number. Because of that revision, Studio opens `/api/events`, the only path that the server adds. Each event carries the new design folder data and the changed paths. Studio takes the data, reloads only the screens that the paths affect, and keeps pan, zoom, and focus. A message from a restarted process, or one that skips revisions, makes Studio reload every screen. If the first read of the design folder fails, the data is empty and carries the read error. Studio shows that error until a read succeeds.
+
+The CLI entry point wires the command interface to its handlers. Commander declarations live in `apps/cli/src/commands/createProgram.ts`. The run, build, and validate handlers own application behavior; Commander generates help and reports argument errors.
+
+Each app owns its dependencies, TypeScript configuration, and build. Both apps declare `@access-design/shared` as a workspace dependency. Run `pnpm build` from the root to build the workspace and assemble the release in `dist/`. The private shared package exports TypeScript source through `./*` → `./src/*.ts`; test modules are excluded from its public exports. It has no separate build or `dist/` directory. Vite bundles shared source into each app build, and Vitest reads the source directly. The published package includes the CLI, the entry document template, and the agent skill; consumers do not need the private workspace packages.
 
 ## Release
 

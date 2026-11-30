@@ -1,7 +1,7 @@
-import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { expect, test as base, type Locator, type Page, type Request, type Response } from "@playwright/test";
+import { expect, test as base, type Locator, type Page, type Request } from "@playwright/test";
 import { createDesignFolder, snapshotTree, type DesignFiles, type DisposableDesignFolder } from "./support/designFolder.js";
 import { heightTag, screenDiagnostics, screenElement, screenFigure, screenHtml, widthTag } from "./support/screenSources.js";
 import { startCli, startStudio, type RunningStudio } from "./support/studioProcess.js";
@@ -413,25 +413,76 @@ test("keeps pages and screens while a folder cannot be read, then recovers", asy
   await expect(screenRows(page)).toHaveText(["Choose a space", "Foundations"]);
   // Studio shows the first page, Booking.
   await expect(page.locator("[data-ad-screen]")).toHaveCount(1);
-  const isFailedRead = (response: Response): boolean =>
-    response.url().endsWith("/api/design-folder") && !response.ok();
-  const failedRead = page.waitForResponse(isFailedRead);
 
   await design.chmod("screens/booking", 0o000);
-  // A later change makes Studio read the folder again while part of it is unreadable.
+  // A later change makes the local process read the folder again while part of it is unreadable.
   await design.write("screens/library/colors.html", mobileScreen("Colors"));
-  await failedRead;
-  // Studio reads again only after it has handled the failed read.
-  await page.waitForResponse(isFailedRead);
+  await expect.poll(() => design.studio.output()).toContain("access-design: could not read the design folder");
 
   await expect(screenRows(page)).toHaveText(["Choose a space", "Foundations"]);
   await expect(screenElement(page, "Choose a space").getByRole("heading")).toBeVisible();
 
+  // An edit to a screen in a folder that can be read still shows.
+  await navigationButton(page, "Library, 1 screen").click();
+  await expect(screenElement(page, "Foundations").getByRole("heading")).toBeVisible();
+  await design.write("screens/library/foundations.html", mobileScreen("Foundations", "<h1>Updated foundations</h1>"));
+  await expect(screenElement(page, "Foundations").getByRole("heading")).toHaveText("Updated foundations");
+  await expect(screenRows(page)).toHaveText(["Choose a space", "Foundations"]);
+
   await design.chmod("screens/booking", 0o755);
 
   await expect(screenRows(page)).toHaveText(["Choose a space", "Colors", "Foundations"]);
-  await expect(navigationButton(page, "Booking, 1 screen")).toHaveAttribute("aria-current", "page");
-  await expect(screenElement(page, "Choose a space").getByRole("heading")).toBeVisible();
+  await expect(navigationButton(page, "Library, 2 screens")).toHaveAttribute("aria-current", "page");
+  await expect(screenElement(page, "Colors").getByRole("heading")).toBeVisible();
+});
+
+test("shows why the folder could not be read at the start, then shows its screens once it can", async ({ page }) => {
+  const folder = await createDesignFolder({ "screens/booking/choose.html": mobileScreen("Choose a space") });
+  const screensDir = path.join(folder.designDir, "screens");
+  await chmod(screensDir, 0o000);
+  try {
+    const studio = await startStudio(folder.designDir);
+    try {
+      await page.goto(studio.url);
+      await expect(page.getByRole("alert")).toContainText(/Could not read the design folder: .*EACCES/);
+      await expect(page.getByText("No HTML screens found.")).toHaveCount(0);
+
+      // Restoring access gives no file event. The next timed read finds it.
+      await chmod(screensDir, 0o755);
+      await expect(screenRows(page)).toHaveText(["Choose a space"]);
+      await expect(screenElement(page, "Choose a space").getByRole("heading")).toBeVisible();
+      await expect(page.getByRole("alert")).toHaveCount(0);
+    } finally {
+      await studio.stop();
+    }
+  } finally {
+    await chmod(screensDir, 0o755);
+    await folder.dispose();
+  }
+});
+
+test("follows screens added and edited in the folder that a screens link names", async ({ page }) => {
+  const folder = await createDesignFolder({ "layouts/home.html": mobileScreen("Home") });
+  try {
+    await symlink(path.join(folder.designDir, "layouts"), path.join(folder.designDir, "screens"));
+    const studio = await startStudio(folder.designDir);
+    try {
+      await page.goto(studio.url);
+      await expect(screenRows(page)).toHaveText(["Home"]);
+      await expect(screenElement(page, "Home").getByRole("heading")).toBeVisible();
+
+      await writeFile(path.join(folder.designDir, "layouts/new.html"), mobileScreen("New"));
+      await expect(screenRows(page)).toHaveText(["Home", "New"]);
+      await expect(screenElement(page, "New").getByRole("heading")).toHaveText("New");
+
+      await writeFile(path.join(folder.designDir, "layouts/new.html"), mobileScreen("New", "<h1>Edited</h1>"));
+      await expect(screenElement(page, "New").getByRole("heading")).toHaveText("Edited");
+    } finally {
+      await studio.stop();
+    }
+  } finally {
+    await folder.dispose();
+  }
 });
 
 test("fits the first screen that appears in an empty folder", async ({ page, openDesign }) => {

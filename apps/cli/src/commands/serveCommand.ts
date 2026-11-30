@@ -1,4 +1,5 @@
 import path from "node:path";
+import { readEntryDocumentTemplate } from "../entryDocument/entryDocument.js";
 import { PortInUseError, startServer } from "../server/startServer.js";
 import { checkDesignFolder } from "./checkDesignFolder.js";
 import { errorMessage, reportCommandError } from "./commandErrors.js";
@@ -13,9 +14,10 @@ export async function serveCommand(options: ServeOptions): Promise<number> {
   const folderProblem = await checkDesignFolder(designDir);
   if (folderProblem) return reportCommandError(folderProblem);
 
+  const template = await readEntryDocumentTemplate(options.studioDir);
   let server;
   try {
-    server = await startServer({ designDir, studioDir: options.studioDir, port: options.port });
+    server = await startServer({ designDir, template, port: options.port });
   } catch (error) {
     if (error instanceof PortInUseError) {
       return reportCommandError(`${error.message} Choose another port with --port <number>, or use --port 0 for any free port.`);

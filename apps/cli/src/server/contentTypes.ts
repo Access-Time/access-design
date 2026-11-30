@@ -23,3 +23,8 @@ const contentTypes: Record<string, string> = {
 export function contentTypeFor(filePath: string): string {
   return contentTypes[path.extname(filePath).toLowerCase()] ?? "application/octet-stream";
 }
+
+/** True for a file name with an extension in the content type table. */
+export function hasKnownContentType(filePath: string): boolean {
+  return Object.hasOwn(contentTypes, path.extname(filePath).toLowerCase());
+}

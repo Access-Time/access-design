@@ -2,8 +2,10 @@ import { afterEach, expect, test, vi } from "vitest";
 import { designPathOf, designResourceUrl } from "./designResourceUrl";
 
 afterEach(() => vi.unstubAllGlobals());
+const stubPage = (url: string): void => { vi.stubGlobal("document", { baseURI: url }); };
+
 test("round trips design paths with spaces, Unicode, hashes and query characters", () => {
-  vi.stubGlobal("window", { location: { href: "http://localhost:3000/studio/" } });
+  stubPage("http://localhost:3000/studio/");
   const path = "screens/café/a #?.html";
   const url = designResourceUrl(path);
   expect(url.hash).toBe(""); expect(url.search).toBe("");
@@ -11,4 +13,29 @@ test("round trips design paths with spaces, Unicode, hashes and query characters
   expect(designPathOf(new URL(url.pathname, "http://other.test"))).toBeUndefined();
   expect(designPathOf(new URL("http://localhost:3000/outside/a.html"))).toBeUndefined();
   expect(designPathOf(new URL("%ZZ", designResourceUrl("screens/")))).toBeUndefined();
+});
+
+test("uses the folder of the entry document as the design folder, at any hosting path", () => {
+  stubPage("https://example.test/team/designs/index.html");
+  const url = designResourceUrl("screens/café/a #?.html");
+  expect(url.href).toBe("https://example.test/team/designs/screens/caf%C3%A9/a%20%23%3F.html");
+  expect(designPathOf(url)).toBe("screens/café/a #?.html");
+  expect(designPathOf(new URL("https://example.test/team/designs/shared/theme.css"))).toBe("shared/theme.css");
+  expect(designPathOf(new URL("https://example.test/team/other/theme.css"))).toBeUndefined();
+});
+
+const designs = "https://example.test/team/designs/";
+
+test.each([
+  ["the folder URL", designs, designs],
+  ["the folder URL without a trailing slash", "https://example.test/team/designs", designs],
+  ["the entry document", "https://example.test/team/designs/index.html", designs],
+  ["a URL with a query and a fragment", "https://example.test/team/designs?from=pr#top", designs],
+  ["a folder name with a dot", "https://example.test/team/designs.v2", "https://example.test/team/designs.v2/"],
+  ["the domain root", "https://example.test", "https://example.test/"],
+  ["the entry document at the domain root", "https://example.test/index.html", "https://example.test/"],
+])("finds the design folder from %s", (_name, pageUrl, folder) => {
+  stubPage(pageUrl);
+  expect(designResourceUrl("screens/home.html").href).toBe(`${folder}screens/home.html`);
+  expect(designPathOf(new URL(`${folder}shared/theme.css`))).toBe("shared/theme.css");
 });

@@ -1,21 +1,22 @@
-import { open, readFile, realpath, stat } from "node:fs/promises";
+import type { BigIntStats } from "node:fs";
+import { open, realpath, stat, type FileHandle } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { connect } from "node:net";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
-import { designEventsPath, designFolderSnapshotPath, designResourcePrefix, screenSourcePath } from "@access-design/shared/snapshot";
-import type { ScreenSource } from "@access-design/shared/screenSource";
-import { readScreenMetadata } from "../parsing/screenMetadata.js";
-import { readScreenDocument } from "../validation/screenDocument.js";
+import { entryDocumentName } from "@access-design/shared/entryDocument";
+import { designEventsPath } from "@access-design/shared/snapshot";
 import { errorMessage } from "../commands/commandErrors.js";
 import { isInsideFolder } from "../designFolder/isInsideFolder.js";
-import { isMissingPath, readDesignFolder } from "../designFolder/readDesignFolder.js";
+import { isMissingPath } from "../designFolder/readDesignFolder.js";
+import { createEntryDocument } from "../entryDocument/entryDocument.js";
 import { startChangeEvents, type ChangeEvents } from "./changeEvents.js";
 import { contentTypeFor } from "./contentTypes.js";
 
 export interface ServerOptions {
   designDir: string;
-  studioDir: string;
+  /** The Studio template of the entry document. */
+  template: string;
   port: number;
 }
 
@@ -34,13 +35,12 @@ const loopbackHost = "127.0.0.1";
 
 export async function startServer(options: ServerOptions): Promise<RunningServer> {
   const designDir = await realpath(options.designDir);
-  const studioDir = await realpath(options.studioDir);
 
   if (options.port !== 0 && (await acceptsConnections(options.port))) throw new PortInUseError(options.port);
 
   let changes: ChangeEvents | undefined;
   const server = createServer((request, response) => {
-    handleRequest(request, response, designDir, studioDir, changes).catch((error: unknown) => {
+    handleRequest(request, response, designDir, options.template, changes).catch((error: unknown) => {
       console.error(`access-design: could not answer ${request.method} ${request.url}: ${errorMessage(error)}`);
       if (!response.headersSent) sendText(response, 500, "Internal error.");
       else response.destroy();
@@ -57,7 +57,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   const address = server.address();
   if (address === null || typeof address === "string") throw new Error("The server has no TCP address.");
   // Watch only after the port is ours, so a busy port leaves no watcher behind.
-  const activeChanges = startChangeEvents(designDir);
+  const activeChanges = await startChangeEvents(designDir);
   changes = activeChanges;
 
   return {
@@ -95,7 +95,7 @@ async function handleRequest(
   request: IncomingMessage,
   response: ServerResponse,
   designDir: string,
-  studioDir: string,
+  template: string,
   changes: ChangeEvents | undefined,
 ): Promise<void> {
   if (request.method !== "GET" && request.method !== "HEAD") {
@@ -104,95 +104,87 @@ async function handleRequest(
     return;
   }
 
-  const url = parseRequestUrl(request.url ?? "/");
-  if (!url) {
+  const pathname = parseRequestPath(request.url ?? "/");
+  if (pathname === undefined) {
     sendText(response, 400, "Invalid request URL.");
     return;
   }
-  const { pathname, searchParams } = url;
-
-  if (pathname === screenSourcePath) {
-    const screenPath = searchParams.get("path") ?? "";
-    const segments = screenPath.split("/");
-    const filePath = screenPath.startsWith("screens/") && /\.html$/i.test(screenPath)
-      && !segments.includes("..") && !screenPath.includes("\\")
-      ? await resolveInside(designDir, segments.map(encodeURIComponent).join("/"))
-      : undefined;
-    if (!filePath) {
-      sendText(response, 404, "Not found.");
-      return;
-    }
-    const source = await readFile(filePath, "utf8");
-    const document = readScreenDocument(source);
-    const result: ScreenSource = { source, metadata: readScreenMetadata(document.head, path.basename(filePath)) };
-    response.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
-    response.end(request.method === "HEAD" ? undefined : JSON.stringify(result));
+  // The URL is printed only after the first read of the design folder.
+  if (!changes) {
+    sendText(response, 503, "Access Design is starting.");
     return;
   }
 
-  if (pathname === designFolderSnapshotPath) {
-    const snapshot = await readDesignFolder(designDir);
-    response.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
-    response.end(request.method === "HEAD" ? undefined : JSON.stringify(snapshot));
-    return;
-  }
-
-  if (pathname === designEventsPath && changes) {
+  if (pathname === designEventsPath) {
     changes.subscribe(request, response);
     return;
   }
 
-  if (pathname.startsWith(designResourcePrefix)) {
-    await sendFile(request, response, designDir, pathname.slice(designResourcePrefix.length));
+  // The entry document always comes from the current data, so an index.html
+  // in the design folder is not served here.
+  const requested = designFolderPath(designDir, pathname.slice(1));
+  if (requested !== undefined && isEntryDocumentPath(designDir, requested)) {
+    const { instanceId, revision, readError, pages, screens } = changes.current();
+    const live = readError === undefined ? { instanceId, revision } : { instanceId, revision, readError };
+    const html = createEntryDocument(template, { pages, screens, live });
+    response.writeHead(200, {
+      "Content-Type": contentTypeFor(entryDocumentName),
+      "Content-Length": Buffer.byteLength(html),
+      "Cache-Control": "no-store",
+    });
+    response.end(request.method === "HEAD" ? undefined : html);
     return;
   }
 
-  await sendFile(request, response, studioDir, pathname === "/" ? "index.html" : pathname.slice(1));
+  await sendFile(request, response, designDir, requested);
 }
 
-function parseRequestUrl(requestUrl: string): URL | undefined {
+/**
+ * True for the design folder itself and for its entry document. Paths compare
+ * without letter case and Unicode normalization differences, because common
+ * file systems ignore them.
+ */
+function isEntryDocumentPath(designDir: string, requested: string): boolean {
+  const comparable = (filePath: string): string => filePath.normalize("NFC").toLowerCase();
+  return requested === designDir || comparable(requested) === comparable(path.join(designDir, entryDocumentName));
+}
+
+function parseRequestPath(requestUrl: string): string | undefined {
   try {
-    return new URL(requestUrl, "http://localhost");
+    return new URL(requestUrl, "http://localhost").pathname;
   } catch {
     return undefined;
   }
 }
 
-/** Reject paths outside root, including symlinks that leave it. */
-async function sendFile(
-  request: IncomingMessage,
-  response: ServerResponse,
-  root: string,
-  encodedPath: string,
-): Promise<void> {
-  const filePath = await resolveInside(root, encodedPath);
-  if (filePath === undefined) {
+async function sendFile(request: IncomingMessage, response: ServerResponse, root: string, candidate: string | undefined): Promise<void> {
+  const file = candidate === undefined ? undefined : await openInside(root, candidate);
+  if (file === undefined) {
     sendText(response, 404, "Not found.");
     return;
   }
-  // Open before the headers, so a file that cannot be read gives an error
-  // status instead of a broken 200 response.
-  const handle = await open(filePath, "r");
+  const { handle, info } = file;
   try {
-    const info = await handle.stat();
+    const size = Number(info.size);
     response.writeHead(200, {
-      "Content-Type": contentTypeFor(filePath),
-      "Content-Length": info.size,
+      "Content-Type": contentTypeFor(file.path),
+      "Content-Length": size,
       // Design files change while people review them. Never show stale bytes.
       "Cache-Control": "no-store",
     });
-    if (request.method === "HEAD" || info.size === 0) {
+    if (request.method === "HEAD" || size === 0) {
       response.end();
       return;
     }
     // Send exactly the announced length, even if the file grows during the read.
-    await pipeline(handle.createReadStream({ autoClose: false, start: 0, end: info.size - 1 }), response);
+    await pipeline(handle.createReadStream({ autoClose: false, start: 0, end: size - 1 }), response);
   } finally {
     await handle.close();
   }
 }
 
-async function resolveInside(root: string, encodedPath: string): Promise<string | undefined> {
+/** The absolute path that an encoded URL path names in root, or `undefined` for a path that is invalid or outside root. */
+function designFolderPath(root: string, encodedPath: string): string | undefined {
   let relativePath: string;
   try {
     relativePath = decodeURIComponent(encodedPath);
@@ -200,19 +192,59 @@ async function resolveInside(root: string, encodedPath: string): Promise<string 
     return undefined;
   }
   if (relativePath.includes("\0")) return undefined;
-
   const candidate = path.resolve(root, relativePath);
-  if (!isInsideFolder(root, candidate)) return undefined;
+  return isInsideFolder(root, candidate) ? candidate : undefined;
+}
 
+/** Rejects folders, missing files, and symlinks that leave root. */
+async function resolveFile(root: string, candidate: string): Promise<{ path: string; info: BigIntStats } | undefined> {
   try {
     const resolved = await realpath(candidate);
     if (!isInsideFolder(root, resolved)) return undefined;
     // The root itself counts as inside, and this check rejects it as a folder.
-    return (await stat(resolved)).isFile() ? resolved : undefined;
+    const info = await stat(resolved, { bigint: true });
+    return info.isFile() ? { path: resolved, info } : undefined;
   } catch (error) {
     if (isMissingPath(error)) return undefined;
     throw error;
   }
+}
+
+/** Most times to open a file: one open, and one more if the file changes between the check and the open. */
+const openAttempts = 2;
+
+/**
+ * Opens the file that candidate names inside root, or returns `undefined`. A
+ * folder on the path can become a link that leaves root between the check and
+ * the open, so the opened file is served only if a check after the open still
+ * names the same file inside root. An editor that saves by renaming a new file
+ * over the old one also changes the file, so a mismatch opens the file again.
+ * The file is opened before the headers are sent, so a file that cannot be
+ * read gives an error status instead of a broken 200 response.
+ */
+async function openInside(root: string, candidate: string): Promise<{ path: string; handle: FileHandle; info: BigIntStats } | undefined> {
+  for (let attempt = 0; attempt < openAttempts; attempt += 1) {
+    const file = await resolveFile(root, candidate);
+    if (file === undefined) return undefined;
+    const handle = await open(file.path, "r");
+    let handedOff = false;
+    try {
+      const info = await handle.stat({ bigint: true });
+      const named = await resolveFile(root, candidate);
+      if (named === undefined) return undefined;
+      if (isSameFile(named.info, info)) {
+        handedOff = true;
+        return { path: file.path, handle, info };
+      }
+    } finally {
+      if (!handedOff) await handle.close();
+    }
+  }
+  return undefined;
+}
+
+function isSameFile(a: BigIntStats, b: BigIntStats): boolean {
+  return a.dev === b.dev && a.ino === b.ino;
 }
 
 function sendText(response: ServerResponse, status: number, text: string): void {

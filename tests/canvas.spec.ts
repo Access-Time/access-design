@@ -317,6 +317,7 @@ test("focuses a screen that was hidden by its size after it loads again, not its
   const source = await readFile(foundationsPath, "utf8");
   await writeFile(foundationsPath, source.replace('content="860"', 'content="500"').replace('content="760"', 'content="400"'));
 
+  // Click at once, before the change reaches the data of the Pages panel.
   await navigationButton(page, "Foundations").click();
   await expect(screenFigure(page, "Foundations").locator("figcaption")).toHaveText("Foundations500 × 400");
   // 500 × 433 with its label fits the 970 × 540 area at 100%; the earlier 860 × 760 would give 68%.

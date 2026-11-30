@@ -225,7 +225,7 @@ test("places root and body margins inside the frame as a browser window does", a
 
   const standalone = await context.newPage();
   await standalone.setViewportSize({ width: 400, height: 300 });
-  await standalone.goto(new URL("design/screens/margins.html", studio.url).href);
+  await standalone.goto(new URL("screens/margins.html", studio.url).href);
   const alone = await standalone.locator("html").evaluate(readBoxes);
 
   expect(inStudio).toEqual(alone);

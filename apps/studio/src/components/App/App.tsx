@@ -4,7 +4,7 @@ import { useApp } from "./useApp";
 
 export function App() {
   const {
-    snapshot,
+    data,
     selectedPage,
     focusedScreen,
     viewRequest,
@@ -19,10 +19,9 @@ export function App() {
   } = useApp();
   return (
     <div className="surface">
-      {snapshot && (
+      {data && (
         <PagesPanel
-          snapshot={snapshot}
-          changes={feed}
+          data={data}
           selectedPage={selectedPage}
           focusedScreen={focusedScreen}
           open={panelOpen}
