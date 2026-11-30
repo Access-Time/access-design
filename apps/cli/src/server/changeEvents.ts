@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
+import { lstat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import path from "node:path";
 import { screensFolder } from "@access-design/shared/pages";
 import type { DesignChange } from "@access-design/shared/snapshot";
 import { errorMessage } from "../commands/commandErrors.js";
 import { readDesignFolderData } from "../designFolder/readDesignFolderData.js";
-import { watchDesignFolder } from "../designFolder/watchDesignFolder.js";
+import { watchDesignFolder, type ChangedPaths } from "../designFolder/watchDesignFolder.js";
 import { hasKnownContentType } from "./contentTypes.js";
 
 export interface ChangeEvents {
@@ -80,17 +82,18 @@ export async function startChangeEvents(designDir: string): Promise<ChangeEvents
     }
   };
 
+  const changed = async (paths: ChangedPaths): Promise<void> => {
+    if (paths && !(await anyCanChangeData(designDir, paths))) {
+      if (!closed) publish(paths);
+      return;
+    }
+    unread = paths && unread ? [...unread, ...paths] : null;
+    void update();
+  };
+
   const watcher = watchDesignFolder(
     designDir,
-    (paths) => {
-      // Before the first read ends, no Studio page has the data yet.
-      if (paths && !paths.some(canChangeData)) {
-        if (!firstRead) publish(paths);
-        return;
-      }
-      unread = paths && unread ? [...unread, ...paths] : null;
-      void update();
-    },
+    (paths) => void changed(paths),
     (error) => console.error(`access-design: live updates stopped: ${error.message}`),
   );
   await update();
@@ -123,14 +126,26 @@ export async function startChangeEvents(designDir: string): Promise<ChangeEvents
   };
 }
 
+async function anyCanChangeData(designDir: string, paths: string[]): Promise<boolean> {
+  const results = await Promise.all(paths.map((changedPath) => canChangeData(designDir, changedPath)));
+  return results.includes(true);
+}
+
 /**
  * True for a path that can change the pages, screens, or metadata: the screens
- * folder, or an item in it that is not a file of a known non-HTML type. A
- * removed item can be a folder, so a name without such an extension counts.
+ * folder, or an item in it that is not an existing file of a known non-HTML
+ * type. A page folder can have a name such as `Next.js`, and a removed item
+ * can have been such a folder, so only a file that exists now is a resource.
  * Letter case is ignored, as common file systems ignore it.
  */
-function canChangeData(changedPath: string): boolean {
+async function canChangeData(designDir: string, changedPath: string): Promise<boolean> {
   const comparable = changedPath.toLowerCase();
   if (comparable !== screensFolder && !comparable.startsWith(`${screensFolder}/`)) return false;
-  return comparable.endsWith(".html") || !hasKnownContentType(comparable);
+  if (comparable.endsWith(".html") || !hasKnownContentType(comparable)) return true;
+  try {
+    return !(await lstat(path.join(designDir, changedPath))).isFile();
+  } catch {
+    // Missing or unreadable: it may have been a page folder.
+    return true;
+  }
 }

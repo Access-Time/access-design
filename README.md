@@ -165,7 +165,7 @@ Use a static build to share the canvas through ordinary static HTTP hosting, for
 
 Studio in the static entry document has the same pages, screen navigation, pan, zoom, and Fit as Studio from `access-design run`. It does not follow file changes. Serve the folder over HTTP; opening the entry document directly from the file system is not supported.
 
-While `access-design run` is active, it answers `/` and `/index.html` with an entry document made from the current folder. It does not serve a `.design/index.html` file at those paths, whether a build wrote it or not. It also answers `/api/events` with its live event stream, so it does not serve a `.design/api/events` file.
+While `access-design run` is active, it answers `/` and `/index.html` with an entry document made from the current folder. It does not serve a `.design/index.html` file at those paths, in any letter case, whether a build wrote it or not. It also answers `/api/events` with its live event stream, so it does not serve a `.design/api/events` file at that path.
 
 The build replaces an `index.html` that an earlier build wrote. If `.design/index.html` exists and the build did not write it, the build stops with an error and leaves the file unchanged. Move or rename that file, then build again. The entry document is outside `screens/`, so it is never listed as a screen.
 
@@ -246,7 +246,7 @@ tests/
 | `skills/access-design/` | Own the installable agent instructions and example design folder. Keep the skill at the repository root and include it in the published npm package. Support installation from GitHub and from the installed package. |
 | `tests/` | Check complete application workflows and installation of the published package. Keep unit tests and tests for one module beside the code they test in each app or package. |
 
-The CLI owns design-file parsing. It reads the pages, the screens, and the metadata of each screen: the design folder data. The Pages panel uses that metadata for screen names. Each screen frame reads its name and explicit dimensions from the same source that it renders, with the same shared metadata rules, so a frame never shows one version of a file at the size of another. Studio then resolves CSS dimensions in the browser. The shared package contains their common definitions and rules.
+The CLI reads the design folder data: the pages, the screens, and the metadata of each screen. The Pages panel uses that metadata for screen names. Each screen frame reads its name and explicit dimensions from the same source that it renders, with the same shared metadata rules, so a frame never shows one version of a file at the size of another. Studio then resolves CSS dimensions in the browser. The shared package contains their common definitions and rules.
 
 Studio always starts from an entry document. The Studio build writes `entry-document.html`, the template: the Studio page with its script and styles inside. The CLI adds a `<meta name="access-design-generated" content="static-canvas">` marker and a JSON element with the design folder data. Studio reads the data from that element and loads screens and resources relative to the entry document URL.
 

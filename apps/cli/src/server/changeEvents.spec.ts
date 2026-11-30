@@ -167,8 +167,30 @@ test.skipIf(process.getuid?.() === 0)(
   10_000,
 );
 
+test("reads the data again for a page folder whose name looks like a resource file", async ({ onTestFinished }) => {
+  const dir = await designFolder(onTestFinished, { "screens/a.html": "<title>A</title>" });
+  const events = await startChangeEvents(dir);
+  const { open } = await serveEvents(events, onTestFinished);
+  const reader = await open();
+  const start = await readChange(reader);
+
+  // An empty page folder named like a file, and a moved one that no longer exists.
+  await mkdir(path.join(dir, "screens/Next.js"));
+  watcher.changed(["screens/Next.js", "screens/app.json"]);
+  expect(await readChange(reader)).toEqual({
+    ...start,
+    revision: 1,
+    pages: [{ path: "Next.js" }],
+    paths: ["screens/Next.js", "screens/app.json"],
+  });
+});
+
 test("sends a resource change at once with the current data, without reading the screens again", async ({ onTestFinished }) => {
-  const dir = await designFolder(onTestFinished, { "screens/a.html": "<title>A</title>", "styles/site.css": "" });
+  const dir = await designFolder(onTestFinished, {
+    "screens/a.html": "<title>A</title>",
+    "screens/booking/hero.png": "",
+    "styles/site.css": "",
+  });
   const events = await startChangeEvents(dir);
   const { open } = await serveEvents(events, onTestFinished);
   const reader = await open();

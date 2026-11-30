@@ -288,6 +288,7 @@ test("a rebuild replaces the entry document and refreshes screens that were adde
     await openStaticCanvas(page, server, 3);
     await expect(navigationButton(page, "One, 2 screens")).toBeVisible();
     await expect(frameLabel(page, "Gamma")).toHaveText("Gamma600 × 300");
+    await expect(navigationButton(page, "Gamma")).toBeVisible();
 
     const design = (file: string): string => path.join(folder.designDir, file);
     await rm(design("screens/one/alpha.html"));
@@ -314,6 +315,10 @@ test("a rebuild replaces the entry document and refreshes screens that were adde
     await expect(frameLabel(page, "Beta")).toHaveText("Beta500 × 300");
     await expect(frameLabel(page, "Delta")).toHaveText("Delta320 × 480");
     await expect(frameLabel(page, "Gamma renamed")).toHaveText("Gamma renamed700 × 350");
+    // Frames read their own source. The Pages panel shows the names that the build wrote.
+    await expect(navigationButton(page, "Gamma renamed")).toBeVisible();
+    await expect(navigationButton(page, "Gamma")).toHaveCount(0);
+    await expect(navigationButton(page, "Delta")).toBeVisible();
     // The entry document beside the screens is never listed as a screen.
     await expect(page.getByRole("navigation", { name: "Folder pages" }).getByRole("button", { name: /index/i })).toHaveCount(0);
   } finally {
