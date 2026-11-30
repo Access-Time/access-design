@@ -1,12 +1,10 @@
-import { open, readFile, realpath, stat } from "node:fs/promises";
+import { open, realpath, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { connect } from "node:net";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { designEventsPath, designFolderSnapshotPath, designResourcePrefix, screenSourcePath } from "@access-design/shared/snapshot";
-import type { ScreenSource } from "@access-design/shared/screenSource";
-import { readScreenMetadata } from "../parsing/screenMetadata.js";
-import { readScreenDocument } from "../validation/screenDocument.js";
+import { readScreenSource } from "../parsing/readScreenSource.js";
 import { errorMessage } from "../commands/commandErrors.js";
 import { isInsideFolder } from "../designFolder/isInsideFolder.js";
 import { isMissingPath, readDesignFolder } from "../designFolder/readDesignFolder.js";
@@ -122,9 +120,7 @@ async function handleRequest(
       sendText(response, 404, "Not found.");
       return;
     }
-    const source = await readFile(filePath, "utf8");
-    const document = readScreenDocument(source);
-    const result: ScreenSource = { source, metadata: readScreenMetadata(document.head, path.basename(filePath)) };
+    const result = await readScreenSource(filePath);
     response.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
     response.end(request.method === "HEAD" ? undefined : JSON.stringify(result));
     return;
