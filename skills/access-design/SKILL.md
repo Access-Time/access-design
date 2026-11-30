@@ -24,7 +24,7 @@ npx --no access-design build .design          # write .design/index.html for sta
 - `access-design .design` without `run` also serves Studio.
 - `run` serves Studio at `/` from the current folder, not from `.design/index.html`. Other design files load from their paths below the root URL, for example `/screens/sign-in/mobile.html`.
 - Run `build` only when the user asks for a static or shared canvas. It writes only `.design/index.html`. It exits with 1 and changes nothing when an `index.html` exists that an earlier build did not write. Do not delete or rename that file without the user's approval.
-- Studio in the static entry document shows the screen list, names, and sizes from the last build. Build again after you add, move, remove, rename, or resize a screen. Serve the whole `.design/` folder over HTTP to view it.
+- Studio in the static entry document shows the screen list and the Pages panel names from the last build. Build again after you add, move, remove, or rename a screen. Serve the whole `.design/` folder over HTTP to view it.
 - If npx reports that the package is missing, follow [Install or update](#install-or-update).
 - Studio runs until it gets Ctrl+C or SIGTERM. Start it as a background process. Read the URL from its line `Open http://127.0.0.1:<port>/`.
 - A busy port stops the command with a `--port` hint. Reuse the running Studio only if you know that it serves this folder. Otherwise use `--port 0`.

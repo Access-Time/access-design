@@ -157,11 +157,11 @@ Use a static build to share the canvas through ordinary static HTTP hosting, for
    access-design build .design
    ```
 
-   The command writes the static entry document, `.design/index.html`, and exits. The entry document contains Studio and the list of pages and screens, with each screen's name and size. It references your screens, stylesheets, fonts, and images. It does not copy or change them.
+   The command writes the static entry document, `.design/index.html`, and exits. The entry document contains Studio and the list of pages and screens, with each screen's name. It references your screens, stylesheets, fonts, and images. It does not copy or change them.
 
 2. Publish the whole `.design/` folder with your static hosting workflow. Keep its folder structure. The canvas works at the domain root or below a nested path, such as `https://example.com/designs/`. Open the folder URL, with or without a trailing `/`, or open its `index.html`. A host may serve the folder without a trailing `/` and without a redirect; the canvas still loads the screens from that folder.
 
-3. After you change the designs, run the build again and publish the folder again. The hosted screen list, names, and sizes come from the last build. Screens and resources load from their files, so publish a build together with the design files it was built from.
+3. After you change the designs, run the build again and publish the folder again. The hosted screen list and Pages panel names come from the last build. Screens and resources load from their files, so publish a build together with the design files it was built from.
 
 Studio in the static entry document has the same pages, screen navigation, pan, zoom, and Fit as Studio from `access-design run`. It does not follow file changes. Serve the folder over HTTP; opening the entry document directly from the file system is not supported.
 
@@ -246,7 +246,7 @@ tests/
 | `skills/access-design/` | Own the installable agent instructions and example design folder. Keep the skill at the repository root and include it in the published npm package. Support installation from GitHub and from the installed package. |
 | `tests/` | Check complete application workflows and installation of the published package. Keep unit tests and tests for one module beside the code they test in each app or package. |
 
-The CLI reads the design folder data: the pages, the screens, and the metadata of each screen. The Pages panel uses that metadata for screen names. Each screen frame reads its name and explicit dimensions from the same source that it renders, with the same shared metadata rules, so a frame never shows one version of a file at the size of another. Studio then resolves CSS dimensions in the browser. The shared package contains their common definitions and rules.
+The CLI reads the design folder data: the pages, the screens, and the name of each screen. The Pages panel uses those names. The data does not carry sizes or metadata diagnostics. Each screen frame reads its name, explicit dimensions, and metadata diagnostics from the same source that it renders, with the same shared metadata rules, so a frame never shows one version of a file at the size of another. Studio then resolves CSS dimensions in the browser. The shared package contains their common definitions and rules.
 
 Studio always starts from an entry document. The Studio build writes `entry-document.html`, the template: the Studio page with its script and styles inside. The CLI adds a `<meta name="access-design-generated" content="static-canvas">` marker and a JSON element with the design folder data. Studio reads the data from that element and loads screens and resources relative to the entry document URL.
 
