@@ -45,7 +45,11 @@ export interface LiveRevision {
    * the process restarted and its revisions started again.
    */
   instanceId: string;
-  /** Increases by one with each message that the process sends after its first read of the design folder. */
+  /**
+   * Increases by one each time the process publishes a change after its first
+   * read of the design folder. The first message on a new event stream repeats
+   * the current revision.
+   */
   revision: number;
   /**
    * Why the process could not read the design folder. Set only while no read

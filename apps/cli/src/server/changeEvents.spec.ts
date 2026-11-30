@@ -362,11 +362,13 @@ test("ignores a screens link that leaves the design folder", async ({ onTestFini
   const start = await readChange(reader);
   expect(start.screens).toEqual([]);
 
-  // No folder in the design folder stands for screens/, so nothing is mapped or read again.
+  // No folder in the design folder stands for screens/, so nothing is mapped or read again,
+  // not even for a path under the outside target, which a watcher does not report anyway.
   const readsBefore = reads.count;
   await write(dir, "layouts/new.html", "<title>New</title>");
-  watcher.changed(["layouts/new.html"]);
-  expect(await readChange(reader)).toEqual({ ...start, revision: 1, paths: ["layouts/new.html"] });
+  const underTarget = path.relative(dir, path.join(outside, "home.html"));
+  watcher.changed(["layouts/new.html", underTarget]);
+  expect(await readChange(reader)).toEqual({ ...start, revision: 1, paths: ["layouts/new.html", underTarget] });
   expect(reads.count).toBe(readsBefore);
 });
 

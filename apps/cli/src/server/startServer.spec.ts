@@ -23,7 +23,8 @@ vi.mock("./changeEvents.js", async (importOriginal) => {
  * `suffix`, and keeps the handle that it opens.
  */
 const opening = vi.hoisted(() => ({
-  next: undefined as { suffix: string; before(): Promise<void>; after(): Promise<void> } | undefined,
+  /** Runs around the next `times` opens (default 1) of a path that ends with `suffix`. */
+  next: undefined as { suffix: string; times?: number; before(): Promise<void>; after(): Promise<void> } | undefined,
   handles: [] as FileHandle[],
 }));
 vi.mock("node:fs/promises", async (importOriginal) => {
@@ -33,7 +34,8 @@ vi.mock("node:fs/promises", async (importOriginal) => {
     open: async (...args: Parameters<typeof actual.open>) => {
       const hook = opening.next;
       if (!hook || !String(args[0]).endsWith(hook.suffix)) return actual.open(...args);
-      opening.next = undefined;
+      hook.times = (hook.times ?? 1) - 1;
+      if (hook.times <= 0) opening.next = undefined;
       await hook.before();
       const handle = await actual.open(...args);
       opening.handles.push(handle);
@@ -157,6 +159,14 @@ test("never sends a file outside the design folder when a folder on its path bec
     expect(await restored.text()).toBe(method === "GET" ? "public" : "");
   }
 
+  // When every attempt opens a different file, nothing is sent.
+  for (const method of ["GET", "HEAD"]) {
+    opening.next = { suffix, times: 2, before: swapOut, after: swapBack };
+    const swapped = await fetch(`${server.url}screens/page/a.html`, { method });
+    expect(swapped.status, method).toBe(404);
+    expect(await swapped.text()).not.toContain("private");
+  }
+
   // An editor that saves by renaming a new file over the old one gives the new file, not a 404.
   const file = path.join(page, "a.html");
   const saveByRename = async (): Promise<void> => {
@@ -169,7 +179,7 @@ test("never sends a file outside the design folder when a folder on its path bec
   expect(await saved.text()).toBe("updated");
   await writeFile(file, "public");
 
-  expect(opening.handles).toHaveLength(4);
+  expect(opening.handles).toHaveLength(8);
   // A closed handle has no file descriptor.
   for (const handle of opening.handles) expect(handle.fd).toBe(-1);
 

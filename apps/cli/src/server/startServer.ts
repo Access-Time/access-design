@@ -210,7 +210,7 @@ async function resolveFile(root: string, candidate: string): Promise<{ path: str
   }
 }
 
-/** Times to open a file again when it changes between the check and the open. */
+/** Most times to open a file: one open, and one more if the file changes between the check and the open. */
 const openAttempts = 2;
 
 /**
@@ -227,17 +227,17 @@ async function openInside(root: string, candidate: string): Promise<{ path: stri
     const file = await resolveFile(root, candidate);
     if (file === undefined) return undefined;
     const handle = await open(file.path, "r");
-    let opened = false;
+    let handedOff = false;
     try {
       const info = await handle.stat({ bigint: true });
       const named = await resolveFile(root, candidate);
       if (named === undefined) return undefined;
       if (isSameFile(named.info, info)) {
-        opened = true;
+        handedOff = true;
         return { path: file.path, handle, info };
       }
     } finally {
-      if (!opened) await handle.close();
+      if (!handedOff) await handle.close();
     }
   }
   return undefined;
