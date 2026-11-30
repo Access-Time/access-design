@@ -120,7 +120,7 @@ Run commands from your project's root folder.
 
 | Command | What it does |
 | --- | --- |
-| `access-design run` | Serve Studio for `.design/` at `http://127.0.0.1:4317/`, with live updates. |
+| `access-design run` | Serve Studio for `.design/` at `http://127.0.0.1:4317/`, with live updates. It never writes `index.html`. |
 | `access-design run path/to/design` | Serve Studio for another design folder. |
 | `access-design run --port 4320` | Use a specific port. |
 | `access-design run --port 0` | Use any free port. Open the URL printed in the terminal. |
@@ -164,6 +164,8 @@ Use a static build to share the canvas through ordinary static HTTP hosting, for
 3. After you change the designs, run the build again and publish the folder again. The hosted screen list, names, and sizes come from the last build. Screens and resources load from their files, so publish a build together with the design files it was built from.
 
 Studio in the static entry document has the same pages, screen navigation, pan, zoom, and Fit as Studio from `access-design run`. It does not follow file changes. Serve the folder over HTTP; opening the entry document directly from the file system is not supported.
+
+While `access-design run` is active, it answers `/` and `/index.html` with an entry document made from the current folder. It does not serve a `.design/index.html` file at those paths, whether a build wrote it or not.
 
 The build replaces an `index.html` that an earlier build wrote. If `.design/index.html` exists and the build did not write it, the build stops with an error and leaves the file unchanged. Move or rename that file, then build again. The entry document is outside `screens/`, so it is never listed as a screen.
 
@@ -238,19 +240,22 @@ tests/
 
 | Location | Responsibilities |
 | --- | --- |
-| `apps/cli/` | Own the `access-design` command. Read `.design` folders, discover pages and screens, parse HTML metadata, and validate files. Run the local HTTP server and file watcher. Serve screen records, resources, change events, and the built Studio assets. Write the static entry document and protect authored files at its path. Handle terminal output and process shutdown. |
-| `apps/studio/` | Own the React interface. Render screens and styles, load resources, and resolve dimensions that require browser layout. Handle page navigation, diagnostics display, screen focus, pan, and zoom. Consume the CLI's HTTP API and change events, or the data in a static entry document. Build `static-canvas.html`, the template of the static entry document, with the Studio script and styles inside. |
+| `apps/cli/` | Own the `access-design` command. Read `.design` folders, discover pages and screens, parse HTML metadata, and validate files. Run the local HTTP server and file watcher. Make the entry document from the Studio template and the design folder data, serve it and the design files, and send the live events. Write the static entry document and protect authored files at its path. Handle terminal output and process shutdown. |
+| `apps/studio/` | Own the React interface. Render screens and styles, load resources, and resolve dimensions that require browser layout. Handle page navigation, diagnostics display, screen focus, pan, and zoom. Start from the data in the entry document, and follow the live events when the data says that the document is live. Build `entry-document.html`, the template of the entry document, with the Studio script and styles inside. |
 | `packages/shared/` | Own types and rules that both apps need, such as screen records, change-event definitions, and the resource rules that decide which attributes and links load design files. Both apps declare this package as a dependency. Keep it free of Node.js, DOM, and React dependencies. Add code here only when both apps need it. |
 | `skills/access-design/` | Own the installable agent instructions and example design folder. Keep the skill at the repository root and include it in the published npm package. Support installation from GitHub and from the installed package. |
 | `tests/` | Check complete application workflows and installation of the published package. Keep unit tests and tests for one module beside the code they test in each app or package. |
 
-The CLI owns design-file parsing. Its `/api/screen?path=...` endpoint returns HTML source and parsed metadata from the same file read. Studio uses the metadata for screen names and explicit dimensions, then resolves CSS dimensions in the browser. The shared package contains their common definitions and rules.
+The CLI owns design-file parsing. It reads the pages, the screens, and the metadata of each screen: the design folder data. Studio uses the metadata for screen names and explicit dimensions, then resolves CSS dimensions in the browser. The shared package contains their common definitions and rules.
 
-`access-design build` uses the same discovery and metadata parsing. The Studio build writes `static-canvas.html`, the template of the static entry document: a copy of the Studio page with its script and styles inside. The build command adds a `<meta name="access-design-generated" content="static-canvas">` marker and a JSON element with the pages, screens, and metadata, then writes the result, the static entry document, to `.design/index.html`. The same Studio bundle runs when the CLI serves Studio and in the static entry document. When it finds the JSON element, it reads the snapshot and metadata from it, loads screens and resources from the design folder that holds the entry document, and opens no event stream.
+Studio always starts from an entry document. The Studio build writes `entry-document.html`, the template: the Studio page with its script and styles inside. The CLI adds a `<meta name="access-design-generated" content="static-canvas">` marker and a JSON element with the design folder data. Studio reads the data from that element and loads screens and resources relative to the entry document URL.
 
-The CLI entry point wires the command interface to its handlers. Commander declarations live in `apps/cli/src/commands/createProgram.ts`. The serve and validate handlers own application behavior; Commander generates help and reports argument errors.
+- `access-design build` writes the entry document to `.design/index.html`. Its data has no live revision, so Studio never requests the event stream.
+- `access-design run` serves the design folder as plain files at the server root. It answers `/` and `/index.html` with an entry document made in memory, and never writes it to disk. Its data includes the process ID and revision, so Studio opens `/api/events`, the only path that the server adds. Each event carries the new design folder data and the changed paths. Studio takes the data, reloads only the screens that the paths affect, and keeps pan, zoom, and focus. A message from a restarted process, or one that skips revisions, makes Studio reload every screen.
 
-Each app owns its dependencies, TypeScript configuration, and build. Both apps declare `@access-design/shared` as a workspace dependency. Run `pnpm build` from the root to build the workspace and assemble the release in `dist/`. The private shared package exports TypeScript source through `./*` → `./src/*.ts`; test modules are excluded from its public exports. It has no separate build or `dist/` directory. Vite bundles shared source into each app build, and Vitest reads the source directly. The published package includes the CLI, built Studio assets, and agent skill; consumers do not need the private workspace packages.
+The CLI entry point wires the command interface to its handlers. Commander declarations live in `apps/cli/src/commands/createProgram.ts`. The run, build, and validate handlers own application behavior; Commander generates help and reports argument errors.
+
+Each app owns its dependencies, TypeScript configuration, and build. Both apps declare `@access-design/shared` as a workspace dependency. Run `pnpm build` from the root to build the workspace and assemble the release in `dist/`. The private shared package exports TypeScript source through `./*` → `./src/*.ts`; test modules are excluded from its public exports. It has no separate build or `dist/` directory. Vite bundles shared source into each app build, and Vitest reads the source directly. The published package includes the CLI, the entry document template, and the agent skill; consumers do not need the private workspace packages.
 
 ## Release
 

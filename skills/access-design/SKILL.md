@@ -22,6 +22,7 @@ npx --no access-design build .design          # write .design/index.html for sta
 
 - `validate` and `run` only read the folder. They never create or change files.
 - `access-design .design` without `run` also serves Studio.
+- `run` serves Studio at `/` from the current folder, not from `.design/index.html`. Other design files load from their paths below the root URL, for example `/screens/sign-in/mobile.html`.
 - Run `build` only when the user asks for a static or shared canvas. It writes only `.design/index.html`. It exits with 1 and changes nothing when an `index.html` exists that an earlier build did not write. Do not delete or rename that file without the user's approval.
 - Studio in the static entry document shows the screen list, names, and sizes from the last build. Build again after you add, move, remove, rename, or resize a screen. Serve the whole `.design/` folder over HTTP to view it.
 - If npx reports that the package is missing, follow [Install or update](#install-or-update).
@@ -188,7 +189,7 @@ Use the browser tool that your environment has, such as Playwright or a built-in
 For scripted checks, each screen is a `figure` whose accessible name is the screen name. The rendered screen root is `[data-ad-screen="screens/sign-in/mobile.html"]`. Take screenshots of that element at 100%.
 
 - Saved changes appear in about a second. Do not reload the page. A new empty file shows "... is empty. It may still be being written." until it has content.
-- In the rendered DOM, `html` and `body` are `ad-html` and `ad-body`, and resource URLs look like `/design/shared/images/logo.svg?ad-v=0`. Write the original relative paths in the source files.
+- In the rendered DOM, `html` and `body` are `ad-html` and `ad-body`, and resource URLs look like `/shared/images/logo.svg?ad-v=0`. Write the original relative paths in the source files.
 - In a large folder, choose one page in the Pages panel. Fit on hundreds of screens makes them too small to read.
 
 ## Apply feedback
