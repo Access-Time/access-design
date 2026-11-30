@@ -11,7 +11,7 @@ export default defineConfig({
     emptyOutDir: true,
     minify: false,
     rollupOptions: {
-      output: { entryFileNames: "main.js" },
+      output: { entryFileNames: "main.js", chunkFileNames: "[name].js" },
     },
   },
 });

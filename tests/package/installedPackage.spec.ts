@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 import { expect, test } from "@playwright/test";
 import { snapshotTree } from "../support/designFolder.js";
 import { startOtherServer } from "../support/otherServer.js";
+import { startStaticServer } from "../support/staticServer.js";
 import { runCli, startStudio, type CliLaunch } from "../support/studioProcess.js";
 
 // The packed-install acceptance test. It packs this checkout with `pnpm pack`,
@@ -40,6 +41,10 @@ const skillsCliVersion = "1.9.1";
 
 /** Named imports from node:fs that only read. Anything else could write to a design folder. */
 const readOnlyFsImports = new Set(["open", "readFile", "readdir", "realpath", "stat", "lstat", "lstatSync", "readdirSync", "watch", "type FSWatcher"]);
+
+/** The one bundled module that writes: it writes the static entry document for `access-design build`. */
+const entryDocumentWriter = "cli/writeEntryDocument.js";
+const entryDocumentWriterFsImports = new Set([...readOnlyFsImports, "writeFile", "rename", "rm"]);
 
 let workDir: string;
 let consumerDir: string;
@@ -128,7 +133,9 @@ test("installs Studio, the CLI, the skill, and the documentation from the packag
     "README.md",
     "dist/studio/THIRD-PARTY-LICENSES.md",
     "dist/cli/main.js",
+    `dist/${entryDocumentWriter}`,
     "dist/studio/index.html",
+    "dist/studio/static-canvas.html",
     "media/canvas-all-pages.webp",
     "skills/access-design/SKILL.md",
     "skills/access-design/example/.design/screens/sign-in/mobile.html",
@@ -256,6 +263,40 @@ test("serves the design folder from the installed bin, read-only, in the browser
   expect(await snapshotTree(designDir)).toEqual(before);
 });
 
+test("builds the static canvas with the documented npx command and shows it from a static server", async ({ page }) => {
+  // A project folder inside the consumer project, so npx finds the installed bin.
+  const buildDir = path.join(consumerDir, "static-build");
+  await cp(designDir, path.join(buildDir, ".design"), { recursive: true });
+  const before = await snapshotTree(path.join(buildDir, ".design"));
+  const { stdout } = await execFileAsync("npx", ["--no", "access-design", "build", ".design"], { cwd: buildDir, env: launch.env });
+  expect(stdout).toContain(`Built ${path.join(buildDir, ".design", "index.html")} with 4 screens.`);
+  const { "index.html": entry, ...rest } = await snapshotTree(path.join(buildDir, ".design"));
+  expect(entry).toBeDefined();
+  expect(rest).toEqual(before);
+
+  const server = await startStaticServer(path.join(buildDir, ".design"), "/hosted/");
+  const failed: string[] = [];
+  page.on("response", (response) => {
+    if (response.status() >= 400) failed.push(`${response.status()} ${response.url()}`);
+  });
+  try {
+    await page.setViewportSize({ width: 1800, height: 1200 });
+    await page.goto(server.url);
+    for (const screen of exampleScreens) {
+      await expect(page.getByRole("figure", { name: screen.name, exact: true }).locator(":scope > figcaption")).toHaveText(`${screen.name}${screen.size}`);
+    }
+    const logos = page.locator('[data-ad-screen] img[src*="shared/images/logo.svg"]');
+    await expect(logos).toHaveCount(exampleScreens.length);
+    for (const logo of await logos.all()) {
+      await expect.poll(() => logo.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+    }
+    expect(failed).toEqual([]);
+    expect(server.requests.filter((request) => !request.startsWith("/hosted/") || /^\/hosted\/(api|design)\//.test(request))).toEqual([]);
+  } finally {
+    await server.close();
+  }
+});
+
 test("reports a busy port, stops, and restarts on the same port without disturbing another program", async () => {
   const other = await startOtherServer();
   try {
@@ -292,15 +333,16 @@ test("reports a missing design folder without creating it", async () => {
   expect(await readdir(consumerDir)).toEqual(before);
 });
 
-test("uses read-only named filesystem imports and read-mode open calls in bundled Node.js code", async () => {
+test("uses read-only named filesystem imports and read-mode open calls in bundled Node.js code, except the entry document writer", async () => {
   const nodeFiles = (await listFiles(path.join(installedDir, "dist"))).filter((file) => file.endsWith(".js") && !file.startsWith("studio/"));
-  expect(nodeFiles.length).toBeGreaterThan(0);
+  expect(nodeFiles).toContain(entryDocumentWriter);
   for (const file of nodeFiles) {
+    const allowedFsImports = file === entryDocumentWriter ? entryDocumentWriterFsImports : readOnlyFsImports;
     const code = await readFile(path.join(installedDir, "dist", file), "utf8");
     expect(code, `${file} imports fs only by name`).not.toMatch(/import\s+(\*\s+as\s+)?\w+\s+from\s+["']node:fs/);
     for (const match of code.matchAll(/import\s*\{([^}]*)\}\s*from\s*["']node:fs(?:\/promises)?["']/g)) {
       for (const name of (match[1] ?? "").split(",").map((part) => part.trim()).filter(Boolean)) {
-        expect(readOnlyFsImports.has(name), `${file} imports ${name} from node:fs`).toBe(true);
+        expect(allowedFsImports.has(name), `${file} imports ${name} from node:fs`).toBe(true);
       }
     }
     for (const call of code.matchAll(/\bopen\(([^)]*)\)/g)) {

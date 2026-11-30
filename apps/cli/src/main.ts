@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { CommanderError } from "commander";
 import { createProgram } from "./commands/createProgram.js";
 import { reportCommandError, errorMessage } from "./commands/commandErrors.js";
+import { buildCommand } from "./commands/buildCommand.js";
 import { serveCommand } from "./commands/serveCommand.js";
 import { validateCommand } from "./commands/validateCommand.js";
 
@@ -14,6 +15,9 @@ const program = createProgram({
   },
   validate: async (designDir) => {
     process.exitCode = await validateCommand(designDir);
+  },
+  build: async (designDir) => {
+    process.exitCode = await buildCommand({ designDir, studioDir });
   },
 }, argv);
 

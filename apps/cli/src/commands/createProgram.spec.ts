@@ -5,6 +5,7 @@ function setup(argv: readonly string[] = []) {
   const handlers = {
     serve: vi.fn<CommandHandlers["serve"]>().mockResolvedValue(undefined),
     validate: vi.fn<CommandHandlers["validate"]>().mockResolvedValue(undefined),
+    build: vi.fn<CommandHandlers["build"]>().mockResolvedValue(undefined),
   };
   const program = createProgram(handlers, argv);
   let stdout = "";
@@ -45,7 +46,29 @@ test.each([
   expect(handlers.serve).not.toHaveBeenCalled();
 });
 
-test.each([["--help"], ["-h"], ["validate", "--help"], ["validate", "-h"]])("generates help without running a command for %j", async (...argv: string[]) => {
+test.each([
+  { argv: ["run"], designDir: ".design", port: 4317 },
+  { argv: ["run", "designs", "--port", "0"], designDir: "designs", port: 0 },
+  { argv: ["run", "--port=4320"], designDir: ".design", port: 4320 },
+])("runs the live canvas for $argv", async ({ argv, designDir, port }) => {
+  const { program, handlers } = setup(argv);
+  await program.parseAsync(argv, { from: "user" });
+  expect(handlers.serve).toHaveBeenCalledExactlyOnceWith({ designDir, port });
+  expect(handlers.build).not.toHaveBeenCalled();
+});
+
+test.each([
+  { argv: ["build"], designDir: ".design" },
+  { argv: ["build", "designs"], designDir: "designs" },
+])("routes the static build for $argv", async ({ argv, designDir }) => {
+  const { program, handlers } = setup(argv);
+  await program.parseAsync(argv, { from: "user" });
+  expect(handlers.build).toHaveBeenCalledExactlyOnceWith(designDir);
+  expect(handlers.serve).not.toHaveBeenCalled();
+  expect(handlers.validate).not.toHaveBeenCalled();
+});
+
+test.each([["--help"], ["-h"], ["validate", "--help"], ["validate", "-h"], ["run", "--help"], ["build", "--help"]])("generates help without running a command for %j", async (...argv: string[]) => {
   const result = setup(argv);
   await expect(result.program.parseAsync(argv, { from: "user" })).rejects.toMatchObject({ exitCode: 0 });
   expect(result.stdout()).toContain("Usage: access-design");
@@ -53,6 +76,15 @@ test.each([["--help"], ["-h"], ["validate", "--help"], ["validate", "-h"]])("gen
   expect(result.stderr()).toBe("");
   expect(result.handlers.serve).not.toHaveBeenCalled();
   expect(result.handlers.validate).not.toHaveBeenCalled();
+  expect(result.handlers.build).not.toHaveBeenCalled();
+});
+
+test("lists the run, build, and validate commands in the main help", async () => {
+  const result = setup(["--help"]);
+  await expect(result.program.parseAsync(["--help"], { from: "user" })).rejects.toMatchObject({ exitCode: 0 });
+  expect(result.stdout()).toMatch(/\n\s+run \[options\] \[design-folder\]/);
+  expect(result.stdout()).toMatch(/\n\s+build \[options\] \[design-folder\]/);
+  expect(result.stdout()).toMatch(/\n\s+validate \[options\] \[design-folder\]/);
 });
 
 test.each(["-1", "65536", "1.5", "1e3", "4317px", "", "Infinity"])("rejects port %j before starting a server", async (port) => {
@@ -69,23 +101,30 @@ test.each([
   { argv: ["validate", "--fix"], exitCode: 2 },
   { argv: ["validate", "--port", "0"], exitCode: 2 },
   { argv: ["validate", "designs", "other"], exitCode: 2 },
+  { argv: ["run", "designs", "other"], exitCode: 1 },
+  { argv: ["run", "--port", "x"], exitCode: 1 },
+  { argv: ["build", "--port", "0"], exitCode: 1 },
+  { argv: ["build", "designs", "other"], exitCode: 1 },
 ])("reports usage errors for $argv with code $exitCode", async ({ argv, exitCode }) => {
   const result = setup(argv);
   await expect(result.program.parseAsync(argv, { from: "user" })).rejects.toMatchObject({ exitCode });
   expect(result.stderr()).toContain("Usage:");
   expect(result.handlers.serve).not.toHaveBeenCalled();
   expect(result.handlers.validate).not.toHaveBeenCalled();
+  expect(result.handlers.build).not.toHaveBeenCalled();
 });
 
-
 test.each([
-  { argv: ["--", "validate"], port: 4317 },
-  { argv: ["--port", "0", "validate"], port: 0 },
-])("serves the literal validate folder for $argv", async ({ argv, port }) => {
+  { argv: ["--", "validate"], port: 4317, designDir: "validate" },
+  { argv: ["--port", "0", "validate"], port: 0, designDir: "validate" },
+  { argv: ["--", "build"], port: 4317, designDir: "build" },
+  { argv: ["--port", "0", "run"], port: 0, designDir: "run" },
+])("serves a literal command-named folder for $argv", async ({ argv, port, designDir }) => {
   const { program, handlers } = setup(argv);
   await program.parseAsync(argv, { from: "user" });
-  expect(handlers.serve).toHaveBeenCalledExactlyOnceWith({ designDir: "validate", port });
+  expect(handlers.serve).toHaveBeenCalledExactlyOnceWith({ designDir, port });
   expect(handlers.validate).not.toHaveBeenCalled();
+  expect(handlers.build).not.toHaveBeenCalled();
 });
 
 test("serves option-shaped folder names after the end-of-options marker", async () => {

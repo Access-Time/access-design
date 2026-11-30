@@ -10,29 +10,36 @@ export interface ServeArguments {
 export interface CommandHandlers {
   serve(options: ServeArguments): Promise<void>;
   validate(designDir: string): Promise<void>;
+  build(designDir: string): Promise<void>;
 }
 
+/**
+ * `run` is the default command, so `access-design [design-folder]` still runs
+ * the live canvas. A command name counts only as the first argument.
+ */
 export function createProgram(handlers: CommandHandlers, argv: readonly string[]): Command {
-  const program = new Command()
+  const program = runOptions(new Command(), handlers, argv)
     .name("access-design")
-    .description("Review HTML designs in Studio, a read-only local browser app.")
-    .argument("[design-folder]", "design folder to serve", ".design")
-    .option("--port <number>", "local server port; use 0 for any free port", "4317")
+    .description("Review HTML designs in Studio, a read-only browser app. Runs the live canvas by default.")
+    .helpCommand(false)
+    .enablePositionalOptions()
+    .exitOverride();
+
+  const run = runOptions(new Command("run"), handlers, argv.slice(1))
+    .description("Serve Studio with live updates. This is the default command.")
+    .exitOverride();
+
+  const build = new Command("build")
+    .description("Write index.html into the design folder for static HTTP hosting, then exit.")
+    .argument("[design-folder]", "design folder to build", ".design")
     .helpOption(false)
     .option("-h, --help", "display help")
-    .helpCommand(false)
     .allowExcessArguments()
-    .enablePositionalOptions()
     .showHelpAfterError()
     .exitOverride()
-    .action(async (designDir: string, options: { port: string; help?: boolean }) => {
-      handleUsage(program, options.help, 1, argv);
-      const port = parsePort(options.port);
-      if (port === undefined) {
-        program.error("The port must be a whole number from 0 to 65535.");
-        return;
-      }
-      await handlers.serve({ designDir, port });
+    .action(async (designDir: string, options: { help?: boolean }) => {
+      handleUsage(build, options.help, 1, argv.slice(1));
+      await handlers.build(designDir);
     });
 
   const validation = new Command("validate")
@@ -52,9 +59,31 @@ export function createProgram(handlers: CommandHandlers, argv: readonly string[]
     });
 
   // Later occurrences name a folder, including after -- or a server option.
-  if (argv[0] === "validate") program.addCommand(validation);
-  program.configureHelp({ visibleCommands: () => [validation] });
+  const commands = [run, build, validation];
+  const named = commands.find((command) => command.name() === argv[0]);
+  if (named) program.addCommand(named);
+  program.configureHelp({ visibleCommands: () => commands });
   return program;
+}
+
+/** The arguments and options of the live canvas, shared by the default command and `run`. */
+function runOptions(command: Command, handlers: CommandHandlers, argv: readonly string[]): Command {
+  return command
+    .argument("[design-folder]", "design folder to serve", ".design")
+    .option("--port <number>", "local server port; use 0 for any free port", "4317")
+    .helpOption(false)
+    .option("-h, --help", "display help")
+    .allowExcessArguments()
+    .showHelpAfterError()
+    .action(async (designDir: string, options: { port: string; help?: boolean }) => {
+      handleUsage(command, options.help, 1, argv);
+      const port = parsePort(options.port);
+      if (port === undefined) {
+        command.error("The port must be a whole number from 0 to 65535.");
+        return;
+      }
+      await handlers.serve({ designDir, port });
+    });
 }
 
 function handleUsage(command: Command, help: boolean | undefined, exitCode: number, argv: readonly string[]): void {
