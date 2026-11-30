@@ -33,7 +33,8 @@ export interface ScreenData extends ScreenRecord {
 
 /**
  * The live event stream of `access-design run`, the only path that the local
- * server adds to the design folder.
+ * server adds to the design folder. While `run` is active, a design file at
+ * `.design/api/events` is not served at this path.
  */
 export const designEventsPath = "/api/events";
 
