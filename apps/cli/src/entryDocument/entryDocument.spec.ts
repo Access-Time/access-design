@@ -1,6 +1,6 @@
 import { parse, type DefaultTreeAdapterMap } from "parse5";
 import { expect, test } from "vitest";
-import type { StaticCanvasData } from "@access-design/shared/staticCanvas";
+import type { EntryDocumentData } from "@access-design/shared/entryDocument";
 import { createEntryDocument, isGeneratedEntryDocument } from "./entryDocument.js";
 
 const template = `<!doctype html>
@@ -13,7 +13,7 @@ const template = `<!doctype html>
 </html>
 `;
 
-const data: StaticCanvasData = {
+const data: EntryDocumentData = {
   pages: [{ path: "booking" }],
   screens: [{
     path: "screens/booking/a.html",
@@ -25,7 +25,7 @@ const data: StaticCanvasData = {
 function dataElementText(html: string): string {
   const scripts: string[] = [];
   const visit = (node: DefaultTreeAdapterMap["node"]): void => {
-    if ("tagName" in node && node.tagName === "script" && node.attrs.some((a) => a.name === "id" && a.value === "access-design-static-canvas")) {
+    if ("tagName" in node && node.tagName === "script" && node.attrs.some((a) => a.name === "id" && a.value === "access-design-data")) {
       const text = node.childNodes[0];
       scripts.push(text && "value" in text ? text.value : "");
     }

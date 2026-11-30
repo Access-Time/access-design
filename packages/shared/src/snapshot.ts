@@ -1,3 +1,5 @@
+import type { ScreenMetadata } from "./screenMetadata.js";
+
 /** Lists use path tree order; empty page folders remain listed. */
 export interface DesignFolderSnapshot {
   pages: PageRecord[];
@@ -16,32 +18,47 @@ export interface ScreenRecord {
   page: string;
 }
 
-export const designResourcePrefix = "/design/";
+/**
+ * The snapshot with the metadata of each screen: everything that Studio needs
+ * to list the design folder. Screen sources and resources stay in their files
+ * and load by URL.
+ */
+export interface DesignFolderData extends DesignFolderSnapshot {
+  screens: ScreenData[];
+}
 
-export const designFolderSnapshotPath = "/api/design-folder";
-
-/** Requested with a `path` query parameter. */
-export const screenSourcePath = "/api/screen";
+export interface ScreenData extends ScreenRecord {
+  metadata: ScreenMetadata;
+}
 
 /**
- * The first SSE message carries the instance ID and the current revision without
- * paths. Reconnecting clients use it to detect missed changes and restarts.
+ * The live event stream of `access-design run`, the only path that the local
+ * server adds to the design folder.
  */
 export const designEventsPath = "/api/events";
 
-export interface DesignChange {
+/** A state of the design folder that `access-design run` reports. */
+export interface LiveRevision {
   /**
-   * A random ID that the CLI process makes when it starts. Every message carries
-   * it. A new ID means that the process restarted and its revisions started again.
+   * A random ID that the CLI process makes when it starts. A new ID means that
+   * the process restarted and its revisions started again.
    */
   instanceId: string;
-  /** Increases by one after each burst of changes in the design folder. */
+  /** Increases by one each time the process reads the design folder again after changes. */
   revision: number;
+}
+
+/**
+ * One message of the live event stream. Every message carries the design
+ * folder data at its revision. The first message of a connection is the
+ * current state, without paths.
+ */
+export interface DesignChange extends LiveRevision, DesignFolderData {
   /**
    * The files and folders that changed since the previous revision, relative to
    * the design folder with forward slashes. A path can name a removed item or a
    * folder. `null` means that the change is not known in detail, so everything
-   * must be read again. Absent in the first message of a connection.
+   * must be read again.
    */
   paths?: string[] | null;
 }

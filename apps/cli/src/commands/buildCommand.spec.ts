@@ -17,7 +17,7 @@ const test = base.extend<{ folders: Folders }>({
     try {
       await mkdir(path.join(designDir, "screens"), { recursive: true });
       await mkdir(studioDir);
-      await writeFile(path.join(studioDir, "static-canvas.html"), "<!doctype html><html><head><title>Canvas</title></head><body></body></html>");
+      await writeFile(path.join(studioDir, "entry-document.html"), "<!doctype html><html><head><title>Canvas</title></head><body></body></html>");
       await use({ designDir, studioDir });
     } finally {
       await rm(root, { recursive: true, force: true });

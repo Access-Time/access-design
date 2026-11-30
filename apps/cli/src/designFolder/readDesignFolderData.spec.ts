@@ -2,11 +2,11 @@ import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test as base } from "vitest";
-import { collectStaticCanvasData } from "./collectStaticCanvasData.js";
+import { readDesignFolderData } from "./readDesignFolderData.js";
 
 const test = base.extend<{ designDir: string }>({
   designDir: async ({}, use) => {
-    const dir = await mkdtemp(path.join(tmpdir(), "access-design-static-data-"));
+    const dir = await mkdtemp(path.join(tmpdir(), "access-design-folder-data-"));
     try {
       await use(dir);
     } finally {
@@ -27,7 +27,7 @@ test("lists nested and empty pages, and each screen with its metadata, in path o
   // Files outside screens/, such as an earlier entry document, are not screens.
   await write(designDir, "index.html", "<title>Entry</title>");
 
-  const data = await collectStaticCanvasData(designDir);
+  const data = await readDesignFolderData(designDir);
   expect(data.pages).toEqual([{ path: "archive" }, { path: "sign-in" }, { path: "sign-in/reset" }]);
   expect(data.screens.map(({ path, page, metadata }) => ({ path, page, name: metadata.name, size: metadata.size }))).toEqual([
     { path: "screens/overview.html", page: "", name: "Overview", size: {} },
@@ -37,11 +37,15 @@ test("lists nested and empty pages, and each screen with its metadata, in path o
 });
 
 test("gives no pages or screens without a screens folder", async ({ designDir }) => {
-  expect(await collectStaticCanvasData(designDir)).toEqual({ pages: [], screens: [] });
+  expect(await readDesignFolderData(designDir)).toEqual({ pages: [], screens: [] });
 });
 
-test.skipIf(process.getuid?.() === 0)("names a screen that cannot be read", async ({ designDir }) => {
-  await write(designDir, "screens/locked.html", "<title>Locked</title>");
-  await chmod(path.join(designDir, "screens/locked.html"), 0o000);
-  await expect(collectStaticCanvasData(designDir)).rejects.toThrow("Could not read screens/locked.html");
+test.skipIf(process.getuid?.() === 0)("names a screen that cannot be read, or lists it by its file name when asked", async ({ designDir }) => {
+  await write(designDir, "screens/locked_screen.html", '<title>Locked</title><meta name="access-design-width" content="390">');
+  await chmod(path.join(designDir, "screens/locked_screen.html"), 0o000);
+  await expect(readDesignFolderData(designDir)).rejects.toThrow("Could not read screens/locked_screen.html");
+  expect(await readDesignFolderData(designDir, { listUnreadableScreens: true })).toEqual({
+    pages: [],
+    screens: [{ path: "screens/locked_screen.html", page: "", metadata: { name: "Locked screen", size: {}, diagnostics: [] } }],
+  });
 });

@@ -3,17 +3,19 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { connect } from "node:net";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
-import { designEventsPath, designFolderSnapshotPath, designResourcePrefix, screenSourcePath } from "@access-design/shared/snapshot";
-import { readScreenSource } from "../parsing/readScreenSource.js";
+import { entryDocumentName } from "@access-design/shared/entryDocument";
+import { designEventsPath } from "@access-design/shared/snapshot";
 import { errorMessage } from "../commands/commandErrors.js";
 import { isInsideFolder } from "../designFolder/isInsideFolder.js";
-import { isMissingPath, readDesignFolder } from "../designFolder/readDesignFolder.js";
+import { isMissingPath } from "../designFolder/readDesignFolder.js";
+import { createEntryDocument } from "../entryDocument/entryDocument.js";
 import { startChangeEvents, type ChangeEvents } from "./changeEvents.js";
 import { contentTypeFor } from "./contentTypes.js";
 
 export interface ServerOptions {
   designDir: string;
-  studioDir: string;
+  /** The Studio template of the entry document. */
+  template: string;
   port: number;
 }
 
@@ -32,13 +34,12 @@ const loopbackHost = "127.0.0.1";
 
 export async function startServer(options: ServerOptions): Promise<RunningServer> {
   const designDir = await realpath(options.designDir);
-  const studioDir = await realpath(options.studioDir);
 
   if (options.port !== 0 && (await acceptsConnections(options.port))) throw new PortInUseError(options.port);
 
   let changes: ChangeEvents | undefined;
   const server = createServer((request, response) => {
-    handleRequest(request, response, designDir, studioDir, changes).catch((error: unknown) => {
+    handleRequest(request, response, designDir, options.template, changes).catch((error: unknown) => {
       console.error(`access-design: could not answer ${request.method} ${request.url}: ${errorMessage(error)}`);
       if (!response.headersSent) sendText(response, 500, "Internal error.");
       else response.destroy();
@@ -55,7 +56,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   const address = server.address();
   if (address === null || typeof address === "string") throw new Error("The server has no TCP address.");
   // Watch only after the port is ours, so a busy port leaves no watcher behind.
-  const activeChanges = startChangeEvents(designDir);
+  const activeChanges = await startChangeEvents(designDir);
   changes = activeChanges;
 
   return {
@@ -93,7 +94,7 @@ async function handleRequest(
   request: IncomingMessage,
   response: ServerResponse,
   designDir: string,
-  studioDir: string,
+  template: string,
   changes: ChangeEvents | undefined,
 ): Promise<void> {
   if (request.method !== "GET" && request.method !== "HEAD") {
@@ -102,53 +103,42 @@ async function handleRequest(
     return;
   }
 
-  const url = parseRequestUrl(request.url ?? "/");
-  if (!url) {
+  const pathname = parseRequestPath(request.url ?? "/");
+  if (pathname === undefined) {
     sendText(response, 400, "Invalid request URL.");
     return;
   }
-  const { pathname, searchParams } = url;
-
-  if (pathname === screenSourcePath) {
-    const screenPath = searchParams.get("path") ?? "";
-    const segments = screenPath.split("/");
-    const filePath = screenPath.startsWith("screens/") && /\.html$/i.test(screenPath)
-      && !segments.includes("..") && !screenPath.includes("\\")
-      ? await resolveInside(designDir, segments.map(encodeURIComponent).join("/"))
-      : undefined;
-    if (!filePath) {
-      sendText(response, 404, "Not found.");
-      return;
-    }
-    const result = await readScreenSource(filePath);
-    response.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
-    response.end(request.method === "HEAD" ? undefined : JSON.stringify(result));
+  // The URL is printed only after the first read of the design folder.
+  if (!changes) {
+    sendText(response, 503, "Access Design is starting.");
     return;
   }
 
-  if (pathname === designFolderSnapshotPath) {
-    const snapshot = await readDesignFolder(designDir);
-    response.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
-    response.end(request.method === "HEAD" ? undefined : JSON.stringify(snapshot));
-    return;
-  }
-
-  if (pathname === designEventsPath && changes) {
+  if (pathname === designEventsPath) {
     changes.subscribe(request, response);
     return;
   }
 
-  if (pathname.startsWith(designResourcePrefix)) {
-    await sendFile(request, response, designDir, pathname.slice(designResourcePrefix.length));
+  // The entry document always comes from the current data, so an index.html
+  // in the design folder is not served here.
+  if (pathname === "/" || pathname === `/${entryDocumentName}`) {
+    const { instanceId, revision, pages, screens } = changes.current();
+    const html = createEntryDocument(template, { pages, screens, live: { instanceId, revision } });
+    response.writeHead(200, {
+      "Content-Type": contentTypeFor(entryDocumentName),
+      "Content-Length": Buffer.byteLength(html),
+      "Cache-Control": "no-store",
+    });
+    response.end(request.method === "HEAD" ? undefined : html);
     return;
   }
 
-  await sendFile(request, response, studioDir, pathname === "/" ? "index.html" : pathname.slice(1));
+  await sendFile(request, response, designDir, pathname.slice(1));
 }
 
-function parseRequestUrl(requestUrl: string): URL | undefined {
+function parseRequestPath(requestUrl: string): string | undefined {
   try {
-    return new URL(requestUrl, "http://localhost");
+    return new URL(requestUrl, "http://localhost").pathname;
   } catch {
     return undefined;
   }

@@ -18,6 +18,7 @@ test("reports a missing design folder without starting Studio", async ({ onTestF
 test("reports an occupied port and leaves its existing server running", async ({ onTestFinished }) => {
   const directory = await mkdtemp(path.join(tmpdir(), "access-design-serve-command-"));
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
+  await writeFile(path.join(directory, "entry-document.html"), "<head></head>");
   const stderr = vi.spyOn(console, "error").mockImplementation(() => undefined);
   onTestFinished(() => stderr.mockRestore());
   const other = createServer((_request, response) => response.end("other program"));
@@ -31,14 +32,14 @@ test("reports an occupied port and leaves its existing server running", async ({
   expect(await (await fetch(`http://127.0.0.1:${address.port}`)).text()).toBe("other program");
 });
 
-test.each(["SIGINT", "SIGTERM"] as const)("serves files and releases the server and listeners on %s", async (signal) => {
+test.each(["SIGINT", "SIGTERM"] as const)("serves the entry document and releases the server and listeners on %s", async (signal) => {
   const directory = await mkdtemp(path.join(tmpdir(), "access-design-command-lifecycle-"));
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
   const designDir = path.join(directory, ".design");
   const studioDir = path.join(directory, "studio");
   await mkdir(designDir);
   await mkdir(studioDir);
-  await writeFile(path.join(studioDir, "index.html"), "<p>Studio</p>");
+  await writeFile(path.join(studioDir, "entry-document.html"), "<!doctype html><html><head><title>Studio</title></head><body></body></html>");
   const beforeInterrupt = process.listeners("SIGINT");
   const beforeTerminate = process.listeners("SIGTERM");
   let url: string | undefined;
@@ -55,7 +56,7 @@ test.each(["SIGINT", "SIGTERM"] as const)("serves files and releases the server 
   });
   await expect.poll(() => url).toBeDefined();
   if (!url) throw new Error("The serve command did not print a URL.");
-  expect(await (await fetch(url)).text()).toBe("<p>Studio</p>");
+  expect(await (await fetch(url)).text()).toContain("<title>Studio</title>");
   expect(process.listenerCount("SIGINT")).toBe(beforeInterrupt.length + 1);
   expect(process.listenerCount("SIGTERM")).toBe(beforeTerminate.length + 1);
   process.emit(signal);

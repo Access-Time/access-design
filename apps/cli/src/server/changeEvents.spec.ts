@@ -1,4 +1,7 @@
+import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, type ServerResponse } from "node:http";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
 import { startChangeEvents, type ChangeEvents } from "./changeEvents.js";
 import type { ChangedPaths } from "../designFolder/watchDesignFolder.js";
@@ -14,6 +17,20 @@ afterEach(() => vi.restoreAllMocks());
 
 type Subscriber = { response: ServerResponse; closed: Promise<void> };
 type StreamReader = ReadableStreamDefaultReader<Uint8Array>;
+
+async function designFolder(onTestFinished: (cleanup: () => Promise<void>) => void, files: Record<string, string>): Promise<string> {
+  const dir = await mkdtemp(path.join(tmpdir(), "access-design-events-"));
+  onTestFinished(() => rm(dir, { recursive: true, force: true }));
+  for (const [file, text] of Object.entries(files)) await write(dir, file, text);
+  return dir;
+}
+
+async function write(dir: string, file: string, text: string): Promise<void> {
+  await mkdir(path.dirname(path.join(dir, file)), { recursive: true });
+  await writeFile(path.join(dir, file), text);
+}
+
+const screen = (file: string, page: string, name: string) => ({ path: file, page, metadata: { name, size: {}, diagnostics: [] } });
 
 /** Serves `events` on a local port, as the CLI server does. */
 async function serveEvents(events: ChangeEvents, onTestFinished: (cleanup: () => Promise<void>) => void) {
@@ -59,27 +76,32 @@ async function readChange(reader: StreamReader): Promise<Record<string, unknown>
   return { ...parsed };
 }
 
-test("greets and broadcasts to multiple clients, preserves revision on reconnect, and closes streams", async ({ onTestFinished }) => {
-  const events = startChangeEvents("/design");
+test("greets with the current data, broadcasts each change with new data, and closes streams", async ({ onTestFinished }) => {
+  const dir = await designFolder(onTestFinished, { "screens/a.html": "<title>First</title>" });
+  const events = await startChangeEvents(dir);
+  const { instanceId } = events.current();
+  expect(events.current()).toEqual({ instanceId: expect.any(String), revision: 0, pages: [], screens: [screen("screens/a.html", "", "First")] });
+  expect(instanceId).not.toBe("");
   const { url, subscribers: clients, open } = await serveEvents(events, onTestFinished);
   const a = await open(), b = await open();
-  const hello = await readChange(a);
-  expect(hello).toEqual({ instanceId: expect.any(String), revision: 0 });
-  const { instanceId } = hello;
-  expect(instanceId).not.toBe("");
-  expect(await readChange(b)).toEqual({ instanceId, revision: 0 });
-  watcher.changed(["screens/a.html"]);
-  for (const reader of [a, b]) expect(await readChange(reader)).toEqual({ instanceId, revision: 1, paths: ["screens/a.html"] });
+  for (const reader of [a, b]) expect(await readChange(reader)).toEqual(events.current());
+
+  await write(dir, "screens/booking/b.html", "<title>Second</title>");
+  watcher.changed(["screens/booking/b.html"]);
+  const second = { instanceId, revision: 1, pages: [{ path: "booking" }], screens: [screen("screens/a.html", "", "First"), screen("screens/booking/b.html", "booking", "Second")] };
+  for (const reader of [a, b]) expect(await readChange(reader)).toEqual({ ...second, paths: ["screens/booking/b.html"] });
+  expect(events.current()).toEqual(second);
+
   const disconnected = clients[0];
   if (!disconnected) throw new Error("Missing first subscriber");
-  const write = vi.spyOn(disconnected.response, "write");
+  const sent = vi.spyOn(disconnected.response, "write");
   await a.cancel();
   await disconnected.closed;
   watcher.changed(undefined);
-  expect(write).not.toHaveBeenCalled();
-  expect(await readChange(b)).toEqual({ instanceId, revision: 2, paths: null });
+  expect(await readChange(b)).toEqual({ ...second, revision: 2, paths: null });
+  expect(sent).not.toHaveBeenCalled();
   const c = await open();
-  expect(await readChange(c)).toEqual({ instanceId, revision: 2 });
+  expect(await readChange(c)).toEqual({ ...second, revision: 2 });
   const head = await fetch(url, { method: "HEAD" });
   expect(head.status).toBe(200);
   expect(await head.text()).toBe("");
@@ -93,11 +115,38 @@ test("greets and broadcasts to multiple clients, preserves revision on reconnect
 });
 
 test("gives each instance its own ID, so a restarted process can be told apart", async ({ onTestFinished }) => {
-  const first = await serveEvents(startChangeEvents("/design"), onTestFinished);
-  const second = await serveEvents(startChangeEvents("/design"), onTestFinished);
-  const firstHello = await readChange(await first.open());
-  const secondHello = await readChange(await second.open());
-  expect(firstHello).toEqual({ instanceId: expect.any(String), revision: 0 });
-  expect(secondHello).toEqual({ instanceId: expect.any(String), revision: 0 });
-  expect(secondHello.instanceId).not.toBe(firstHello.instanceId);
+  const dir = await designFolder(onTestFinished, {});
+  const first = await startChangeEvents(dir), second = await startChangeEvents(dir);
+  onTestFinished(async () => { first.close(); second.close(); });
+  expect(second.current().instanceId).not.toBe(first.current().instanceId);
 });
+
+test.skipIf(process.getuid?.() === 0)(
+  "keeps the last data while the folder cannot be read, reads again every second, and then sends every missed path",
+  async ({ onTestFinished }) => {
+    const dir = await designFolder(onTestFinished, { "screens/booking/a.html": "<title>A</title>" });
+    const events = await startChangeEvents(dir);
+    const { open } = await serveEvents(events, onTestFinished);
+    const reader = await open();
+    const before = await readChange(reader);
+    const stderr = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await chmod(path.join(dir, "screens/booking"), 0o000);
+    onTestFinished(() => chmod(path.join(dir, "screens/booking"), 0o755));
+    watcher.changed(["screens/booking"]);
+    await write(dir, "screens/b.html", "<title>B</title>");
+    watcher.changed(["screens/b.html"]);
+    await vi.waitFor(() => expect(stderr).toHaveBeenCalled());
+    // A second failed read, a second later, is not reported again.
+    await new Promise((resolve) => setTimeout(resolve, 1_200));
+    expect(stderr).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^access-design: could not read the design folder: .*EACCES/));
+    expect(events.current()).toEqual(before);
+
+    // Restoring access gives no file event. The next timed read finds it.
+    await chmod(path.join(dir, "screens/booking"), 0o755);
+    const after = await readChange(reader);
+    expect(after).toMatchObject({ revision: 1, paths: ["screens/booking", "screens/b.html"] });
+    expect(after.screens).toEqual([screen("screens/b.html", "", "B"), screen("screens/booking/a.html", "booking", "A")]);
+  },
+  10_000,
+);
