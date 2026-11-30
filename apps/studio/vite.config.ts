@@ -29,8 +29,8 @@ function vendoredNotices(): Plugin {
 
 /**
  * Adds the template of the static entry document: the Studio page with its
- * script and stylesheet inside. The live page and the static page run the
- * same bundle; the static page finds its data in the document.
+ * script and stylesheet inside. Studio served by the CLI and the static entry
+ * document run the same bundle; the entry document carries its own data.
  */
 function staticCanvasTemplate(): Plugin {
   return {

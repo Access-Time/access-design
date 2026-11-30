@@ -15,7 +15,7 @@ _Avoid_: Workspace
 An individual interface design shown on the canvas at a defined width and height.
 
 **Studio**:
-The read-only browser app that the `access-design` command serves. It shows the screens of one design folder on the canvas.
+The read-only browser app that shows the screens of one design folder on the canvas. The `access-design` command serves it locally with live updates, and `access-design build` writes it into a static entry document for static hosting.
 _Avoid_: Viewer
 
 **Canvas**:

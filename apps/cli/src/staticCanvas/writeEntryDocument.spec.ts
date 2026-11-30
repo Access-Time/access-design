@@ -45,7 +45,7 @@ test("refuses a folder or a link at the entry document path", async ({ designDir
   await expect(writeEntryDocument(designDir, generated("Build"))).rejects.toBeInstanceOf(EntryDocumentConflictError);
   await rm(target, { recursive: true });
 
-  // A link to a generated document still counts as authored: the build must not write through it.
+  // A link to a generated entry document still counts as authored: the build must not write through it.
   const elsewhere = path.join(designDir, "elsewhere.html");
   await writeFile(elsewhere, generated("Elsewhere"));
   await symlink(elsewhere, target);
