@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { DesignFolderData, ScreenData } from "@access-design/shared/snapshot";
 import { errorMessage } from "../commands/commandErrors.js";
-import { readScreenMetadata } from "../parsing/screenMetadata.js";
+import { readScreenMetadata } from "@access-design/shared/screenMetadata";
 import { readScreenDocument } from "../validation/screenDocument.js";
 import { isMissingPath, readDesignFolder } from "./readDesignFolder.js";
 

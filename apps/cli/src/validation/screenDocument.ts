@@ -2,7 +2,7 @@ import { srcsetReferences } from "@access-design/shared/srcset";
 import { html as htmlSpec, parse, type DefaultTreeAdapterMap } from "parse5";
 import { removedElementNames } from "@access-design/shared/removedElements";
 import { attributeAction, isStylesheetLink } from "@access-design/shared/resourceRules";
-import type { MetaTag } from "../parsing/screenMetadata.js";
+import type { MetaTag } from "@access-design/shared/screenMetadata";
 
 type Element = DefaultTreeAdapterMap["element"];
 type Node = DefaultTreeAdapterMap["node"];

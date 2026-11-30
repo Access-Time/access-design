@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { normalizeMetaName, readScreenMetadata } from "../parsing/screenMetadata.js";
+import { normalizeMetaName, readScreenMetadata } from "@access-design/shared/screenMetadata";
 import { locateScreensFolder, readDesignFolder } from "../designFolder/readDesignFolder.js";
 import { readCssFacts, type CssFacts, type CssReference } from "./cssFacts.js";
 import type { Diagnostic, ValidationReport } from "./diagnostics.js";

@@ -1,4 +1,4 @@
-import { dimensionMetadataNames } from "../parsing/screenMetadata.js";
+import { dimensionMetadataNames } from "@access-design/shared/screenMetadata";
 import type { RootSizeDeclaration } from "./cssFacts.js";
 
 export interface RootSizeProblem {
