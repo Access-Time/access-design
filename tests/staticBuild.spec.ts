@@ -30,8 +30,9 @@ const navigationButton = (page: Page, name: string) =>
 /** The frame label, not a figcaption inside the screen. */
 const frameLabel = (page: Page, name: string) => screenFigure(page, name).locator(":scope > figcaption");
 
-async function openStaticCanvas(page: Page, server: StaticServer, screenCount: number): Promise<void> {
-  await page.goto(server.url);
+/** Opens the canvas at `entry`, a path relative to the served folder. */
+async function openStaticCanvas(page: Page, server: StaticServer, screenCount: number, entry = ""): Promise<void> {
+  await page.goto(new URL(entry, server.url).href);
   await expect(page.locator("[data-ad-screen]")).toHaveCount(screenCount);
   await page.evaluate(() => document.fonts.ready);
 }
@@ -76,8 +77,11 @@ interface BuiltCanvas {
   builtTree: Record<string, string>;
 }
 
-/** Creates a design folder, builds it with the CLI, serves it below `mountPath`, and opens the canvas. */
-async function openBuiltCanvas(page: Page, files: DesignFiles, mountPath = "/"): Promise<BuiltCanvas> {
+/**
+ * Creates a design folder, builds it with the CLI, serves it below `mountPath`,
+ * and opens the canvas at `entry`, a path relative to the served folder.
+ */
+async function openBuiltCanvas(page: Page, files: DesignFiles, mountPath = "/", entry = ""): Promise<BuiltCanvas> {
   const folder = await createDesignFolder(files, emptyPages);
   const result = await runCli(["build"], folder.projectDir);
   expect(result.exitCode, result.stderr).toBe(0);
@@ -87,7 +91,7 @@ async function openBuiltCanvas(page: Page, files: DesignFiles, mountPath = "/"):
   page.on("response", (response) => {
     if (response.status() >= 400) failedResponses.push(`${response.status()} ${response.url()}`);
   });
-  await openStaticCanvas(page, server, 3);
+  await openStaticCanvas(page, server, 3, entry);
   return { folder, server, failedResponses, builtTree };
 }
 
@@ -111,21 +115,31 @@ async function expectSampleResources(screen: Locator): Promise<void> {
   await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(30);
 }
 
-for (const mountPath of ["/", "/team/designs/"]) {
-  test(`loads screens, shared CSS, imports, fonts, and images by reference at ${mountPath}, with no Access Design endpoints`, async ({ page }) => {
-    const canvas = await openBuiltCanvas(page, await staticDesignFiles(), mountPath);
+// Hosts answer a folder URL with or without a trailing `/`, and some do not redirect.
+const entryUrls = [
+  { mountPath: "/", entry: "" },
+  { mountPath: "/team/designs/", entry: "" },
+  { mountPath: "/team/designs/", entry: "../designs" },
+  { mountPath: "/team/designs/", entry: "index.html" },
+];
+
+for (const { mountPath, entry } of entryUrls) {
+  const entryPath = new URL(entry, `http://host${mountPath}`).pathname;
+  test(`loads screens, shared CSS, imports, fonts, and images by reference from ${entryPath}, with no Access Design endpoints`, async ({ page }) => {
+    const canvas = await openBuiltCanvas(page, await staticDesignFiles(), mountPath, entry);
     try {
       await expectSampleResources(screenElement(page, sampleScreenTitle));
       expect(canvas.failedResponses).toEqual([]);
       // Everything comes from files below the hosting path. Nothing asks for the local API or events.
-      expect(canvas.server.requests.length).toBeGreaterThan(0);
-      for (const request of canvas.server.requests) {
+      expect(canvas.server.requests[0]).toBe(entryPath);
+      const files = canvas.server.requests.slice(1).map((request) => {
         expect(request.startsWith(mountPath), request).toBe(true);
-        expect(request.slice(mountPath.length), request).not.toMatch(/^(api|design)\//);
-      }
+        return request.slice(mountPath.length);
+      });
+      expect(files.length).toBeGreaterThan(0);
+      for (const file of files) expect(file, file).not.toMatch(/^(api|design)\//);
       // The entry document is the only canvas file a host needs.
-      const files = new Set(canvas.server.requests.map((request) => request.slice(mountPath.length)));
-      expect([...files].filter((file) => !/^(screens|shared|images|fonts)\//.test(file))).toEqual([""]);
+      expect(files.filter((file) => !/^(screens|shared|images|fonts)\//.test(file))).toEqual([]);
     } finally {
       await closeBuiltCanvas(canvas);
     }

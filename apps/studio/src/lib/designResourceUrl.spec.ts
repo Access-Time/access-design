@@ -22,3 +22,19 @@ test("uses the folder of a static entry document as the design folder, at any ho
   expect(designPathOf(new URL("https://example.test/team/designs/shared/theme.css"))).toBe("shared/theme.css");
   expect(designPathOf(new URL("https://example.test/team/other/theme.css"))).toBeUndefined();
 });
+
+const designs = "https://example.test/team/designs/";
+
+test.each([
+  ["the folder URL", designs, designs],
+  ["the folder URL without a trailing slash", "https://example.test/team/designs", designs],
+  ["the entry document", "https://example.test/team/designs/index.html", designs],
+  ["a URL with a query and a fragment", "https://example.test/team/designs?from=pr#top", designs],
+  ["a folder name with a dot", "https://example.test/team/designs.v2", "https://example.test/team/designs.v2/"],
+  ["the domain root", "https://example.test", "https://example.test/"],
+  ["the entry document at the domain root", "https://example.test/index.html", "https://example.test/"],
+])("finds the design folder from %s", (_name, pageUrl, folder) => {
+  stubStaticDocument(pageUrl);
+  expect(designResourceUrl("screens/home.html").href).toBe(`${folder}screens/home.html`);
+  expect(designPathOf(new URL(`${folder}shared/theme.css`))).toBe("shared/theme.css");
+});

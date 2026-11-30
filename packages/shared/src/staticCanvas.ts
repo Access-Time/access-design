@@ -19,3 +19,6 @@ export const staticCanvasDataId = "access-design-static-canvas";
 
 /** The Studio build file that `access-design build` turns into a static entry document. */
 export const staticCanvasTemplateName = "static-canvas.html";
+
+/** The file name of the static entry document in the design folder. */
+export const entryDocumentName = "index.html";

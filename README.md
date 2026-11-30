@@ -159,7 +159,7 @@ Use a static build to share the canvas through ordinary static HTTP hosting, for
 
    The command writes `.design/index.html` and exits. The document contains the Studio canvas and the list of pages and screens, with each screen's name and size. It references your screens, stylesheets, fonts, and images. It does not copy or change them.
 
-2. Publish the whole `.design/` folder with your static hosting workflow. Keep its folder structure. The canvas works at the domain root or below a nested path, such as `https://example.com/designs/`. Open the folder URL with a trailing `/`, or open its `index.html`.
+2. Publish the whole `.design/` folder with your static hosting workflow. Keep its folder structure. The canvas works at the domain root or below a nested path, such as `https://example.com/designs/`. Open the folder URL, with or without a trailing `/`, or open its `index.html`. A host may serve the folder without a trailing `/` and without a redirect; the canvas still loads the screens from that folder.
 
 3. After you change the designs, run the build again and publish the folder again. The hosted screen list, names, and sizes come from the last build. Screens and resources load from their files, so publish a build together with the design files it was built from.
 

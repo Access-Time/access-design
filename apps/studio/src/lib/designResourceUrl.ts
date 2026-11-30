@@ -1,4 +1,5 @@
 import { designResourcePrefix } from "@access-design/shared/snapshot";
+import { entryDocumentName } from "@access-design/shared/staticCanvas";
 import { staticCanvasData } from "./staticCanvas";
 
 /**
@@ -7,7 +8,23 @@ import { staticCanvasData } from "./staticCanvas";
  * so there it is the folder of the page URL, at any hosting path.
  */
 function designFolderUrl(): URL {
-  return staticCanvasData() ? new URL(".", document.baseURI) : new URL(designResourcePrefix, window.location.href);
+  return staticCanvasData() ? staticDesignFolderUrl() : new URL(designResourcePrefix, window.location.href);
+}
+
+/**
+ * Some hosts serve the entry document at the folder URL without a trailing `/`
+ * and do not redirect. That URL names the folder itself, not a file in its
+ * parent. Only a URL that names the entry document file has the folder as its
+ * parent. Resolving here keeps the address that people share unchanged.
+ */
+function staticDesignFolderUrl(): URL {
+  const page = new URL(document.baseURI);
+  page.search = "";
+  page.hash = "";
+  const segments = page.pathname.split("/");
+  const last = segments[segments.length - 1];
+  if (last !== "" && last !== entryDocumentName) page.pathname += "/";
+  return new URL(".", page);
 }
 
 export function designResourceUrl(path: string): URL {

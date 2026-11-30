@@ -2,9 +2,8 @@ import { randomBytes } from "node:crypto";
 import { lstat, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { isMissingPath } from "../designFolder/readDesignFolder.js";
+import { entryDocumentName } from "@access-design/shared/staticCanvas";
 import { isGeneratedEntryDocument } from "./entryDocument.js";
-
-export const entryDocumentName = "index.html";
 
 export class EntryDocumentConflictError extends Error {
   constructor(readonly target: string) {
