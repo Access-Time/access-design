@@ -12,8 +12,6 @@ import { attributeAction, isStylesheetLink } from "@access-design/shared/resourc
 import { readAuthoredCssSize } from "./authoredCssSize";
 import { buildScreenStyleSheet, collectScreenCss, fetchText, type CssSource, type ScreenCss } from "./screenStyles";
 
-export { loadScreenMetadata } from "../lib/loadScreenSource";
-
 export interface PreparedScreen extends ScreenMetadata {
   /** Track missing resources too, so creating them later triggers a reload. */
   dependencies: ReadonlySet<string>;

@@ -1,7 +1,7 @@
 import type { ScreenRecord } from "@access-design/shared/snapshot";
 import type { DesignChangeFeed } from "../../lib/designChangeFeed";
 import { followRead, type FollowedRead } from "../../lib/followRead";
-import { loadScreenMetadata } from "../../rendering";
+import { loadScreenMetadata } from "../../lib/loadScreenSource";
 
 /**
  * Follows the name of each listed screen. Names are read only while subscribed

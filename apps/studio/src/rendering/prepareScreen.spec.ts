@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { designResourceUrl } from "../lib/designResourceUrl";
 import { serveDesignFiles, type DesignFile } from "../test/designFiles";
-import { loadScreenMetadata, prepareScreen, ScreenLoadError } from "./prepareScreen";
+import { prepareScreen, ScreenLoadError } from "./prepareScreen";
 
 const mountedScreens: { remove(): void }[] = [];
 beforeEach(() => { vi.spyOn(console, "warn").mockImplementation(() => {}); });
@@ -106,12 +106,11 @@ test("loads a screen whose url() values hold out-of-range CSS escapes", async ()
   expect(screen.querySelector("#banner")?.getAttribute("style")).toBe(`background: url("${href("assets/banner\uFFFD.png")}?ad-v=0")`);
 });
 
-test("passes the screen metadata through and loads it on its own", async () => {
+test("passes the screen metadata through", async () => {
   const files = { "screens/home.html": "<p>Home</p>" };
   serveDesignFiles(files);
   const prepared = await prepareScreen(designResourceUrl("screens/home.html"), "screens/home.html");
   expect(prepared).toMatchObject({ name: "screens/home.html", size: {}, diagnostics: [] });
-  expect(await loadScreenMetadata("screens/home.html")).toEqual({ name: "screens/home.html", size: {}, diagnostics: [] });
 });
 
 test("rejects when the screen or one of its stylesheets cannot be read", async () => {

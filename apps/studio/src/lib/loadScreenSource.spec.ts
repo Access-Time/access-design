@@ -23,6 +23,11 @@ test.each([null, {}, { ...valid, source: 1 }, { ...valid, metadata: null }, { ..
   await expect(loadScreenSource("a.html")).rejects.toThrow("unexpected screen source");
 });
 
+test("loads only the metadata from the local process", async () => {
+  response(valid);
+  expect(await loadScreenMetadata("screens/a.html")).toEqual(valid.metadata);
+});
+
 test("reports HTTP errors and empty source", async () => {
   response(valid, false);
   await expect(loadScreenSource("a.html")).rejects.toThrow("Could not load a.html.");

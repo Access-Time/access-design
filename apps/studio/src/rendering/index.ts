@@ -1,1 +1,1 @@
-export { loadScreenMetadata, prepareScreen, ScreenLoadError, type PreparedScreen } from "./prepareScreen";
+export { prepareScreen, ScreenLoadError, type PreparedScreen } from "./prepareScreen";
