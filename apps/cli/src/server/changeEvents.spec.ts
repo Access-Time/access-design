@@ -13,7 +13,23 @@ vi.mock("../designFolder/watchDesignFolder.js", () => ({
     return { close: watcher.close };
   },
 }));
-afterEach(() => vi.restoreAllMocks());
+/** Counts the reads of the folder data. While `held` is set, a read waits for it. */
+const reads = vi.hoisted(() => ({ count: 0, held: undefined as Promise<void> | undefined }));
+vi.mock("../designFolder/readDesignFolderData.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../designFolder/readDesignFolderData.js")>();
+  return {
+    ...actual,
+    readDesignFolderData: async (...args: Parameters<typeof actual.readDesignFolderData>) => {
+      reads.count += 1;
+      await reads.held;
+      return actual.readDesignFolderData(...args);
+    },
+  };
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  reads.held = undefined;
+});
 
 type Subscriber = { response: ServerResponse; closed: Promise<void> };
 type StreamReader = ReadableStreamDefaultReader<Uint8Array>;
@@ -150,3 +166,31 @@ test.skipIf(process.getuid?.() === 0)(
   },
   10_000,
 );
+
+test("sends a resource change at once with the current data, without reading the screens again", async ({ onTestFinished }) => {
+  const dir = await designFolder(onTestFinished, { "screens/a.html": "<title>A</title>", "styles/site.css": "" });
+  const events = await startChangeEvents(dir);
+  const { open } = await serveEvents(events, onTestFinished);
+  const reader = await open();
+  const start = await readChange(reader);
+  const readsBefore = reads.count;
+
+  // A screen change starts a read that does not end yet.
+  let release = (): void => {};
+  reads.held = new Promise((resolve) => { release = resolve; });
+  await write(dir, "screens/a.html", "<title>Changed</title>");
+  watcher.changed(["screens/a.html"]);
+  await vi.waitFor(() => expect(reads.count).toBe(readsBefore + 1));
+
+  // Stylesheets and images cannot change pages, screens, or metadata, even inside screens/.
+  watcher.changed(["screens/booking/hero.png", "styles/site.css"]);
+  expect(await readChange(reader)).toEqual({ ...start, revision: 1, paths: ["screens/booking/hero.png", "styles/site.css"] });
+  release();
+  expect(await readChange(reader)).toEqual({
+    ...start,
+    revision: 2,
+    screens: [screen("screens/a.html", "", "Changed")],
+    paths: ["screens/a.html"],
+  });
+  expect(reads.count).toBe(readsBefore + 1);
+});

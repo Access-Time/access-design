@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { screensFolder } from "@access-design/shared/pages";
 import type { DesignChange } from "@access-design/shared/snapshot";
 import { errorMessage } from "../commands/commandErrors.js";
 import { readDesignFolderData } from "../designFolder/readDesignFolderData.js";
 import { watchDesignFolder } from "../designFolder/watchDesignFolder.js";
+import { hasKnownContentType } from "./contentTypes.js";
 
 export interface ChangeEvents {
   /** The design folder data at the current revision. */
@@ -20,9 +22,11 @@ const retryMilliseconds = 1_000;
 
 /**
  * Watches the design folder and reads its data again after each burst of
- * changes. Resolves after the first read. One read runs at a time. A read that
- * fails keeps the last data and tries again, and the next data that is sent
- * names every path that changed since the last data that was sent.
+ * changes that can change the pages, screens, or metadata. Resolves after the
+ * first read. One read runs at a time. A read that fails keeps the last data
+ * and tries again, and the next data that is sent names every path that
+ * changed since the last data that was sent. A burst that changes only other
+ * files, such as stylesheets and images, is sent at once with the current data.
  */
 export async function startChangeEvents(designDir: string): Promise<ChangeEvents> {
   const clients = new Set<ServerResponse>();
@@ -37,6 +41,11 @@ export async function startChangeEvents(designDir: string): Promise<ChangeEvents
 
   const send = (client: ServerResponse, change: DesignChange): void => {
     client.write(`data: ${JSON.stringify(change)}\n\n`);
+  };
+
+  const publish = (paths: string[]): void => {
+    current = { ...current, revision: current.revision + 1 };
+    for (const client of clients) send(client, { ...current, paths });
   };
 
   const update = async (): Promise<void> => {
@@ -71,6 +80,11 @@ export async function startChangeEvents(designDir: string): Promise<ChangeEvents
   const watcher = watchDesignFolder(
     designDir,
     (paths) => {
+      // Before the first read ends, no Studio page has the data yet.
+      if (paths && !paths.some(canChangeData)) {
+        if (!firstRead) publish(paths);
+        return;
+      }
       unread = paths && unread ? [...unread, ...paths] : null;
       void update();
     },
@@ -104,4 +118,16 @@ export async function startChangeEvents(designDir: string): Promise<ChangeEvents
       clients.clear();
     },
   };
+}
+
+/**
+ * True for a path that can change the pages, screens, or metadata: the screens
+ * folder, or an item in it that is not a file of a known non-HTML type. A
+ * removed item can be a folder, so a name without such an extension counts.
+ * Letter case is ignored, as common file systems ignore it.
+ */
+function canChangeData(changedPath: string): boolean {
+  const comparable = changedPath.toLowerCase();
+  if (comparable !== screensFolder && !comparable.startsWith(`${screensFolder}/`)) return false;
+  return comparable.endsWith(".html") || !hasKnownContentType(comparable);
 }
