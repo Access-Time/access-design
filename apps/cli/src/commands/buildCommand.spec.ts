@@ -53,3 +53,11 @@ test("reports a missing design folder without creating it", async ({ folders }) 
   expect(stderr).toHaveBeenCalledWith(expect.stringContaining(`Design folder not found: ${missing}`));
   expect(await readdir(folders.designDir)).toEqual(["screens"]);
 });
+
+test("reports a missing Studio template clearly", async ({ folders }) => {
+  const studioDir = path.join(folders.designDir, "no-studio");
+  await expect(buildCommand({ ...folders, studioDir })).rejects.toThrow(
+    `The Studio template ${path.join(studioDir, "entry-document.html")} is missing. Build Access Design again, or reinstall the package.`,
+  );
+  expect(await readdir(folders.designDir)).toEqual(["screens"]);
+});

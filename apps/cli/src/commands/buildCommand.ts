@@ -1,8 +1,6 @@
-import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { entryDocumentTemplateName } from "@access-design/shared/entryDocument";
 import { readDesignFolderData } from "../designFolder/readDesignFolderData.js";
-import { createEntryDocument } from "../entryDocument/entryDocument.js";
+import { createEntryDocument, readEntryDocumentTemplate } from "../entryDocument/entryDocument.js";
 import { checkDesignFolder } from "./checkDesignFolder.js";
 import { reportCommandError } from "./commandErrors.js";
 
@@ -21,7 +19,7 @@ export async function buildCommand(options: BuildOptions): Promise<number> {
   // keeps it in its own bundle chunk, so the package test can check that the
   // rest of the CLI only reads.
   const { EntryDocumentConflictError, writeEntryDocument } = await import("../entryDocument/writeEntryDocument.js");
-  const template = await readFile(path.join(options.studioDir, entryDocumentTemplateName), "utf8");
+  const template = await readEntryDocumentTemplate(options.studioDir);
   const data = await readDesignFolderData(designDir);
   let target;
   try {

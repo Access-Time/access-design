@@ -15,6 +15,14 @@ test("reports a missing design folder without starting Studio", async ({ onTestF
   expect(stderr).toHaveBeenCalledWith(expect.stringContaining(`Design folder not found: ${designDir}`));
 });
 
+test("reports a missing Studio template clearly", async ({ onTestFinished }) => {
+  const directory = await mkdtemp(path.join(tmpdir(), "access-design-serve-command-"));
+  onTestFinished(() => rm(directory, { recursive: true, force: true }));
+  await expect(serveCommand({ designDir: directory, studioDir: directory, port: 0 })).rejects.toThrow(
+    `The Studio template ${path.join(directory, "entry-document.html")} is missing. Build Access Design again, or reinstall the package.`,
+  );
+});
+
 test("reports an occupied port and leaves its existing server running", async ({ onTestFinished }) => {
   const directory = await mkdtemp(path.join(tmpdir(), "access-design-serve-command-"));
   onTestFinished(() => rm(directory, { recursive: true, force: true }));

@@ -1,4 +1,7 @@
-import { entryDocumentDataId, type EntryDocumentData } from "@access-design/shared/entryDocument";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { entryDocumentDataId, entryDocumentTemplateName, type EntryDocumentData } from "@access-design/shared/entryDocument";
+import { isMissingPath } from "../designFolder/readDesignFolder.js";
 import { readScreenDocument } from "../validation/screenDocument.js";
 
 /**
@@ -6,6 +9,17 @@ import { readScreenDocument } from "../validation/screenDocument.js";
  * replace it. The value predates `run`, which makes the same document.
  */
 const generatedMarker = { name: "access-design-generated", content: "static-canvas" };
+
+/** Reads the Studio template of the entry document from the Studio build folder. */
+export async function readEntryDocumentTemplate(studioDir: string): Promise<string> {
+  const templatePath = path.join(studioDir, entryDocumentTemplateName);
+  try {
+    return await readFile(templatePath, "utf8");
+  } catch (error) {
+    if (!isMissingPath(error)) throw error;
+    throw new Error(`The Studio template ${templatePath} is missing. Build Access Design again, or reinstall the package.`, { cause: error });
+  }
+}
 
 /**
  * Adds the ownership marker and the canvas data to the Studio template. They go

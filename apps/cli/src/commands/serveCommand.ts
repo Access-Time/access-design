@@ -1,6 +1,5 @@
-import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { entryDocumentTemplateName } from "@access-design/shared/entryDocument";
+import { readEntryDocumentTemplate } from "../entryDocument/entryDocument.js";
 import { PortInUseError, startServer } from "../server/startServer.js";
 import { checkDesignFolder } from "./checkDesignFolder.js";
 import { errorMessage, reportCommandError } from "./commandErrors.js";
@@ -15,7 +14,7 @@ export async function serveCommand(options: ServeOptions): Promise<number> {
   const folderProblem = await checkDesignFolder(designDir);
   if (folderProblem) return reportCommandError(folderProblem);
 
-  const template = await readFile(path.join(options.studioDir, entryDocumentTemplateName), "utf8");
+  const template = await readEntryDocumentTemplate(options.studioDir);
   let server;
   try {
     server = await startServer({ designDir, template, port: options.port });
