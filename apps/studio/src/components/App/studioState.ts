@@ -1,6 +1,7 @@
-import { isInPage, rootPagePath } from "@access-design/shared/pages";
+import { isInPage } from "@access-design/shared/pages";
 import type { DesignFolderData, ScreenRecord } from "@access-design/shared/snapshot";
 import type { ViewRequest } from "../Canvas";
+import { navigationPages } from "../../lib/navigationPages";
 
 export interface StudioState {
   data?: DesignFolderData;
@@ -9,17 +10,20 @@ export interface StudioState {
    * the local process could not read the design folder.
    */
   loadError?: string;
-  /** The chosen page path, or `null` for All pages. */
+  /** The shown page path. `null` until the data has a page, and while it has none. */
   selectedPage: string | null;
   focusedScreen: string | null;
-  /** The first request fits the screens once they are sized. Only user choices, and a removed page, make a new one. */
+  /**
+   * The first request fits the screens once they are sized. Only user choices,
+   * and a page selected because the shown one was removed or none existed, make a new one.
+   */
   viewRequest: ViewRequest;
 }
 
 export type StudioAction =
   /** With `readError`, the local process could not read the folder, and `data` is not current. */
   | { type: "dataLoaded"; data: DesignFolderData; readError?: string }
-  | { type: "selectPage"; page: string | null }
+  | { type: "selectPage"; page: string }
   | { type: "focusScreen"; screen: ScreenRecord }
   | { type: "clearFocus" };
 
@@ -40,7 +44,7 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
     case "focusScreen": {
       const { screen } = action;
       // A screen outside the chosen page shows with its own page.
-      const outside = state.selectedPage !== null && !isInPage(screen.page, state.selectedPage);
+      const outside = state.selectedPage === null || !isInPage(screen.page, state.selectedPage);
       return {
         ...state,
         selectedPage: outside ? screen.page : state.selectedPage,
@@ -56,26 +60,29 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
 /** Preserve data identity when unchanged to avoid rerendering every screen. */
 function applyData(state: StudioState, loaded: DesignFolderData): StudioState {
   const data = state.data && sameData(state.data, loaded) ? state.data : loaded;
-  const pageRemoved = state.selectedPage !== null && !hasPage(data, state.selectedPage);
+  const selectedPage = pageToShow(data, state.selectedPage);
+  const pageChanged = selectedPage !== state.selectedPage;
   const focusRemoved =
     state.focusedScreen !== null && !data.screens.some((screen) => screen.path === state.focusedScreen);
-  if (data === state.data && state.loadError === undefined && !pageRemoved && !focusRemoved) return state;
+  if (data === state.data && state.loadError === undefined && !pageChanged && !focusRemoved) return state;
   return {
     data,
-    selectedPage: pageRemoved ? null : state.selectedPage,
+    selectedPage,
     focusedScreen: focusRemoved ? null : state.focusedScreen,
-    viewRequest: pageRemoved ? nextRequest(state, "fit") : state.viewRequest,
+    // The first data keeps the initial request, which fits once the screens are sized.
+    viewRequest: pageChanged && state.data ? nextRequest(state, "fit") : state.viewRequest,
   };
+}
+
+/** Keeps the selected page while it exists. Otherwise selects the first page in navigation order, if any. */
+function pageToShow(data: DesignFolderData, selected: string | null): string | null {
+  const pages = navigationPages(data);
+  if (selected !== null && pages.includes(selected)) return selected;
+  return pages[0] ?? null;
 }
 
 function nextRequest(state: StudioState, kind: "fit"): ViewRequest {
   return { id: state.viewRequest.id + 1, kind };
-}
-
-/** The root page exists while it has screens. Other pages exist while their folder does. */
-function hasPage(data: DesignFolderData, page: string): boolean {
-  if (page === rootPagePath) return data.screens.some((screen) => screen.page === rootPagePath);
-  return data.pages.some((record) => record.path === page);
 }
 
 /** Both come from JSON with the same key order, so equal text means equal data. */

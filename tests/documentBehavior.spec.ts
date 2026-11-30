@@ -37,13 +37,14 @@ async function openDesign(page: Page, files: DesignFiles): Promise<{ failed: str
 
 test("keeps each screen's rules and element IDs to that screen", async ({ page }) => {
   const design = await openDesign(page, {
-    "screens/a/first.html": screenHtml({
+    // Both pages sit under one parent page, so Studio shows both screens together.
+    "screens/pages/a/first.html": screenHtml({
       title: "First",
       meta: size,
       css: "h1 { color: rgb(200, 0, 0); } #hero { background-color: rgb(0, 0, 200); } p { font-size: 30px; }",
       body: '<h1 id="hero">First</h1><p>First text</p>',
     }),
-    "screens/b/second.html": screenHtml({
+    "screens/pages/b/second.html": screenHtml({
       title: "Second",
       meta: size,
       css: "h1 { color: rgb(0, 150, 0); }",

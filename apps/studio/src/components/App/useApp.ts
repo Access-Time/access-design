@@ -16,7 +16,7 @@ export function useApp() {
   const { data, selectedPage, focusedScreen, viewRequest } = state;
   const screens = useMemo(() => shownScreens(state), [data, selectedPage]);
 
-  const selectPage = (page: string | null): void => dispatch({ type: "selectPage", page });
+  const selectPage = (page: string): void => dispatch({ type: "selectPage", page });
   const focusScreen = (screen: ScreenRecord): void => dispatch({ type: "focusScreen", screen });
   const clearFocus = useCallback(() => dispatch({ type: "clearFocus" }), []);
 

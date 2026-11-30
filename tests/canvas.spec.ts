@@ -1,15 +1,17 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, test as base, type Locator, type Page } from "@playwright/test";
-import { createDesignFolder, snapshotTree, type DisposableDesignFolder } from "./support/designFolder.js";
+import { createDesignFolder, snapshotTree, type DesignFiles, type DisposableDesignFolder } from "./support/designFolder.js";
 import { frameSize, screenElement, screenFigure, screenHtml, widthTag, heightTag } from "./support/screenSources.js";
 import { startStudio, type RunningStudio } from "./support/studioProcess.js";
 import { comparisonDesignFiles } from "./support/visualReference.js";
 
 /**
- * Canvas gestures and view controls, on the HTML-only comparison fixture:
- * Booking (2 screens of 360 × 700), Confirmation (1 of 360 × 700), and
- * Library (1 of 860 × 760). The default viewport is 1280 × 720.
+ * Canvas gestures and view controls, on the HTML-only comparison fixture
+ * nested under one parent page, Sample: Booking (2 screens of 360 × 700),
+ * Confirmation (1 of 360 × 700), and Library (1 of 860 × 760). Studio opens on
+ * Sample, the first page, which shows all four screens. The default viewport
+ * is 1280 × 720.
  */
 interface OpenCanvas {
   folder: DisposableDesignFolder;
@@ -21,7 +23,7 @@ interface OpenCanvas {
 const test = base.extend<{ canvas: OpenCanvas }>({
   canvas: [
     async ({ page }, use) => {
-      const folder = await createDesignFolder(await comparisonDesignFiles());
+      const folder = await createDesignFolder(await sampleDesignFiles());
       const initialTree = await snapshotTree(folder.designDir);
       const studio = await startStudio(folder.designDir);
       try {
@@ -36,6 +38,21 @@ const test = base.extend<{ canvas: OpenCanvas }>({
     { auto: true },
   ],
 });
+
+/** The comparison fixture with its screens one folder deeper, in `screens/sample/`. */
+async function sampleDesignFiles(): Promise<DesignFiles> {
+  const files: DesignFiles = {};
+  for (const [file, contents] of Object.entries(await comparisonDesignFiles())) {
+    if (!file.startsWith("screens/")) {
+      files[file] = contents;
+      continue;
+    }
+    const text = typeof contents === "string" ? contents : contents.toString("utf8");
+    const nested = text.replaceAll('href="../../shared/', 'href="../../../shared/');
+    files[file.replace(/^screens\//, "screens/sample/")] = nested;
+  }
+  return files;
+}
 
 async function waitForScreens(page: Page, count: number): Promise<void> {
   await expect(page.locator("[data-ad-screen]")).toHaveCount(count);
@@ -195,7 +212,7 @@ test("focuses a screen centred right of the panel at no more than 100%", async (
   expect(box.y + box.height / 2).toBeCloseTo(90 + 540 / 2, 3);
 
   // Focus does not change the chosen page when the screen is on it.
-  await expect(navigationButton(page, "All pages, 4 screens")).toHaveAttribute("aria-current", "page");
+  await expect(navigationButton(page, "Sample, 4 screens")).toHaveAttribute("aria-current", "page");
 });
 
 test("Fit uses the space of the closed panel", async ({ page }) => {
@@ -296,7 +313,7 @@ test("focuses a screen that was hidden by its size after it loads again, not its
   await navigationButton(page, "Booking, 2 screens").click();
   await expect(page.locator("[data-ad-screen]")).toHaveCount(2);
   // The hidden screen changes size on disk.
-  const foundationsPath = path.join(canvas.folder.designDir, "screens/library/foundations.html");
+  const foundationsPath = path.join(canvas.folder.designDir, "screens/sample/library/foundations.html");
   const source = await readFile(foundationsPath, "utf8");
   await writeFile(foundationsPath, source.replace('content="860"', 'content="500"').replace('content="760"', 'content="400"'));
 

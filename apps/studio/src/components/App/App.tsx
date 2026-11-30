@@ -36,7 +36,6 @@ export function App() {
         focusedScreen={focusedScreen}
         viewRequest={viewRequest}
         panelOpen={panelOpen}
-        showGroupLabels={selectedPage === null}
         onClearFocus={clearFocus}
         message={message}
       />

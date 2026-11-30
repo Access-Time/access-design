@@ -22,7 +22,7 @@ async function staticDesignFiles(): Promise<DesignFiles> {
   };
 }
 
-const emptyPages = ["screens/archive"];
+const emptyPages = ["screens/drafts"];
 
 const navigationButton = (page: Page, name: string) =>
   page.getByRole("navigation", { name: "Folder pages" }).getByRole("button", { name, exact: true });
@@ -30,7 +30,7 @@ const navigationButton = (page: Page, name: string) =>
 /** The frame label, not a figcaption inside the screen. */
 const frameLabel = (page: Page, name: string) => screenFigure(page, name).locator(":scope > figcaption");
 
-/** Opens the canvas at `entry`, a path relative to the served folder. */
+/** Opens the canvas at `entry`, a path relative to the served folder. Studio shows the first page. */
 async function openStaticCanvas(page: Page, server: StaticServer, screenCount: number, entry = ""): Promise<void> {
   await page.goto(new URL(entry, server.url).href);
   await expect(page.locator("[data-ad-screen]")).toHaveCount(screenCount);
@@ -53,14 +53,14 @@ test("builds an entry document that shows pages, screen names, and sizes from a 
     expect(entry).toBeDefined();
     expect(rest).toEqual(before);
 
-    await openStaticCanvas(page, server, 3);
-    await expect(navigationButton(page, "All pages, 3 screens")).toBeVisible();
-    await expect(navigationButton(page, "Booking, 2 screens")).toBeVisible();
+    await openStaticCanvas(page, server, 2);
+    await expect(navigationButton(page, "Booking, 2 screens")).toHaveAttribute("aria-current", "page");
     await expect(navigationButton(page, "Mobile, 1 screen")).toBeVisible();
-    await expect(navigationButton(page, "Archive, 0 screens")).toBeVisible();
+    await expect(navigationButton(page, "Drafts, 0 screens")).toBeVisible();
     await expect(navigationButton(page, "Uncategorized, 1 screen")).toBeVisible();
     await expect(frameLabel(page, sampleScreenTitle)).toHaveText(`${sampleScreenTitle}390 × 844`);
     await expect(frameLabel(page, "Start")).toHaveText("Start390 × 600");
+    await navigationButton(page, "Uncategorized, 1 screen").click();
     await expect(frameLabel(page, "Overview")).toHaveText("Overview800 × 500");
   } finally {
     await server.close();
@@ -91,7 +91,7 @@ async function openBuiltCanvas(page: Page, files: DesignFiles, mountPath = "/", 
   page.on("response", (response) => {
     if (response.status() >= 400) failedResponses.push(`${response.status()} ${response.url()}`);
   });
-  await openStaticCanvas(page, server, 3, entry);
+  await openStaticCanvas(page, server, 2, entry);
   return { folder, server, failedResponses, builtTree };
 }
 
@@ -187,11 +187,11 @@ test("places, sizes, and styles screens like the local canvas, with inert previe
   let liveLayout;
   try {
     await livePage.goto(studio.url);
-    await expect(livePage.locator("[data-ad-screen]")).toHaveCount(3);
+    await expect(livePage.locator("[data-ad-screen]")).toHaveCount(2);
     await livePage.evaluate(() => document.fonts.ready);
     await expectSampleResources(screenElement(livePage, sampleScreenTitle));
     liveLayout = await readLayout(livePage);
-    expect(Object.keys(liveLayout.frames)).toHaveLength(3);
+    expect(Object.keys(liveLayout.frames)).toHaveLength(2);
   } finally {
     await livePage.close();
     await studio.stop();
@@ -233,23 +233,9 @@ test("navigates pages, focuses screens, pans, zooms, and fits without a local pr
   try {
     const fitted = await zoomLabel(page).textContent();
 
-    await navigationButton(page, "Mobile, 1 screen").click();
-    await expect(page.locator("[data-ad-screen]")).toHaveCount(1);
-    await expect(screenFigure(page, "Start")).toBeVisible();
-    await navigationButton(page, "Archive, 0 screens").click();
-    await expect(page.getByText("No screens on this page.")).toBeVisible();
-    await navigationButton(page, "All pages, 3 screens").click();
-    await expect(page.locator("[data-ad-screen]")).toHaveCount(3);
-
-    await navigationButton(page, "Overview").click();
-    await expect(screenFigure(page, "Overview")).toHaveAttribute("aria-current", "true");
-    await expect(navigationButton(page, "Overview")).toHaveAttribute("aria-current", "true");
-    await page.keyboard.press("Escape");
-    await expect(screenFigure(page, "Overview")).not.toHaveAttribute("aria-current");
-
     await toolbarButton(page, "Fit").click();
     await expect(zoomLabel(page)).toHaveText(fitted ?? "");
-    const before = await frameBox(page, "Overview");
+    const before = await frameBox(page, "Start");
     const canvasBox = await page.getByRole("main", { name: "Canvas" }).boundingBox();
     if (!canvasBox) throw new Error("The canvas has no box.");
     const start = { x: canvasBox.x + canvasBox.width - 40, y: canvasBox.y + canvasBox.height - 40 };
@@ -257,17 +243,32 @@ test("navigates pages, focuses screens, pans, zooms, and fits without a local pr
     await page.mouse.down();
     await page.mouse.move(start.x - 120, start.y - 60, { steps: 4 });
     await page.mouse.up();
-    const panned = await frameBox(page, "Overview");
+    const panned = await frameBox(page, "Start");
     expect(panned.x).toBeCloseTo(before.x - 120, 0);
     expect(panned.y).toBeCloseTo(before.y - 60, 0);
 
     await toolbarButton(page, "Zoom in").click();
     await expect(zoomLabel(page)).not.toHaveText(fitted ?? "");
-    expect((await frameBox(page, "Overview")).width).toBeGreaterThan(panned.width);
+    expect((await frameBox(page, "Start")).width).toBeGreaterThan(panned.width);
 
     await toolbarButton(page, "Fit").click();
     await expect(zoomLabel(page)).toHaveText(fitted ?? "");
-    expect(await frameBox(page, "Overview")).toEqual(before);
+    expect(await frameBox(page, "Start")).toEqual(before);
+
+    await navigationButton(page, "Mobile, 1 screen").click();
+    await expect(page.locator("[data-ad-screen]")).toHaveCount(1);
+    await expect(screenFigure(page, "Start")).toBeVisible();
+    await navigationButton(page, "Drafts, 0 screens").click();
+    await expect(page.getByText("No screens on this page.")).toBeVisible();
+
+    // A screen on another page shows with its own page.
+    await navigationButton(page, "Overview").click();
+    await expect(screenFigure(page, "Overview")).toHaveAttribute("aria-current", "true");
+    await expect(navigationButton(page, "Overview")).toHaveAttribute("aria-current", "true");
+    await expect(navigationButton(page, "Uncategorized, 1 screen")).toHaveAttribute("aria-current", "page");
+    await page.keyboard.press("Escape");
+    await expect(screenFigure(page, "Overview")).not.toHaveAttribute("aria-current");
+
     expect(canvas.failedResponses).toEqual([]);
     // Viewing writes nothing, including the entry document.
     expect(await snapshotTree(canvas.folder.designDir)).toEqual(canvas.builtTree);
@@ -285,10 +286,11 @@ test("a rebuild replaces the entry document and refreshes screens that were adde
   const server = await startStaticServer(folder.designDir);
   try {
     expect((await runCli(["build"], folder.projectDir)).exitCode).toBe(0);
-    await openStaticCanvas(page, server, 3);
-    await expect(navigationButton(page, "One, 2 screens")).toBeVisible();
-    await expect(frameLabel(page, "Gamma")).toHaveText("Gamma600 × 300");
+    await openStaticCanvas(page, server, 2);
+    await expect(navigationButton(page, "One, 2 screens")).toHaveAttribute("aria-current", "page");
     await expect(navigationButton(page, "Gamma")).toBeVisible();
+    await navigationButton(page, "Uncategorized, 1 screen").click();
+    await expect(frameLabel(page, "Gamma")).toHaveText("Gamma600 × 300");
 
     const design = (file: string): string => path.join(folder.designDir, file);
     await rm(design("screens/one/alpha.html"));
@@ -306,14 +308,16 @@ test("a rebuild replaces the entry document and refreshes screens that were adde
     expect({ ...rest, "index.html": before["index.html"] }).toEqual(before);
 
     await page.reload();
-    await expect(page.locator("[data-ad-screen]")).toHaveCount(3);
-    await expect(navigationButton(page, "All pages, 3 screens")).toBeVisible();
-    await expect(navigationButton(page, "One, 0 screens")).toBeVisible();
-    await expect(navigationButton(page, "Two, 2 screens")).toBeVisible();
+    // The first page, One, is now empty.
+    await expect(navigationButton(page, "One, 0 screens")).toHaveAttribute("aria-current", "page");
+    await expect(page.getByText("No screens on this page.")).toBeVisible();
     await expect(navigationButton(page, "Uncategorized, 1 screen")).toBeVisible();
     await expect(screenFigure(page, "Alpha")).toHaveCount(0);
+    await navigationButton(page, "Two, 2 screens").click();
+    await expect(page.locator("[data-ad-screen]")).toHaveCount(2);
     await expect(frameLabel(page, "Beta")).toHaveText("Beta500 × 300");
     await expect(frameLabel(page, "Delta")).toHaveText("Delta320 × 480");
+    await navigationButton(page, "Uncategorized, 1 screen").click();
     await expect(frameLabel(page, "Gamma renamed")).toHaveText("Gamma renamed700 × 350");
     // Frames read their own source. The Pages panel shows the names that the build wrote.
     await expect(navigationButton(page, "Gamma renamed")).toBeVisible();

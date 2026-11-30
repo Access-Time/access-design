@@ -1,4 +1,5 @@
 import { designPathOf } from "../lib/designResourceUrl";
+import { fetchWithRetry } from "../lib/fetchWithRetry";
 import { resolveCssUrls, type LinkResource } from "./resourceUrls";
 import { rewriteSelector } from "./rewriteSelector";
 
@@ -14,12 +15,19 @@ export interface CssSource {
   media?: string;
 }
 
+/** Reads a stylesheet as text, like `fetchText`. */
+export type ReadStyleSheet = (url: URL) => Promise<string | undefined>;
+
 const maxImportDepth = 8;
 
-export async function collectScreenCss(sources: CssSource[], link: LinkResource): Promise<ScreenCss> {
+export async function collectScreenCss(
+  sources: CssSource[],
+  link: LinkResource,
+  read: ReadStyleSheet = fetchText,
+): Promise<ScreenCss> {
   const result: ScreenCss = { global: [], scoped: [] };
   for (const source of sources) {
-    const css = await processStyleSheet(source.text, source.baseUrl, [source.baseUrl.href], link);
+    const css = await processStyleSheet(source.text, source.baseUrl, [source.baseUrl.href], { link, read });
     addWithConditions(result, css, { media: source.media });
   }
   return result;
@@ -29,16 +37,22 @@ export function buildScreenStyleSheet(css: ScreenCss, screenSelector: string): s
   return `${css.global.join("\n")}\n@scope (${screenSelector}) {\n${css.scoped.join("\n")}\n}\n`;
 }
 
+interface StyleSheetLoader {
+  link: LinkResource;
+  read: ReadStyleSheet;
+}
+
 async function processStyleSheet(
   text: string,
   baseUrl: URL,
   importChain: string[],
-  link: LinkResource,
+  loader: StyleSheetLoader,
 ): Promise<ScreenCss> {
+  const { link } = loader;
   const result: ScreenCss = { global: [], scoped: [] };
   for (const rule of Array.from(parseCss(text).cssRules)) {
     if (rule instanceof CSSImportRule) {
-      const imported = await importStyleSheet(rule, baseUrl, importChain, link);
+      const imported = await importStyleSheet(rule, baseUrl, importChain, loader);
       if (!imported) continue;
       addWithConditions(result, imported, {
         media: rule.media.mediaText,
@@ -59,16 +73,16 @@ async function importStyleSheet(
   rule: CSSImportRule,
   baseUrl: URL,
   importChain: string[],
-  link: LinkResource,
+  loader: StyleSheetLoader,
 ): Promise<ScreenCss | undefined> {
-  const url = new URL(link(new URL(rule.href, baseUrl)));
+  const url = new URL(loader.link(new URL(rule.href, baseUrl)));
   if (!canFollowImport(importChain, url.href)) {
     console.warn(`Access Design skipped a circular or too deep @import: ${url.href}`);
     return undefined;
   }
-  const text = await fetchText(url);
+  const text = await loader.read(url);
   if (text === undefined) return undefined;
-  return processStyleSheet(text, url, [...importChain, url.href], link);
+  return processStyleSheet(text, url, [...importChain, url.href], loader);
 }
 
 /**
@@ -84,14 +98,15 @@ export function canFollowImport(importChain: readonly string[], href: string): b
  * Fetches a design-folder file as text. A file that does not exist gives
  * `undefined`, so a missing stylesheet is skipped, as a browser skips it.
  * Any other failure throws: the file exists but could not be read, perhaps
- * during a save, so the caller keeps what it showed before.
+ * during a save, so the caller keeps what it showed before. A network error
+ * is tried again first.
  */
 export async function fetchText(url: URL): Promise<string | undefined> {
   const name = designPathOf(url) ?? url.href;
   let response: Response;
   let text: string;
   try {
-    response = await fetch(url);
+    response = await fetchWithRetry(url);
     text = await response.text();
   } catch (error) {
     throw new Error(`Could not load ${name}.`, { cause: error });

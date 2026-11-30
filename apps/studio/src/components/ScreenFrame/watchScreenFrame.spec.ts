@@ -266,3 +266,16 @@ test("a fix to a stylesheet that failed to load reloads the screen and clears th
   expect(host.querySelector("ad-body p")?.textContent).toBe("Two");
   stop();
 });
+
+test("loads with the screen URL, path, and versions, and stopping the frame aborts the load", async () => {
+  const pending = deferred<PreparedScreen>();
+  const load = vi.fn((_url: URL, _path: string, _versionOf: (path: string) => number, _signal: AbortSignal) => pending.promise);
+  const frame = watch(load);
+  const [url, path, versionOf, signal] = load.mock.calls[0] ?? [];
+  expect(url?.pathname).toBe("/screens/a.html");
+  expect(path).toBe("screens/a.html");
+  expect(versionOf).toBe(frame.changes.feed.versionOf);
+  expect(signal?.aborted).toBe(false);
+  frame.stop();
+  expect(signal?.aborted).toBe(true);
+});

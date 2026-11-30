@@ -122,37 +122,38 @@ async function figureBox(page: Page, name: string): Promise<{ x: number; y: numb
 }
 
 test("shows added, moved, and removed screens and folders without a reload", async ({ page, openDesign }) => {
-  const design = await openDesign({ "screens/booking/choose.html": mobileScreen("Choose a space") });
+  // One parent page holds every folder, so Studio shows all of them on the page it opens.
+  const design = await openDesign({ "screens/project/booking/choose.html": mobileScreen("Choose a space") });
   await expect(screenFigure(page, "Choose a space")).toBeVisible();
   const zoom = await zoomLabel(page).textContent();
   const chooseBox = await figureBox(page, "Choose a space");
 
-  await design.write("screens/booking/reserve.html", mobileScreen("Reserve a desk"));
-  await design.write("screens/library/foundations.html", mobileScreen("Foundations"));
+  await design.write("screens/project/booking/reserve.html", mobileScreen("Reserve a desk"));
+  await design.write("screens/project/library/foundations.html", mobileScreen("Foundations"));
 
-  await expect.poll(() => pageRows(page)).toEqual(["All pages, 3 screens", "Booking, 2 screens", "Library, 1 screen"]);
+  await expect.poll(() => pageRows(page)).toEqual(["Project, 3 screens", "Booking, 2 screens", "Library, 1 screen"]);
   await expect(screenRows(page)).toHaveText(["Choose a space", "Reserve a desk", "Foundations"]);
   await expect(screenFigure(page, "Reserve a desk")).toBeVisible();
   await expect(screenFigure(page, "Foundations")).toBeVisible();
 
-  await design.move("screens/booking/reserve.html", "screens/confirmation/reserve.html");
-  await design.remove("screens/library");
+  await design.move("screens/project/booking/reserve.html", "screens/project/confirmation/reserve.html");
+  await design.remove("screens/project/library");
 
   await expect.poll(() => pageRows(page)).toEqual([
-    "All pages, 2 screens",
+    "Project, 2 screens",
     "Booking, 1 screen",
     "Confirmation, 1 screen",
   ]);
   await expect(screenRows(page)).toHaveText(["Choose a space", "Reserve a desk"]);
   await expect(screenFigure(page, "Foundations")).toHaveCount(0);
   await expect(page.locator("[data-ad-screen]")).toHaveCount(2);
-  await expect(page.getByRole("region", { name: "Confirmation" }).getByRole("figure", { name: "Reserve a desk" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Project / Confirmation" }).getByRole("figure", { name: "Reserve a desk" })).toBeVisible();
 
   // A renamed page folder takes its screens with it.
-  await design.move("screens/confirmation", "screens/booking/done");
+  await design.move("screens/project/confirmation", "screens/project/booking/done");
 
-  await expect.poll(() => pageRows(page)).toEqual(["All pages, 2 screens", "Booking, 2 screens", "Done, 1 screen"]);
-  await expect(page.getByRole("region", { name: "Booking / Done" }).getByRole("figure", { name: "Reserve a desk" })).toBeVisible();
+  await expect.poll(() => pageRows(page)).toEqual(["Project, 2 screens", "Booking, 2 screens", "Done, 1 screen"]);
+  await expect(page.getByRole("region", { name: "Project / Booking / Done" }).getByRole("figure", { name: "Reserve a desk" })).toBeVisible();
   await expect(page.locator("[data-ad-screen]")).toHaveCount(2);
 
   // Live updates never move the view.
@@ -241,11 +242,12 @@ test("moves neighbouring screens when a resource changes a screen size, without 
   openDesign,
 }) => {
   const design = await openDesign({
-    "screens/a/sized.html": screenHtml({ title: "Sized" }).replace(
+    // One parent page shows both folders.
+    "screens/row/a/sized.html": screenHtml({ title: "Sized" }).replace(
       "</head>",
-      '<link rel="stylesheet" href="../../shared/size.css"></head>',
+      '<link rel="stylesheet" href="../../../shared/size.css"></head>',
     ),
-    "screens/b/next.html": mobileScreen("Next"),
+    "screens/row/b/next.html": mobileScreen("Next"),
     "shared/size.css": "body { width: 400px; height: 300px; }",
   });
   await expect(screenFigure(page, "Next")).toBeVisible();
@@ -272,8 +274,8 @@ test("keeps the view and a surviving focus, clears a removed focus, and leaves a
     "screens/booking/reserve.html": mobileScreen("Reserve a desk"),
     "screens/library/foundations.html": screenHtml({ title: "Foundations", meta: [widthTag("860"), heightTag("760")] }),
   });
-  await expect(page.locator("[data-ad-screen]")).toHaveCount(3);
-  await navigationButton(page, "Booking, 2 screens").click();
+  // Studio opens on the first page.
+  await expect(navigationButton(page, "Booking, 2 screens")).toHaveAttribute("aria-current", "page");
   await expect(page.locator("[data-ad-screen]")).toHaveCount(2);
   await navigationButton(page, "Reserve a desk").click();
   await expect(screenFigure(page, "Reserve a desk")).toHaveAttribute("aria-current", "true");
@@ -302,9 +304,9 @@ test("keeps the view and a surviving focus, clears a removed focus, and leaves a
   await expect(navigation(page).locator('[aria-current="true"]')).toHaveCount(0);
   expect(await viewTransform(page)).toBe(view);
 
-  // A removed chosen page returns to All pages and fits, as the prototype does.
+  // A removed chosen page selects the first remaining page and fits.
   await design.remove("screens/booking");
-  await expect(navigationButton(page, "All pages, 1 screen")).toHaveAttribute("aria-current", "page");
+  await expect(navigationButton(page, "Library, 1 screen")).toHaveAttribute("aria-current", "page");
   await expect(page.locator("[data-ad-screen]")).toHaveCount(1);
   await expect(screenFigure(page, "Foundations")).toBeVisible();
   await expect.poll(() => viewTransform(page)).not.toBe(view);
@@ -329,7 +331,6 @@ test("never changes the design folder while it follows changes", async ({ page, 
   await design.move("screens/booking/choose.html", "screens/library/choose.html");
   await design.write("screens/drafts/empty.html", "");
   await expect(screenRows(page)).toHaveText(["Reserve a desk", "Empty", "Choose a space"]);
-  await expect(screenElement(page, "Choose a space").getByRole("heading")).toHaveCSS("color", "rgb(255, 0, 0)");
   const written = await snapshotTree(design.folder.designDir);
   const openRequests = countOpenRequests(page);
 
@@ -339,6 +340,7 @@ test("never changes the design folder while it follows changes", async ({ page, 
   // Studio shows both choices, and the local process has answered every request they caused.
   await expect(navigationButton(page, "Library, 1 screen")).toHaveAttribute("aria-current", "page");
   await expect(screenFigure(page, "Choose a space")).toHaveAttribute("aria-current", "true");
+  await expect(screenElement(page, "Choose a space").getByRole("heading")).toHaveCSS("color", "rgb(255, 0, 0)");
   await expect.poll(openRequests).toBe(0);
 
   expect(await snapshotTree(design.folder.designDir)).toEqual(written);
@@ -409,7 +411,8 @@ test("keeps pages and screens while a folder cannot be read, then recovers", asy
   });
   // Screen names must load before the folder becomes unreadable.
   await expect(screenRows(page)).toHaveText(["Choose a space", "Foundations"]);
-  await expect(page.locator("[data-ad-screen]")).toHaveCount(2);
+  // Studio shows the first page, Booking.
+  await expect(page.locator("[data-ad-screen]")).toHaveCount(1);
 
   await design.chmod("screens/booking", 0o000);
   // A later change makes the local process read the folder again while part of it is unreadable.
@@ -420,6 +423,8 @@ test("keeps pages and screens while a folder cannot be read, then recovers", asy
   await expect(screenElement(page, "Choose a space").getByRole("heading")).toBeVisible();
 
   // An edit to a screen in a folder that can be read still shows.
+  await navigationButton(page, "Library, 1 screen").click();
+  await expect(screenElement(page, "Foundations").getByRole("heading")).toBeVisible();
   await design.write("screens/library/foundations.html", mobileScreen("Foundations", "<h1>Updated foundations</h1>"));
   await expect(screenElement(page, "Foundations").getByRole("heading")).toHaveText("Updated foundations");
   await expect(screenRows(page)).toHaveText(["Choose a space", "Foundations"]);
@@ -427,7 +432,8 @@ test("keeps pages and screens while a folder cannot be read, then recovers", asy
   await design.chmod("screens/booking", 0o755);
 
   await expect(screenRows(page)).toHaveText(["Choose a space", "Colors", "Foundations"]);
-  await expect(page.locator("[data-ad-screen]")).toHaveCount(3);
+  await expect(navigationButton(page, "Library, 2 screens")).toHaveAttribute("aria-current", "page");
+  await expect(screenElement(page, "Colors").getByRole("heading")).toBeVisible();
 });
 
 test("shows why the folder could not be read at the start, then shows its screens once it can", async ({ page }) => {
@@ -496,14 +502,15 @@ test("fits the first screen that appears in an empty folder", async ({ page, ope
 test("releases screen stylesheets after reloads, filtering, and removal", async ({ page, openDesign }) => {
   const styled = (title: string, color: string) => screenHtml({ title, meta: [widthTag("360"), heightTag("700")], css: `h1 { color:${color} }`, body: `<h1>${title}</h1>` });
   const design = await openDesign({
-    "screens/first/a.html": styled("First", "rgb(100,0,0)"),
-    "screens/second/b.html": styled("Second", "rgb(0,100,0)"),
+    // A parent page shows both screens; each child page shows one.
+    "screens/app/first/a.html": styled("First", "rgb(100,0,0)"),
+    "screens/app/second/b.html": styled("Second", "rgb(0,100,0)"),
   });
   await expect(page.locator("[data-ad-screen]")).toHaveCount(2);
   const sheets = () => page.evaluate(() => document.adoptedStyleSheets.length);
   const initial = await sheets();
   for (const title of ["Updated once", "Updated twice"]) {
-    await design.write("screens/first/a.html", styled(title, "rgb(100,0,0)"));
+    await design.write("screens/app/first/a.html", styled(title, "rgb(100,0,0)"));
     await expect(screenElement(page, title)).toBeVisible();
     await expect.poll(sheets).toBe(initial);
     await expect(screenElement(page, "Second").getByRole("heading")).toHaveCSS("color", "rgb(0, 100, 0)");
@@ -511,10 +518,10 @@ test("releases screen stylesheets after reloads, filtering, and removal", async 
   await navigationButton(page, "First, 1 screen").click();
   await expect(page.locator("[data-ad-screen]")).toHaveCount(1);
   await expect.poll(sheets).toBe(initial - 1);
-  await navigationButton(page, "All pages, 2 screens").click();
+  await navigationButton(page, "App, 2 screens").click();
   await expect(page.locator("[data-ad-screen]")).toHaveCount(2);
   await expect.poll(sheets).toBe(initial);
-  await design.remove("screens/first/a.html");
+  await design.remove("screens/app/first/a.html");
   await expect(page.locator("[data-ad-screen]")).toHaveCount(1);
   await expect.poll(sheets).toBe(initial - 1);
   await expect(screenElement(page, "Second").getByRole("heading")).toHaveCSS("color", "rgb(0, 100, 0)");

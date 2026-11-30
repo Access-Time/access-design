@@ -223,19 +223,28 @@ test("serves the design folder from the installed bin, read-only, in the browser
   });
   try {
     await page.goto(studio.url);
-    for (const screen of exampleScreens) {
-      const frame = page.getByRole("figure", { name: screen.name, exact: true });
-      await expect(frame.locator("figcaption")).toHaveText(`${screen.name}${screen.size}`);
-      await expect(frame.getByRole("list", { name: "Screen diagnostics" })).toHaveCount(0);
-    }
-    await page.evaluate(() => document.fonts.ready);
-    expect(
-      await page.evaluate(() => [...document.fonts].some((face) => face.family.replace(/"/g, "") === "Pacifico" && face.status === "loaded")),
-    ).toBe(true);
-    const logos = page.locator('[data-ad-screen] img[src*="shared/images/logo.svg"]');
-    await expect(logos).toHaveCount(exampleScreens.length);
-    for (const logo of await logos.all()) {
-      await expect.poll(() => logo.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+    // Studio shows one page at a time. Sign in comes last, so the hit test below finds its screen.
+    const pages = [
+      { row: "Library, 1 screen", screens: exampleScreens.slice(0, 1) },
+      { row: "Sign in, 3 screens", screens: exampleScreens.slice(1) },
+    ];
+    for (const shown of pages) {
+      await page.getByRole("navigation", { name: "Folder pages" }).getByRole("button", { name: shown.row, exact: true }).click();
+      await expect(page.locator("[data-ad-screen]")).toHaveCount(shown.screens.length);
+      for (const screen of shown.screens) {
+        const frame = page.getByRole("figure", { name: screen.name, exact: true });
+        await expect(frame.locator("figcaption")).toHaveText(`${screen.name}${screen.size}`);
+        await expect(frame.getByRole("list", { name: "Screen diagnostics" })).toHaveCount(0);
+      }
+      await page.evaluate(() => document.fonts.ready);
+      expect(
+        await page.evaluate(() => [...document.fonts].some((face) => face.family.replace(/"/g, "") === "Pacifico" && face.status === "loaded")),
+      ).toBe(true);
+      const logos = page.locator('[data-ad-screen] img[src*="shared/images/logo.svg"]');
+      await expect(logos).toHaveCount(shown.screens.length);
+      for (const logo of await logos.all()) {
+        await expect.poll(() => logo.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+      }
     }
     // Internal elements stay targetable in the installed Studio.
     const heading = page.locator('[data-ad-screen="screens/sign-in/mobile.html"] h1');
@@ -281,13 +290,22 @@ test("builds the static canvas with the documented npx command and shows it from
   try {
     await page.setViewportSize({ width: 1800, height: 1200 });
     await page.goto(server.url);
-    for (const screen of exampleScreens) {
-      await expect(page.getByRole("figure", { name: screen.name, exact: true }).locator(":scope > figcaption")).toHaveText(`${screen.name}${screen.size}`);
-    }
-    const logos = page.locator('[data-ad-screen] img[src*="shared/images/logo.svg"]');
-    await expect(logos).toHaveCount(exampleScreens.length);
-    for (const logo of await logos.all()) {
-      await expect.poll(() => logo.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+    // Studio shows one page at a time.
+    const pages = [
+      { row: "Library, 1 screen", screens: exampleScreens.slice(0, 1) },
+      { row: "Sign in, 3 screens", screens: exampleScreens.slice(1) },
+    ];
+    for (const shown of pages) {
+      await page.getByRole("navigation", { name: "Folder pages" }).getByRole("button", { name: shown.row, exact: true }).click();
+      await expect(page.locator("[data-ad-screen]")).toHaveCount(shown.screens.length);
+      for (const screen of shown.screens) {
+        await expect(page.getByRole("figure", { name: screen.name, exact: true }).locator(":scope > figcaption")).toHaveText(`${screen.name}${screen.size}`);
+      }
+      const logos = page.locator('[data-ad-screen] img[src*="shared/images/logo.svg"]');
+      await expect(logos).toHaveCount(shown.screens.length);
+      for (const logo of await logos.all()) {
+        await expect.poll(() => logo.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+      }
     }
     expect(failed).toEqual([]);
     expect(server.requests.filter((request) => !request.startsWith("/hosted/") || /^\/hosted\/(api|design)\//.test(request))).toEqual([]);

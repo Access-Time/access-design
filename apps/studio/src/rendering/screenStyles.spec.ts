@@ -21,10 +21,25 @@ test("loads stylesheet text and skips only missing files", async () => {
   await expect(fetchText(url)).rejects.toMatchObject({ message: "Could not load shared/theme.css.", cause: "HTTP 403" });
 });
 
-test("reports network and response-body failures with the source path and cause", async () => {
-  const network = new Error("offline"), body = new Error("truncated");
-  vi.stubGlobal("fetch", vi.fn().mockRejectedValueOnce(network).mockResolvedValueOnce({ text: () => Promise.reject(body) }));
-  for (const cause of [network, body]) await expect(fetchText(url)).rejects.toMatchObject({ message: "Could not load shared/theme.css.", cause });
+test("tries again after network errors, then reports the last one with the source path", async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => { vi.useRealTimers(); });
+  const network = new TypeError("Failed to fetch");
+  const fetcher = vi.fn().mockRejectedValueOnce(new TypeError("refused")).mockResolvedValueOnce(new Response("body {}")).mockRejectedValue(network);
+  vi.stubGlobal("fetch", fetcher);
+  const recovered = fetchText(url);
+  await vi.runAllTimersAsync();
+  expect(await recovered).toBe("body {}");
+  const failed = expect(fetchText(url)).rejects.toMatchObject({ message: "Could not load shared/theme.css.", cause: network });
+  await vi.runAllTimersAsync();
+  await failed;
+  expect(fetcher).toHaveBeenCalledTimes(6);
+});
+
+test("reports response-body failures with the source path and cause", async () => {
+  const body = new Error("truncated");
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce({ text: () => Promise.reject(body) }));
+  await expect(fetchText(url)).rejects.toMatchObject({ message: "Could not load shared/theme.css.", cause: body });
 });
 
 test("wraps rules in media, then supports, then layer conditions", () => {
@@ -107,6 +122,13 @@ test("inlines imports with their media, supports, and layer conditions, includin
     `@media screen {\n@layer base {\n@supports (display: flex) {\n.inner { background: url("${href("shared/nested/inner.png")}"); }\n}\n.base { color: blue; }\n}\n}`,
     ".own { color: green; }",
   ].join("\n")]);
+});
+
+test("reads linked and imported stylesheets through the given reader", async () => {
+  const read = vi.fn(async (resource: URL) => resource.pathname.endsWith("fonts.css") ? ".fonts { color: red; }" : undefined);
+  const css = await collectScreenCss([source('@import url("fonts.css"); @import url("missing.css"); .a { color: blue; }')], plainLink, read);
+  expect(read.mock.calls.map(([resource]) => resource.href)).toEqual([href("shared/fonts.css"), href("shared/missing.css")]);
+  expect(css.scoped.join("\n")).toContain(".fonts { color: red; }");
 });
 
 test("passes every imported URL through the link function", async () => {

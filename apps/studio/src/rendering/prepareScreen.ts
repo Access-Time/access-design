@@ -1,5 +1,6 @@
 import { focusableSelector, makeInteractionsInert } from "./inertInteractions";
 import { designPathOf } from "../lib/designResourceUrl";
+import { fetchWithRetry } from "../lib/fetchWithRetry";
 import { resolveInlineStyleUrls, resolveReference, resolveSrcset, cssString, type LinkResource } from "./resourceUrls";
 import { installScreenBaseStyles, screenAttribute } from "./screenBaseStyles";
 import {
@@ -11,7 +12,7 @@ import {
 import { removedElementNames } from "@access-design/shared/removedElements";
 import { attributeAction, isStylesheetLink } from "@access-design/shared/resourceRules";
 import { readAuthoredCssSize } from "./authoredCssSize";
-import { buildScreenStyleSheet, collectScreenCss, fetchText, type CssSource, type ScreenCss } from "./screenStyles";
+import { buildScreenStyleSheet, collectScreenCss, fetchText, type CssSource, type ReadStyleSheet, type ScreenCss } from "./screenStyles";
 
 export interface PreparedScreen extends ScreenMetadata {
   /** Track missing resources too, so creating them later triggers a reload. */
@@ -44,12 +45,14 @@ export class ScreenLoadError extends Error {
  * Use real DOM instead of an iframe so hit testing and feedback tools reach internal elements.
  * The metadata comes from the same source that is rendered, so a screen that
  * changes during a save never shows one version at the size of another.
- * Rejects with a `ScreenLoadError`.
+ * Rejects with a `ScreenLoadError`. `readStyleSheet` reads each linked and
+ * imported stylesheet at its versioned URL.
  */
 export async function prepareScreen(
   sourceUrl: URL,
   screenPath: string,
   versionOf: (path: string) => number = () => 0,
+  readStyleSheet: ReadStyleSheet = fetchText,
 ): Promise<PreparedScreen> {
   const dependencies = new Set([screenPath]);
   const link: LinkResource = (url) => {
@@ -64,7 +67,7 @@ export async function prepareScreen(
   try {
     source = new DOMParser().parseFromString(await loadScreenSource(sourceUrl, screenPath), "text/html");
     metadata = readScreenMetadata(readScreenHead(source), screenPath.slice(screenPath.lastIndexOf("/") + 1));
-    css = await collectScreenCss(await readCssSources(source, sourceUrl, link), link);
+    css = await collectScreenCss(await readCssSources(source, sourceUrl, link, readStyleSheet), link, readStyleSheet);
     sanitizeAndResolve(source, sourceUrl, link);
   } catch (error) {
     throw new ScreenLoadError(error, dependencies);
@@ -111,14 +114,19 @@ function readScreenHead(source: Document): ScreenHead {
 }
 
 async function loadScreenSource(url: URL, screenPath: string): Promise<string> {
-  const response = await fetch(url, { cache: "no-store" });
+  const response = await fetchWithRetry(url, { cache: "no-store" });
   if (!response.ok) throw new Error(`Could not load ${screenPath}.`);
   const text = await response.text();
   if (text.trim() === "") throw new Error(`${screenPath} is empty. It may still be being written.`);
   return text;
 }
 
-async function readCssSources(source: Document, sourceUrl: URL, link: LinkResource): Promise<CssSource[]> {
+async function readCssSources(
+  source: Document,
+  sourceUrl: URL,
+  link: LinkResource,
+  readStyleSheet: ReadStyleSheet,
+): Promise<CssSource[]> {
   const sources: CssSource[] = [];
   for (const element of Array.from(source.querySelectorAll("link, style"))) {
     const media = element.getAttribute("media")?.trim() || undefined;
@@ -131,7 +139,7 @@ async function readCssSources(source: Document, sourceUrl: URL, link: LinkResour
     const rel = element.getAttribute("rel") ?? undefined;
     if (href === null || !isStylesheetLink({ rel, href, disabled: element.hasAttribute("disabled") })) continue;
     const url = new URL(link(new URL(href, sourceUrl)));
-    const text = await fetchText(url);
+    const text = await readStyleSheet(url);
     if (text !== undefined) sources.push({ text, baseUrl: url, media });
   }
   return sources;

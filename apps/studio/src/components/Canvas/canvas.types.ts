@@ -20,7 +20,6 @@ export interface CanvasProps {
   focusedScreen: string | null;
   viewRequest: ViewRequest;
   panelOpen: boolean;
-  showGroupLabels: boolean;
   onClearFocus(): void;
   message?: CanvasMessage;
 }

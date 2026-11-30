@@ -262,16 +262,6 @@
     color: #4565d8;
   }
 
-  /* Absolute positioning would otherwise wrap nested page titles at the narrowest width. */
-  .page-group-label {
-    position: absolute;
-    margin: 0;
-    color: #9aa3b0;
-    font-size: 13px;
-    letter-spacing: 0.1px;
-    white-space: nowrap;
-  }
-
   .canvas-message {
     position: absolute;
     top: 46%;

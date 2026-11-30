@@ -157,24 +157,34 @@ test.describe("the example folder in Studio", () => {
       await expect(navigation.getByRole("button", { name: "Reset password, 1 screen" })).toBeVisible();
       await expect(navigation.getByRole("button", { name: "Library, 1 screen" })).toBeVisible();
 
-      for (const screen of exampleScreens) {
-        const frame = page.getByRole("figure", { name: screen.name, exact: true });
-        await expect(frame.locator("figcaption")).toHaveText(`${screen.name}${screen.size}`);
-        await expect(frame.locator(`[data-ad-screen="${screen.path}"]`)).toBeVisible();
-        await expect(frame.getByRole("list", { name: "Screen diagnostics" })).toHaveCount(0);
-      }
+      // Studio shows one page at a time: Library first, then Sign in with its nested page.
+      const pages = [
+        { row: "Library, 1 screen", screens: exampleScreens.filter((screen) => screen.path.startsWith("screens/library/")) },
+        { row: "Sign in, 3 screens", screens: exampleScreens.filter((screen) => screen.path.startsWith("screens/sign-in/")) },
+      ];
+      for (const shown of pages) {
+        await navigation.getByRole("button", { name: shown.row }).click();
+        await expect(page.locator("[data-ad-screen]")).toHaveCount(shown.screens.length);
+        for (const screen of shown.screens) {
+          const frame = page.getByRole("figure", { name: screen.name, exact: true });
+          await expect(frame.locator("figcaption")).toHaveText(`${screen.name}${screen.size}`);
+          await expect(frame.locator(`[data-ad-screen="${screen.path}"]`)).toBeVisible();
+          await expect(frame.getByRole("list", { name: "Screen diagnostics" })).toHaveCount(0);
+        }
 
-      await page.evaluate(() => document.fonts.ready);
-      const brandFont = await page.evaluate(() =>
-        [...document.fonts].some((face) => face.family.replace(/"/g, "") === "Pacifico" && face.status === "loaded"),
-      );
-      expect(brandFont, "the shared @font-face loads").toBe(true);
+        await page.evaluate(() => document.fonts.ready);
+        const brandFont = await page.evaluate(() =>
+          [...document.fonts].some((face) => face.family.replace(/"/g, "") === "Pacifico" && face.status === "loaded"),
+        );
+        expect(brandFont, "the shared @font-face loads").toBe(true);
 
-      const logos = page.locator('[data-ad-screen] img[src*="shared/images/logo.svg"]');
-      await expect(logos).toHaveCount(exampleScreens.length);
-      for (const logo of await logos.all()) {
-        await expect.poll(() => logo.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+        const logos = page.locator('[data-ad-screen] img[src*="shared/images/logo.svg"]');
+        await expect(logos).toHaveCount(shown.screens.length);
+        for (const logo of await logos.all()) {
+          await expect.poll(() => logo.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+        }
       }
+      expect(pages.flatMap((shown) => shown.screens)).toHaveLength(exampleScreens.length);
       expect(failed).toEqual([]);
     } finally {
       await studio.stop();

@@ -96,7 +96,6 @@ async function placements(page: Page): Promise<{ name: string; x: number; y: num
 test("discovers every HTML screen and lists folders as pages in path order", async ({ page, folder }) => {
   await expect(pagesNavigation(page)).toMatchAriaSnapshot(`
     - navigation "Folder pages":
-      - button "All pages, 8 screens"
       - button "Booking, 3 screens"
       - button "Choose a space"
       - button "Reserve a desk"
@@ -113,7 +112,7 @@ test("discovers every HTML screen and lists folders as pages in path order", asy
       - button "About"
       - button "Standalone notes"
   `);
-  await expect(pagesNavigation(page).getByRole("button")).toHaveCount(16);
+  await expect(pagesNavigation(page).getByRole("button")).toHaveCount(15);
 
   // Normalized relative paths identify screens.
   await expect(pageRow(page, "Choose a space")).toHaveAttribute("title", "screens/booking/choose.html");
@@ -130,7 +129,8 @@ test("discovers every HTML screen and lists folders as pages in path order", asy
   expect(await snapshotTree(folder.designDir)).toEqual(initialTree);
 });
 
-test("groups screens by folder and places them in one row from path order and frame bounds", async ({ page }) => {
+test("opens on the first page and places its screens in one row, grouped by folder, from path order and frame bounds", async ({ page }) => {
+  await expect(pageRow(page, "Booking, 3 screens")).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("main", { name: "Canvas" })).toMatchAriaSnapshot(`
     - main "Canvas":
       - region "Booking":
@@ -138,46 +138,33 @@ test("groups screens by folder and places them in one row from path order and fr
         - figure "Reserve a desk"
       - region "Booking / Mobile":
         - figure "A start"
-      - region "Booking flow":
-        - figure "Flow overview"
-      - region "Confirmation":
-        - figure "You're booked"
-      - region "Library":
-        - figure "Foundations"
-      - region "Uncategorized":
-        - figure "About"
-        - figure "Standalone notes"
   `);
-  await expect(page.getByRole("region")).toHaveCount(6);
+  await expect(page.getByRole("region")).toHaveCount(2);
 
-  // Screens start at (40, 70) and are separated by 90 canvas pixels, within and between pages.
+  // Screens start at (40, 70) and are separated by 90 canvas pixels, within and between folders.
   await expect.poll(() => placements(page)).toEqual([
     { name: "Choose a space", x: 40, y: 70, width: 360 },
     { name: "Reserve a desk", x: 490, y: 70, width: 400 },
     { name: "A start", x: 980, y: 70, width: 390 },
-    { name: "Flow overview", x: 1460, y: 70, width: 500 },
-    { name: "You're booked", x: 2050, y: 70, width: 360 },
-    { name: "Foundations", x: 2500, y: 70, width: 860 },
-    { name: "About", x: 3450, y: 70, width: 600 },
-    { name: "Standalone notes", x: 4140, y: 70, width: 1200 },
   ]);
+  // Without an aggregate view, page groups have no labels on the canvas.
+  await expect(page.getByRole("main", { name: "Canvas" }).getByText("Booking / Mobile")).toHaveCount(0);
 });
 
 test("filters a page with its descendants and shows root-level screens as Uncategorized", async ({ page }) => {
-  await expect(pageRow(page, "All pages, 8 screens")).toHaveAttribute("aria-current", "page");
-
-  await pageRow(page, "Booking, 3 screens").click();
-  await expect(pageRow(page, "Booking, 3 screens")).toHaveAttribute("aria-current", "page");
-  await expect(pageRow(page, "All pages, 8 screens")).not.toHaveAttribute("aria-current");
+  await pageRow(page, "Library, 1 screen").click();
+  await expect(pageRow(page, "Library, 1 screen")).toHaveAttribute("aria-current", "page");
+  await expect(pageRow(page, "Booking, 3 screens")).not.toHaveAttribute("aria-current");
   // Placement is derived again for the shown screens.
+  await expect.poll(() => placements(page)).toEqual([{ name: "Foundations", x: 40, y: 70, width: 860 }]);
+
+  // A page shows its descendants, but not a sibling folder whose name starts the same.
+  await pageRow(page, "Booking, 3 screens").click();
   await expect.poll(() => placements(page)).toEqual([
     { name: "Choose a space", x: 40, y: 70, width: 360 },
     { name: "Reserve a desk", x: 490, y: 70, width: 400 },
     { name: "A start", x: 980, y: 70, width: 390 },
   ]);
-  // As in the prototype, page groups are labelled on the canvas only for All pages.
-  await expect(page.getByRole("region", { name: "Booking / Mobile" })).toBeAttached();
-  await expect(page.getByRole("main", { name: "Canvas" }).getByText("Booking / Mobile")).toHaveCount(0);
 
   // Uncategorized holds only the root-level screens, not every descendant of the screens folder.
   await pageRow(page, "Uncategorized, 2 screens").click();
@@ -189,20 +176,18 @@ test("filters a page with its descendants and shows root-level screens as Uncate
   await pageRow(page, "Drafts, 0 screens").click();
   await expect(page.getByRole("figure")).toHaveCount(0);
   await expect(page.getByRole("status")).toHaveText("No screens on this page.Add an HTML file to this folder to see it here.");
-
-  await pageRow(page, "All pages, 8 screens").click();
-  await expect(page.getByRole("figure")).toHaveCount(8);
-  await expect(page.getByRole("main", { name: "Canvas" }).getByText("Booking / Mobile")).toBeVisible();
 });
 
 test("focuses a screen from navigation and switches to its page when it is filtered out", async ({ page }) => {
   const foundations = screenFigure(page, "Foundations");
 
+  await pageRow(page, "Library, 1 screen").click();
   await pageRow(page, "Foundations").click();
   await expect(foundations).toHaveAttribute("aria-current", "true");
   await expect(foundations).toBeInViewport({ ratio: 0.99 });
   await expect(pageRow(page, "Foundations")).toHaveAttribute("aria-current", "true");
-  await expect(pageRow(page, "All pages, 8 screens")).toHaveAttribute("aria-current", "page");
+  // Focus does not change the chosen page when the screen is on it.
+  await expect(pageRow(page, "Library, 1 screen")).toHaveAttribute("aria-current", "page");
 
   await pageRow(page, "Booking, 3 screens").click();
   await pageRow(page, "Standalone notes").click();
@@ -212,6 +197,6 @@ test("focuses a screen from navigation and switches to its page when it is filte
   await expect(screenFigure(page, "About")).not.toHaveAttribute("aria-current");
 
   // Choosing a page clears the focused screen.
-  await pageRow(page, "All pages, 8 screens").click();
+  await pageRow(page, "Booking, 3 screens").click();
   await expect(page.locator('figure[aria-current="true"]')).toHaveCount(0);
 });

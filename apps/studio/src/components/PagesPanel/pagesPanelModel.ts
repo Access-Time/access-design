@@ -1,35 +1,30 @@
-import { isInPage, pageName, rootPagePath, screensFolder } from "@access-design/shared/pages";
+import { isInPage, pageName, screensFolder } from "@access-design/shared/pages";
 import type { DesignFolderData } from "@access-design/shared/snapshot";
+import { navigationPages } from "../../lib/navigationPages";
+
+export type PageEntry = ReturnType<typeof pageRows>[number];
 
 export function pageRows(data: DesignFolderData) {
-  const entries = data.pages.map((page) => ({ path: page.path, depth: page.path.split("/").length - 1 }));
-  if (data.screens.some((screen) => screen.page === rootPagePath)) entries.push({ path: rootPagePath, depth: 0 });
-
-  const row = (label: string, page: string | null, depth: number) => {
-    const count = data.screens.filter((screen) => page === null || isInPage(screen.page, page)).length;
-    const icon: "layout-grid" | "folder" = page === null ? "layout-grid" : "folder";
+  return navigationPages(data).map((page) => {
+    const depth = page.split("/").length - 1;
+    const label = pageName(page);
+    const count = data.screens.filter((screen) => isInPage(screen.page, page)).length;
     return {
-      label,
-      page,
-      count,
-      ariaLabel: `${label}, ${count} ${count === 1 ? "screen" : "screens"}`,
-      title: page === null ? undefined : [screensFolder, page].filter(Boolean).join("/"),
-      paddingLeft: 8 + depth * 12,
-      icon,
-    };
-  };
-
-  return {
-    allPages: row("All pages", null, 0),
-    entries: entries.map((entry) => ({
-      row: row(pageName(entry.path), entry.path, entry.depth),
+      row: {
+        label,
+        page,
+        count,
+        ariaLabel: `${label}, ${count} ${count === 1 ? "screen" : "screens"}`,
+        title: [screensFolder, page].filter(Boolean).join("/"),
+        paddingLeft: 8 + depth * 12,
+      },
       screens: data.screens
-        .filter((screen) => screen.page === entry.path)
+        .filter((screen) => screen.page === page)
         .map((screen) => ({
           screen,
           name: screen.name,
-          paddingLeft: 29 + entry.depth * 12,
+          paddingLeft: 29 + depth * 12,
         })),
-    })),
-  };
+    };
+  });
 }

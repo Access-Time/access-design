@@ -6,7 +6,9 @@ import type { CanvasMessage } from "../Canvas";
 import { initialStudioState, studioReducer, type StudioState } from "./studioState";
 
 export function shownScreens(state: StudioState): ScreenRecord[] {
-  return state.data?.screens.filter((screen) => state.selectedPage === null || isInPage(screen.page, state.selectedPage)) ?? [];
+  const { data, selectedPage } = state;
+  if (!data || selectedPage === null) return [];
+  return data.screens.filter((screen) => isInPage(screen.page, selectedPage));
 }
 
 export function canvasMessage(state: StudioState, shownScreens: readonly ScreenRecord[]): CanvasMessage | undefined {

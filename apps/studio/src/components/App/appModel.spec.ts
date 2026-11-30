@@ -9,9 +9,9 @@ const data = { pages: [{ path: "booking" }], screens: [
   { path: "screens/booking-flow/c.html", page: "booking-flow", name: "Screen" },
 ] };
 
-test("filters descendants without matching sibling prefixes", () => {
+test("shows the selected page with its descendants, without matching sibling prefixes", () => {
   expect(shownScreens(initialStudioState)).toEqual([]);
-  expect(shownScreens({ ...initialStudioState, data })).toEqual(data.screens);
+  expect(shownScreens({ ...initialStudioState, data })).toEqual([]);
   expect(shownScreens({ ...initialStudioState, data, selectedPage: "booking" })).toEqual(data.screens.slice(0, 2));
 });
 
@@ -27,7 +27,7 @@ test("starts from the data of the entry document", () => {
   const live = { ...entryData, live: { instanceId: "a", revision: 2 } };
   const start = startStudio(entryPage(JSON.stringify(live)));
   expect(start.data).toEqual(live);
-  expect(start.state).toEqual({ ...initialStudioState, data: entryData });
+  expect(start.state).toEqual({ ...initialStudioState, data: entryData, selectedPage: "booking" });
 });
 
 test("shows an error over an empty folder when the entry document has no valid data", () => {

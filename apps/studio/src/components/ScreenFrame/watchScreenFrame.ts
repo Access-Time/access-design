@@ -2,7 +2,8 @@ import { fallbackScreenSize, type PartialScreenSize, type ScreenAxis } from "@ac
 import type { DesignChangeFeed } from "../../lib/designChangeFeed";
 import { designResourceUrl } from "../../lib/designResourceUrl";
 import { followRead } from "../../lib/followRead";
-import { prepareScreen, ScreenLoadError, type PreparedScreen } from "../../rendering";
+import { ScreenLoadError, type PreparedScreen } from "../../rendering";
+import { loadScreen, type LoadScreen } from "./loadScreen";
 
 export interface FrameSize {
   width: number;
@@ -77,13 +78,14 @@ export function watchScreenFrame(
   path: string,
   changes: DesignChangeFeed,
   { onState, onFrameSize }: ScreenFrameListeners,
-  prepare = prepareScreen,
+  load: LoadScreen = loadScreen,
 ): () => void {
   let version: Version = { status: "loading" };
   let mounted: Mounted | undefined;
   let attacher: { screen: PreparedScreen; attach: AttachScreen } | undefined;
   let reported: FrameSize | undefined;
   let stopped = false;
+  const loads = new AbortController();
 
   const unmount = (): void => {
     mounted?.remove();
@@ -120,7 +122,7 @@ export function watchScreenFrame(
   onState(loadingFrame);
   const read = followRead(changes, {
     watch: [path],
-    load: () => prepare(designResourceUrl(path), path, changes.versionOf),
+    load: () => load(designResourceUrl(path), path, changes.versionOf, loads.signal),
     loaded(screen, watched) {
       version = acceptVersion(version, screen);
       publish();
@@ -137,6 +139,7 @@ export function watchScreenFrame(
 
   return () => {
     stopped = true;
+    loads.abort(new Error("The screen frame stopped."));
     read.stop();
     unmount();
     onFrameSize?.(path, undefined);
