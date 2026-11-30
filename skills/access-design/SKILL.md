@@ -170,7 +170,6 @@ Each problem is one line: `<path>[:<line>:<column>]: <severity> <code>: <message
 | `reference-outside-design-folder` | After a move, correct the number of `../`. For a file outside the design folder, copy it in and use a relative path. |
 | `missing-screens-folder` | Create `screens/` in the design folder. |
 | `screens-folder-outside-design-folder` | `screens` is a link that resolves outside the design folder. Move the screens into the design folder, or link to a folder inside it. |
-| `screens-folder-is-design-folder` | `screens` is a link to the design folder itself. Move the screens into a folder inside the design folder, and link to that folder. |
 | `unreadable-path` | Correct the file permissions. |
 | `viewport-relative-css-size` (warning) | Replace `vw`/`vh` root sizes with pixels or metadata. Check the screen in Studio. |
 | `quirks-mode` (warning) | Add `<!doctype html>`. |

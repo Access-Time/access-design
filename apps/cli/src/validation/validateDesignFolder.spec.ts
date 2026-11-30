@@ -209,22 +209,6 @@ test("reports a screens link that resolves outside the design folder and reads n
   });
 });
 
-test("reports a screens link to the design folder itself and reads no screens through it", async ({ designDir }) => {
-  await writeFile(path.join(designDir, "index.html"), "<title>Entry</title>");
-  await rm(path.join(designDir, "screens"), { recursive: true });
-  await symlink(designDir, path.join(designDir, "screens"));
-  expect(await validateDesignFolder(designDir)).toEqual({
-    screenCount: 0,
-    stylesheetCount: 0,
-    diagnostics: [{
-      severity: "error",
-      code: "screens-folder-is-design-folder",
-      path: "screens",
-      message: expect.stringContaining("design folder itself"),
-    }],
-  });
-});
-
 test("accepts a top-level file whose name starts with two dots", async ({ designDir }) => {
   await writeFile(path.join(designDir, "..x.css"), "body { margin: 0 }");
   await writeFile(path.join(designDir, "screens/home.html"), '<!doctype html><link rel="stylesheet" href="../..x.css">');

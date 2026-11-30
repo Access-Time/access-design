@@ -37,13 +37,10 @@ vi.mock("node:fs/promises", async (importOriginal) => {
       hook.times = (hook.times ?? 1) - 1;
       if (hook.times <= 0) opening.next = undefined;
       await hook.before();
-      try {
-        const handle = await actual.open(...args);
-        opening.handles.push(handle);
-        return handle;
-      } finally {
-        await hook.after();
-      }
+      const handle = await actual.open(...args);
+      opening.handles.push(handle);
+      await hook.after();
+      return handle;
     },
   };
 });
@@ -189,27 +186,6 @@ test("never sends a file outside the design folder when a folder on its path bec
   const unchanged = await fetch(`${server.url}screens/page/a.html`);
   expect(unchanged.status).toBe(200);
   expect(await unchanged.text()).toBe("public");
-});
-
-test("answers 404 for a file removed before the open, and serves a file written again at once", async ({ onTestFinished }) => {
-  const { designDir } = await folder(onTestFinished, "access-design-removed-");
-  const file = path.join(designDir, "removed.css");
-  await writeFile(file, "old");
-  const stderr = vi.spyOn(console, "error").mockImplementation(() => undefined);
-  onTestFinished(() => stderr.mockRestore());
-  const server = await startServer({ designDir, template, port: 0 });
-  onTestFinished(() => server.close());
-
-  // An editor that removes the file, then writes a new one.
-  opening.next = { suffix: "removed.css", before: () => rm(file), after: () => writeFile(file, "new") };
-  const rewritten = await fetch(`${server.url}removed.css`);
-  expect(rewritten.status).toBe(200);
-  expect(await rewritten.text()).toBe("new");
-
-  opening.next = { suffix: "removed.css", before: () => rm(file), after: async () => {} };
-  const removed = await fetch(`${server.url}removed.css`);
-  expect(removed.status).toBe(404);
-  expect(stderr).not.toHaveBeenCalled();
 });
 
 test("lists and serves screens through a screens link only when the link stays inside the design folder", async ({ onTestFinished }) => {

@@ -210,7 +210,7 @@ async function resolveFile(root: string, candidate: string): Promise<{ path: str
   }
 }
 
-/** Most times to open a file: one open, and one more if the file changes or is removed between the check and the open. */
+/** Most times to open a file: one open, and one more if the file changes between the check and the open. */
 const openAttempts = 2;
 
 /**
@@ -218,28 +218,15 @@ const openAttempts = 2;
  * folder on the path can become a link that leaves root between the check and
  * the open, so the opened file is served only if a check after the open still
  * names the same file inside root. An editor that saves by renaming a new file
- * over the old one, or by removing the old file first, also changes the file,
- * so a mismatch or a missing file opens the file again.
+ * over the old one also changes the file, so a mismatch opens the file again.
  * The file is opened before the headers are sent, so a file that cannot be
  * read gives an error status instead of a broken 200 response.
- *
- * Known limit: each check resolves the path and reads the file identity in two
- * steps. A local user who can write in the design folder, and who swaps a
- * folder on the path at exactly the right moments of both checks, can still
- * make the server send a file outside it. Node.js has no portable way to open
- * a path without following links. The server listens only on 127.0.0.1.
  */
 async function openInside(root: string, candidate: string): Promise<{ path: string; handle: FileHandle; info: BigIntStats } | undefined> {
   for (let attempt = 0; attempt < openAttempts; attempt += 1) {
     const file = await resolveFile(root, candidate);
     if (file === undefined) return undefined;
-    let handle: FileHandle;
-    try {
-      handle = await open(file.path, "r");
-    } catch (error) {
-      if (isMissingPath(error)) continue;
-      throw error;
-    }
+    const handle = await open(file.path, "r");
     let handedOff = false;
     try {
       const info = await handle.stat({ bigint: true });

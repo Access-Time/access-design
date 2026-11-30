@@ -6,13 +6,11 @@ import { isInsideFolder } from "./isInsideFolder.js";
 
 export type ScreensFolderLocation =
   | { status: "found"; /** `<designDir>/screens`, not a link target, so read errors name the screens path. */ dir: string }
-  | { status: "missing" | "not-a-folder" | "outside-design-folder" | "design-folder" };
+  | { status: "missing" | "not-a-folder" | "outside-design-folder" };
 
 /**
  * Finds the screens folder. A `screens` link counts only when its target is
- * inside the design folder, because Studio cannot serve files outside it. A
- * link to the design folder itself does not count, because then every file in
- * the design folder, such as the entry document, would be a screen.
+ * inside the design folder, because Studio cannot serve files outside it.
  */
 export async function locateScreensFolder(designDir: string): Promise<ScreensFolderLocation> {
   const screensDir = path.join(designDir, screensFolder);
@@ -28,11 +26,10 @@ export async function locateScreensFolder(designDir: string): Promise<ScreensFol
     throw error;
   }
   if (!isInsideFolder(realDesignDir, realScreensDir)) return { status: "outside-design-folder" };
-  if (realScreensDir === realDesignDir) return { status: "design-folder" };
   return isDirectory ? { status: "found", dir: screensDir } : { status: "not-a-folder" };
 }
 
-/** Lists no screens when the screens folder is missing, is not a folder, or links outside the design folder or to the design folder itself. */
+/** Lists no screens when the screens folder is missing, is not a folder, or links outside the design folder. */
 export async function readDesignFolder(designDir: string): Promise<DesignFolderSnapshot> {
   const pages: PageRecord[] = [];
   const screens: ScreenRecord[] = [];
