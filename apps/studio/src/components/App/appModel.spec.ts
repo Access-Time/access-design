@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { canvasMessage, loadSnapshot, shownScreens } from "./appModel";
 import { initialStudioState } from "./studioState";
+import { staticData, stubStaticDocument } from "../../test/staticCanvas";
 
 afterEach(() => vi.unstubAllGlobals());
 const snapshot = { pages: [{ path: "booking" }], screens: [
@@ -40,4 +41,12 @@ test("reports HTTP and transport failures", async () => {
   await expect(loadSnapshot()).rejects.toThrow("HTTP 403");
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
   await expect(loadSnapshot()).rejects.toThrow("offline");
+});
+
+test("loads the snapshot of a static entry document without a request", async () => {
+  stubStaticDocument("http://example.test/designs/");
+  const fetcher = vi.fn();
+  vi.stubGlobal("fetch", fetcher);
+  expect(await loadSnapshot()).toEqual(staticData);
+  expect(fetcher).not.toHaveBeenCalled();
 });

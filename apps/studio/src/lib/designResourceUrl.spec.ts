@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { designPathOf, designResourceUrl } from "./designResourceUrl";
+import { stubStaticDocument } from "../test/staticCanvas";
 
 afterEach(() => vi.unstubAllGlobals());
 test("round trips design paths with spaces, Unicode, hashes and query characters", () => {
@@ -11,4 +12,13 @@ test("round trips design paths with spaces, Unicode, hashes and query characters
   expect(designPathOf(new URL(url.pathname, "http://other.test"))).toBeUndefined();
   expect(designPathOf(new URL("http://localhost:3000/outside/a.html"))).toBeUndefined();
   expect(designPathOf(new URL("%ZZ", designResourceUrl("screens/")))).toBeUndefined();
+});
+
+test("uses the folder of a static entry document as the design folder, at any hosting path", () => {
+  stubStaticDocument("https://example.test/team/designs/index.html");
+  const url = designResourceUrl("screens/café/a #?.html");
+  expect(url.href).toBe("https://example.test/team/designs/screens/caf%C3%A9/a%20%23%3F.html");
+  expect(designPathOf(url)).toBe("screens/café/a #?.html");
+  expect(designPathOf(new URL("https://example.test/team/designs/shared/theme.css"))).toBe("shared/theme.css");
+  expect(designPathOf(new URL("https://example.test/team/other/theme.css"))).toBeUndefined();
 });

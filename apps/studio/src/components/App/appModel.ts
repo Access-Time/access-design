@@ -1,5 +1,7 @@
 import { isInPage } from "@access-design/shared/pages";
 import { designFolderSnapshotPath, type DesignFolderSnapshot, type ScreenRecord } from "@access-design/shared/snapshot";
+import { isDesignFolderSnapshot } from "../../lib/designFolderSnapshot";
+import { staticCanvasData } from "../../lib/staticCanvas";
 import type { CanvasMessage } from "../Canvas";
 import type { StudioState } from "./studioState";
 
@@ -17,22 +19,11 @@ export function canvasMessage(state: StudioState, shownScreens: readonly ScreenR
 }
 
 export async function loadSnapshot(): Promise<DesignFolderSnapshot> {
+  const data = staticCanvasData();
+  if (data) return data;
   const response = await fetch(designFolderSnapshotPath.slice(1), { cache: "no-store" });
   if (!response.ok) throw new Error(`Could not read the design folder: HTTP ${response.status}`);
-  const data: unknown = await response.json();
-  if (!isDesignFolderSnapshot(data)) throw new Error("The local process sent an unexpected design folder snapshot.");
-  return data;
-}
-
-function isDesignFolderSnapshot(value: unknown): value is DesignFolderSnapshot {
-  if (typeof value !== "object" || value === null) return false;
-  if (!("pages" in value) || !Array.isArray(value.pages) || !("screens" in value) || !Array.isArray(value.screens)) {
-    return false;
-  }
-  const hasString = (record: unknown, key: string): boolean =>
-    typeof record === "object" && record !== null && typeof Reflect.get(record, key) === "string";
-  return (
-    value.pages.every((page: unknown) => hasString(page, "path")) &&
-    value.screens.every((screen: unknown) => hasString(screen, "path") && hasString(screen, "page"))
-  );
+  const snapshot: unknown = await response.json();
+  if (!isDesignFolderSnapshot(snapshot)) throw new Error("The local process sent an unexpected design folder snapshot.");
+  return snapshot;
 }

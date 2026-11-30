@@ -1,6 +1,7 @@
 import { designEventsPath, type DesignChange } from "@access-design/shared/snapshot";
 import type { DesignChangeSet } from "./designChanges";
 import { ResourceVersions } from "./resourceVersions";
+import { staticCanvasData } from "./staticCanvas";
 
 export type ChangeListener = (changes: DesignChangeSet) => void;
 
@@ -28,7 +29,12 @@ export function createDesignChangeFeed() {
   };
   return {
     feed,
+    /** A static entry document has no local process to follow, so it counts as connected at once and never changes. */
     connect(setConnected: (connected: boolean) => void) {
+      if (staticCanvasData()) {
+        setConnected(true);
+        return () => {};
+      }
       let last: { instanceId: string; revision: number } | undefined;
       const events = new EventSource(designEventsPath.slice(1));
       events.onmessage = (event: MessageEvent<unknown>) => {

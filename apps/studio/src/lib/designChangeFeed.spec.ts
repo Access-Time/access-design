@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { createDesignChangeFeed } from "./designChangeFeed";
+import { stubStaticDocument } from "../test/staticCanvas";
 
 class Events {
   static latest: Events;
@@ -55,4 +56,15 @@ test("reads everything after a restart with an equal revision, and not after a r
   events.send(message("second", 1));
   expect(seen).toEqual([["all", 1], [["screens/a.html"], 2]]);
   expect(connected).toHaveBeenCalledExactlyOnceWith(true);
+});
+
+test("connects at once in a static entry document, without an event stream", () => {
+  stubStaticDocument("http://example.test/designs/");
+  const events = vi.fn();
+  vi.stubGlobal("EventSource", events);
+  const stream = createDesignChangeFeed(), connected = vi.fn();
+  const stop = stream.connect(connected);
+  expect(connected).toHaveBeenCalledExactlyOnceWith(true);
+  expect(events).not.toHaveBeenCalled();
+  stop();
 });
