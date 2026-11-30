@@ -22,6 +22,9 @@ import {
  *   The threshold absorbs anti-aliasing at frame edges, and one known renderer
  *   difference: below its content, a screen shows its
  *   body background (#fafbf8) where the prototype shows white.
+ *
+ * Studio has no All pages row and opens on its first page, Booking. The
+ * prototype opens on Booking from its URL, and its All pages row is hidden.
  */
 base.use({ viewport: { width: 1358, height: 1318 }, deviceScaleFactor: 2 });
 
@@ -48,9 +51,9 @@ const test = base.extend<{ pair: Pair }>({
     const running = await startStudio(folder.designDir);
     const reference = await context.newPage();
     try {
-      await reference.goto(referencePageUrl());
+      await openReference(reference, "booking");
       await page.goto(running.url);
-      await expect(page.locator("[data-ad-screen]")).toHaveCount(4);
+      await expect(page.locator("[data-ad-screen]")).toHaveCount(2);
       await settle(reference, page);
       await use({ reference, studio: page, folder, running, initialTree });
       expect(await snapshotTree(folder.designDir)).toEqual(initialTree);
@@ -62,6 +65,17 @@ const test = base.extend<{ pair: Pair }>({
     }
   },
 });
+
+/** The prototype's All pages row. Studio has no such row. */
+const referenceAllPagesRow = '.folder-row[data-category="all"]';
+/** Prototype page rows that Studio also has. */
+const referencePageRows = `.folder-row:not(${referenceAllPagesRow})`;
+
+/** Opens the prototype on `page` and hides its All pages row. The style survives navigation re-renders. */
+async function openReference(reference: Page, page: string): Promise<void> {
+  await reference.goto(`${referencePageUrl()}?page=${page}`);
+  await reference.addStyleTag({ content: `${referenceAllPagesRow} { display: none !important; }` });
+}
 
 /** Waits for fonts and two animation frames, so the prototype's deferred Fit has run. */
 async function settle(...pages: Page[]): Promise<void> {
@@ -89,11 +103,11 @@ const chromePairs: [name: string, reference: string, studio: string][] = [
   ["panel toggle icon", "#panel-toggle svg", ".panel-heading button svg"],
   ["panel title", ".panel-heading strong", ".panel-heading strong"],
   ["page list", "#page-list", "nav.page-list"],
-  ["page rows", ".folder-row", ".folder-row"],
-  ["page row icons", ".folder-row .folder-icon", ".folder-row .folder-icon"],
-  ["page row icon shapes", ".folder-row svg", ".folder-row svg"],
-  ["page row names", ".folder-row .row-name", ".folder-row .row-name"],
-  ["page counts", ".folder-row .count", ".folder-row .count"],
+  ["page rows", referencePageRows, ".folder-row"],
+  ["page row icons", `${referencePageRows} .folder-icon`, ".folder-row .folder-icon"],
+  ["page row icon shapes", `${referencePageRows} svg`, ".folder-row svg"],
+  ["page row names", `${referencePageRows} .row-name`, ".folder-row .row-name"],
+  ["page counts", `${referencePageRows} .count`, ".folder-row .count"],
   ["screen rows", ".screen-row", ".screen-row"],
   ["screen row icons", ".screen-row .folder-icon", ".screen-row .folder-icon"],
   ["screen row icon shapes", ".screen-row svg", ".screen-row svg"],
@@ -103,7 +117,6 @@ const chromePairs: [name: string, reference: string, studio: string][] = [
   ["toolbar icons", ".toolbar svg", ".toolbar svg"],
   ["zoom label", "#zoom-label", ".zoom-label"],
   ["toolbar separator", ".toolbar .separator", ".toolbar .separator"],
-  ["page labels", ".category-label", ".page-group-label"],
   ["frames", ".frame", ".screen-slot"],
   ["frame heads", ".frame-head", ".frame-head"],
   ["frame names", ".frame-head span:first-child", ".frame-head span:first-child"],
@@ -176,18 +189,11 @@ function readChrome(page: Page, selectors: string[]): Promise<ElementFacts[][]> 
   );
 }
 
-/** Removes the one deliberate style difference, which the sample cannot show. */
-function comparable(name: string, facts: ElementFacts[]): ElementFacts[] {
-  if (name !== "page labels") return facts;
-  // Studio keeps nested page titles on one line. The sample has no nested pages.
-  return facts.map((fact) => ({ ...fact, style: { ...fact.style, whiteSpace: "" } }));
-}
-
 async function expectChromeToMatch(pair: Pair, state: string): Promise<void> {
   const reference = await readChrome(pair.reference, chromePairs.map(([, selector]) => selector));
   const studio = await readChrome(pair.studio, chromePairs.map(([, , selector]) => selector));
   chromePairs.forEach(([name], index) => {
-    expect(comparable(name, studio[index]!), `${state}: ${name}`).toEqual(comparable(name, reference[index]!));
+    expect(studio[index], `${state}: ${name}`).toEqual(reference[index]);
   });
 }
 
@@ -215,15 +221,15 @@ async function expectStateToMatch(pair: Pair, state: string): Promise<void> {
   await expectPixelsToMatch(pair, state);
 }
 
-test("matches the prototype after the first Fit on All pages", async ({ pair }) => {
-  await expect(pair.studio.locator(".zoom-label")).toHaveText("47%");
+test("matches the prototype after the first Fit on the first page", async ({ pair }) => {
+  await expect(pair.studio.getByRole("button", { name: "Booking, 2 screens" })).toHaveAttribute("aria-current", "page");
   await expectStateToMatch(pair, "first fit");
 });
 
 test("matches the prototype when a page is chosen, a screen is focused, and the panel closes", async ({ pair }) => {
-  await pair.reference.locator('.folder-row[data-category="booking"]').click();
-  await pair.studio.getByRole("button", { name: "Booking, 2 screens" }).click();
-  await expectStateToMatch(pair, "booking page");
+  await pair.reference.locator('.folder-row[data-category="confirmation"]').click();
+  await pair.studio.getByRole("button", { name: "Confirmation, 1 screen" }).click();
+  await expectStateToMatch(pair, "confirmation page");
 
   // Focusing a screen on another page also chooses that page.
   await pair.reference.locator('.screen-row[data-focus="foundations"]').click();
@@ -241,7 +247,9 @@ test("matches the prototype when a page is chosen, a screen is focused, and the 
 
 test("matches the prototype after zoom, pan, and hover", async ({ pair }) => {
   for (const page of [pair.reference, pair.studio]) {
-    await page.getByRole("button", { name: "Zoom in" }).click();
+    // Stay at or below the fitted zoom. Magnified, the prototype's iframe text
+    // anti-aliases one glyph differently from Studio's DOM text.
+    await page.getByRole("button", { name: "Zoom out" }).click();
     await page.getByRole("button", { name: "Zoom in" }).click();
     await page.getByRole("button", { name: "Zoom out" }).click();
     await page.mouse.move(900, 1100);
@@ -253,7 +261,8 @@ test("matches the prototype after zoom, pan, and hover", async ({ pair }) => {
   }
   await expectStateToMatch(pair, "zoomed and panned");
 
-  for (const page of [pair.reference, pair.studio]) await page.locator(".folder-row").nth(2).hover();
+  await pair.reference.locator(referencePageRows).nth(2).hover();
+  await pair.studio.locator(".folder-row").nth(2).hover();
   await expectStateToMatch(pair, "page row hovered");
 
   for (const page of [pair.reference, pair.studio]) await page.getByRole("button", { name: "Zoom in" }).hover();
@@ -263,7 +272,7 @@ test("matches the prototype after zoom, pan, and hover", async ({ pair }) => {
 test("styles the empty-page message like the prototype, with page wording", async ({ pair, context }) => {
   // The prototype shows its empty message for any page without screens, named in the URL.
   const reference = await context.newPage();
-  await reference.goto(`${referencePageUrl()}?page=drafts`);
+  await openReference(reference, "drafts");
   await expect(reference.locator("#empty")).toBeVisible();
 
   const folder = await createDesignFolder(await comparisonDesignFiles(), ["screens/drafts"]);
@@ -290,38 +299,31 @@ test("styles the empty-page message like the prototype, with page wording", asyn
   }
 });
 
-test("places the fixture automatically at the prototype's spacing", async ({ pair }) => {
-  // Automatic placement follows the folder rules alone: groups in page order,
-  // 40 from the origin, 90 between screens, the page label 38 above them.
-  // The fixture has no registry file, so no historical coordinate is read.
+test("places the first page automatically at the prototype's spacing", async ({ pair }) => {
+  // Automatic placement follows the folder rules alone: 40 from the origin,
+  // 90 between screens. The fixture has no registry file, so no historical
+  // coordinate is read.
   const placed = await pair.studio.locator(".canvas-world").evaluate((world) => {
     const origin = world.getBoundingClientRect();
     const slot = world.querySelector<HTMLElement>(".screen-slot")!;
     const scale = slot.getBoundingClientRect().width / slot.offsetWidth;
-    return Array.from(world.querySelectorAll<HTMLElement>(".page-group-label, .frame-head span:first-child"), (element) => {
-      const box = (element.closest(".screen-slot") ?? element).getBoundingClientRect();
+    return Array.from(world.querySelectorAll<HTMLElement>(".frame-head span:first-child"), (element) => {
+      const box = element.closest(".screen-slot")!.getBoundingClientRect();
       return [element.textContent, Math.round((box.x - origin.x) / scale), Math.round((box.y - origin.y) / scale)];
     });
   });
   expect(placed).toEqual([
-    ["Booking", 40, 32],
     ["Choose a space", 40, 70],
     ["Reserve a desk", 490, 70],
-    ["Confirmation", 940, 32],
-    ["You're booked", 940, 70],
-    ["Library", 1390, 32],
-    ["Foundations", 1390, 70],
   ]);
 
-  // These derived positions equal the prototype's historical manual coordinates,
-  // which is what makes the whole-window comparison above possible.
+  // These derived positions equal the prototype's historical manual coordinates
+  // of the same frames, which is what makes the whole-window comparison above possible.
   const historical = await pair.reference.locator("#world .frame").evaluateAll((frames) =>
     frames.map((frame) => [(frame as HTMLElement).style.left, (frame as HTMLElement).style.top]),
   );
   expect(historical).toEqual([
     ["40px", "70px"],
     ["490px", "70px"],
-    ["940px", "70px"],
-    ["1390px", "70px"],
   ]);
 });

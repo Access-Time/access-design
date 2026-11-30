@@ -10,7 +10,7 @@ import {
 import { removedElementNames } from "@access-design/shared/removedElements";
 import { attributeAction, isStylesheetLink } from "@access-design/shared/resourceRules";
 import { readAuthoredCssSize } from "./authoredCssSize";
-import { buildScreenStyleSheet, collectScreenCss, fetchText, type CssSource, type ScreenCss } from "./screenStyles";
+import { buildScreenStyleSheet, collectScreenCss, fetchText, type CssSource, type ReadStyleSheet, type ScreenCss } from "./screenStyles";
 
 export interface PreparedScreen extends ScreenMetadata {
   /** Track missing resources too, so creating them later triggers a reload. */
@@ -41,12 +41,14 @@ export class ScreenLoadError extends Error {
 
 /**
  * Use real DOM instead of an iframe so hit testing and feedback tools reach internal elements.
- * Rejects with a `ScreenLoadError`.
+ * Rejects with a `ScreenLoadError`. `readStyleSheet` reads each linked and
+ * imported stylesheet at its versioned URL.
  */
 export async function prepareScreen(
   sourceUrl: URL,
   screenPath: string,
   versionOf: (path: string) => number = () => 0,
+  readStyleSheet: ReadStyleSheet = fetchText,
 ): Promise<PreparedScreen> {
   const dependencies = new Set([screenPath]);
   const link: LinkResource = (url) => {
@@ -62,7 +64,7 @@ export async function prepareScreen(
     const loaded = await loadScreenSource(screenPath);
     metadata = loaded.metadata;
     source = new DOMParser().parseFromString(loaded.source, "text/html");
-    css = await collectScreenCss(await readCssSources(source, sourceUrl, link), link);
+    css = await collectScreenCss(await readCssSources(source, sourceUrl, link, readStyleSheet), link, readStyleSheet);
     sanitizeAndResolve(source, sourceUrl, link);
   } catch (error) {
     throw new ScreenLoadError(error, dependencies);
@@ -101,7 +103,12 @@ export async function loadScreenMetadata(screenPath: string): Promise<ScreenMeta
   return (await loadScreenSource(screenPath)).metadata;
 }
 
-async function readCssSources(source: Document, sourceUrl: URL, link: LinkResource): Promise<CssSource[]> {
+async function readCssSources(
+  source: Document,
+  sourceUrl: URL,
+  link: LinkResource,
+  readStyleSheet: ReadStyleSheet,
+): Promise<CssSource[]> {
   const sources: CssSource[] = [];
   for (const element of Array.from(source.querySelectorAll("link, style"))) {
     const media = element.getAttribute("media")?.trim() || undefined;
@@ -114,7 +121,7 @@ async function readCssSources(source: Document, sourceUrl: URL, link: LinkResour
     const rel = element.getAttribute("rel") ?? undefined;
     if (href === null || !isStylesheetLink({ rel, href, disabled: element.hasAttribute("disabled") })) continue;
     const url = new URL(link(new URL(href, sourceUrl)));
-    const text = await fetchText(url);
+    const text = await readStyleSheet(url);
     if (text !== undefined) sources.push({ text, baseUrl: url, media });
   }
   return sources;

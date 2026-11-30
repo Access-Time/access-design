@@ -1,4 +1,4 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { loadScreenSource } from "./loadScreenSource";
 const valid = { source: "<p>Screen</p>", metadata: { name: "Screen", size: { width: 320 }, diagnostics: [] } };
 afterEach(() => vi.unstubAllGlobals());
@@ -20,6 +20,17 @@ test("loads source and validates metadata", async () => {
 test.each([null, {}, { ...valid, source: 1 }, { ...valid, metadata: null }, { ...valid, metadata: { ...valid.metadata, size: { width: -1 } } }, { ...valid, metadata: { ...valid.metadata, diagnostics: [{ code: "unknown" }] } }])("rejects malformed source data %j", async (data) => {
   response(data);
   await expect(loadScreenSource("a.html")).rejects.toThrow("unexpected screen source");
+});
+
+test("tries again after a network error", async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => { vi.useRealTimers(); });
+  const fetcher = response(valid);
+  fetcher.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  const loaded = loadScreenSource("a.html");
+  await vi.runAllTimersAsync();
+  expect(await loaded).toEqual(valid);
+  expect(fetcher).toHaveBeenCalledTimes(2);
 });
 
 test("reports HTTP errors and empty source", async () => {

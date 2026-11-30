@@ -1,10 +1,12 @@
 import { expect, test, vi } from "vitest";
+import { loadScreenMetadata } from "../../rendering";
 import { createScreenNames } from "./screenNames";
 import { changeFeed, deferred } from "../../test/async";
 import type { ScreenMetadata } from "@access-design/shared/screenMetadata";
 const screen = { path: "screens/a.html", page: "" };
 const other = { path: "screens/b.html", page: "" };
 const metadata = (name: string): ScreenMetadata => ({ name, size: {}, diagnostics: [] });
+vi.mock("../../rendering", () => ({ loadScreenMetadata: vi.fn() }));
 const settle = async () => { await Promise.resolve(); await Promise.resolve(); };
 
 test("reads each screen's name, rereads it on its changes, keeps names on failure, and forgets removed screens", async () => {
@@ -75,4 +77,18 @@ test("a failure of an older read does not cancel a newer read", async () => {
   newer.resolve(metadata("Home")); await settle();
   expect(publish).toHaveBeenLastCalledWith(new Map([[screen.path, "Home"]]));
   stop();
+});
+
+test("reads at most six names at a time by default", async () => {
+  const reads = Array.from({ length: 8 }, () => deferred<ScreenMetadata>());
+  vi.mocked(loadScreenMetadata).mockReset();
+  reads.forEach((read) => vi.mocked(loadScreenMetadata).mockReturnValueOnce(read.promise));
+  const names = createScreenNames(() => {});
+  const stop = names.subscribe(changeFeed().feed);
+  names.update(Array.from({ length: 8 }, (_, index) => ({ path: `screens/s${index}.html`, page: "" })));
+  await vi.waitFor(() => expect(loadScreenMetadata).toHaveBeenCalledTimes(6));
+  reads[0]?.resolve(metadata("First"));
+  await vi.waitFor(() => expect(loadScreenMetadata).toHaveBeenCalledTimes(7));
+  stop();
+  for (const read of reads) read.resolve(metadata("Done"));
 });

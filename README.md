@@ -131,7 +131,7 @@ Run commands from your project's root folder.
 
 ## Use Studio
 
-- Click a page in the Pages panel to show only that page and its nested pages. Click **All pages** to show every screen again.
+- Studio opens on the first page in the Pages panel. Click a page to show that page and its nested pages. If the shown page is removed, Studio shows the first remaining page.
 - Click a screen row to focus that screen. The canvas centres it at up to 100%, and the frame gets a blue outline.
 - Each frame label shows the screen name (from `<title>`) and its resolved size.
 - Drag the background or a screen to pan. Scroll to pan too. When the canvas has keyboard focus, the arrow keys also pan.
@@ -192,7 +192,7 @@ pnpm skill:link         # links skills/access-design into .claude/skills/ and .a
 pnpm design             # builds, then serves this repo's own .design/ folder
 ```
 
-Run `pnpm --filter @access-design/shared test:watch` to watch shared tests. Replace the package name with `@access-design/cli` or `@access-design/studio` to watch that app. Vitest runs TypeScript tests directly; `pnpm typecheck` checks their types separately. Each workspace package declares its own test dependencies. Studio runs its `src/rendering/` specs and its screen frame spec in headless Chromium through Vitest browser mode, so install Chromium with `pnpm exec playwright install chromium` first.
+Run `pnpm --filter @access-design/shared test:watch` to watch shared tests. Replace the package name with `@access-design/cli` or `@access-design/studio` to watch that app. Vitest runs TypeScript tests directly; `pnpm typecheck` checks their types separately. Each workspace package declares its own test dependencies. Studio runs its `src/rendering/` specs and its screen frame specs (`watchScreenFrame.spec.ts` and `loadScreen.spec.ts`) in headless Chromium through Vitest browser mode, so install Chromium with `pnpm exec playwright install chromium` first.
 
 ### Repository structure
 

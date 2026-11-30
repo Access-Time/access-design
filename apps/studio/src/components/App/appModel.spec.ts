@@ -9,9 +9,9 @@ const snapshot = { pages: [{ path: "booking" }], screens: [
   { path: "screens/booking-flow/c.html", page: "booking-flow" },
 ] };
 
-test("filters descendants without matching sibling prefixes", () => {
+test("shows the selected page with its descendants, without matching sibling prefixes", () => {
   expect(shownScreens(initialStudioState)).toEqual([]);
-  expect(shownScreens({ ...initialStudioState, snapshot })).toEqual(snapshot.screens);
+  expect(shownScreens({ ...initialStudioState, snapshot })).toEqual([]);
   expect(shownScreens({ ...initialStudioState, snapshot, selectedPage: "booking" })).toEqual(snapshot.screens.slice(0, 2));
 });
 

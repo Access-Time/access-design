@@ -6,7 +6,7 @@ import type { CanvasProps } from "./canvas.types";
 export type { CanvasMessage, ViewRequest } from "./canvas.types";
 
 export function Canvas(props: CanvasProps) {
-  const { changes, focusedScreen, showGroupLabels, message } = props;
+  const { changes, focusedScreen, message } = props;
   const { canvasRef, onKeyDown, pan, transform, groups, reportFrameSize, percentage, zoomOut, zoomIn, fit } = useCanvas(props);
   return (
     <>
@@ -16,7 +16,6 @@ export function Canvas(props: CanvasProps) {
             groups={groups}
             changes={changes}
             focusedScreen={focusedScreen}
-            showGroupLabels={showGroupLabels}
             onFrameSize={reportFrameSize}
           />
         </div>
