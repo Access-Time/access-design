@@ -16,10 +16,13 @@ export class EntryDocumentConflictError extends Error {
 }
 
 /**
- * Writes the entry document into the design folder and returns its path.
- * Only a regular file that an earlier build wrote may be replaced. The new
- * document is written beside it first and then renamed over it, so a failed
- * write never leaves a partial document.
+ * Writes the static entry document into the design folder and returns its
+ * path. Only a regular file that an earlier build wrote may be replaced. The
+ * new document is written to a temporary file beside it and then renamed over
+ * it, so the entry document is never partly written. The ownership check and
+ * the rename are separate steps: a file that another process writes at the
+ * path between them is replaced. A failed write removes the temporary file,
+ * but a build that is killed during the write can leave `.index.html.*.tmp`.
  */
 export async function writeEntryDocument(designDir: string, html: string): Promise<string> {
   const target = path.join(designDir, entryDocumentName);
