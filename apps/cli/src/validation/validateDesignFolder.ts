@@ -59,6 +59,11 @@ class ValidationRun {
         "screens-folder-outside-design-folder",
         `${screensFolder} is a link that resolves outside the design folder, which Studio cannot serve. Move the screens into the design folder, or link to a folder inside it.`,
       );
+    } else if (status === "design-folder") {
+      report(
+        "screens-folder-is-design-folder",
+        `${screensFolder} is a link to the design folder itself, so every file in the design folder would be a screen. Move the screens into a folder inside the design folder, and link to that folder.`,
+      );
     }
   }
 

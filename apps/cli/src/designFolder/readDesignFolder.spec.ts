@@ -61,6 +61,19 @@ test("lists no screens when the screens link resolves outside the design folder"
   expect(await readDesignFolder(design)).toEqual({ pages: [], screens: [] });
 });
 
+test("lists no screens when the screens link names the design folder itself", async ({ onTestFinished }) => {
+  const dir = await mkdtemp(path.join(tmpdir(), "access-design-folder-"));
+  onTestFinished(() => rm(dir, { recursive: true, force: true }));
+  const design = path.join(dir, ".design");
+  await mkdir(path.join(design, "page"), { recursive: true });
+  // A built entry document is outside screens/, so it must never become a screen.
+  await writeFile(path.join(design, "index.html"), "");
+  await writeFile(path.join(design, "page/home.html"), "");
+  await symlink(design, path.join(design, "screens"));
+  expect(await locateScreensFolder(design)).toEqual({ status: "design-folder" });
+  expect(await readDesignFolder(design)).toEqual({ pages: [], screens: [] });
+});
+
 test("locates missing, dangling, and file screens paths", async ({ onTestFinished }) => {
   const dir = await mkdtemp(path.join(tmpdir(), "access-design-folder-"));
   onTestFinished(() => rm(dir, { recursive: true, force: true }));

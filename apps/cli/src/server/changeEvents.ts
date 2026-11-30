@@ -81,7 +81,9 @@ export async function startChangeEvents(designDir: string): Promise<ChangeEvents
           // Without earlier data, Studio shows why the folder could not be read.
           if (first) current = { ...current, readError: `Could not read the design folder: ${errorMessage(error)}` };
           // The changed screens and resources reload with the last data, so one
-          // unreadable folder does not hold back edits to the others.
+          // unreadable folder does not hold back edits to files that exist in
+          // that data. Added, removed, and renamed screens wait for a read that
+          // succeeds.
           const unsentPaths = joinPaths(sending, unsent);
           unsent = [];
           if (!first && !closed && (unsentPaths === null || unsentPaths.length > 0)) publish(unsentPaths);
@@ -162,8 +164,9 @@ export async function startChangeEvents(designDir: string): Promise<ChangeEvents
 
 /**
  * The folder that the `screens` link names, relative to the design folder with
- * forward slashes, when it is another folder inside the design folder. An empty
- * path names the design folder itself.
+ * forward slashes, when it is another folder inside the design folder. The
+ * design folder itself is not a screens folder, so a link to it gives
+ * `undefined`.
  */
 async function linkedScreensFolder(designDir: string): Promise<string | undefined> {
   try {
@@ -171,7 +174,7 @@ async function linkedScreensFolder(designDir: string): Promise<string | undefine
     const target = await realpath(path.join(designDir, screensFolder));
     if (!isInsideFolder(realDesignDir, target)) return undefined;
     const relative = path.relative(realDesignDir, target).split(path.sep).join("/");
-    return relative === screensFolder ? undefined : relative;
+    return relative === "" || relative === screensFolder ? undefined : relative;
   } catch {
     // Without a screens folder that can be resolved, there is nothing to map.
     return undefined;
@@ -186,15 +189,18 @@ async function linkedScreensFolder(designDir: string): Promise<string | undefine
 function pathUnderScreens(changedPath: string, target: string): string | undefined {
   const comparable = (item: string): string => item.normalize("NFC").toLowerCase();
   const changedParts = changedPath.split("/");
-  const targetParts = target === "" ? [] : target.split("/");
+  const targetParts = target.split("/");
   if (changedParts.length < targetParts.length) return undefined;
   if (!targetParts.every((part, index) => comparable(part) === comparable(changedParts[index] ?? ""))) return undefined;
   return [screensFolder, ...changedParts.slice(targetParts.length)].join("/");
 }
 
-/** Both path lists in order, or `null` when either is not known. */
+/**
+ * Both path lists in order, each path once, or `null` when either is not
+ * known. A folder that stays unreadable can collect many saves of one file.
+ */
 function joinPaths(first: string[] | null, second: string[] | null): string[] | null {
-  return first === null || second === null ? null : [...first, ...second];
+  return first === null || second === null ? null : [...new Set([...first, ...second])];
 }
 
 async function anyCanChangeData(designDir: string, paths: string[]): Promise<boolean> {

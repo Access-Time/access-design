@@ -270,12 +270,15 @@ test.skipIf(process.getuid?.() === 0)(
     expect(await readChange(reader)).toEqual({ ...before, revision: 1, paths: ["screens/library/b.html"] });
     expect(stderr).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^access-design: could not read the design folder: .*EACCES/));
 
-    // The timed reads that fail again send nothing. The next message is the new data.
+    // The timed reads that fail again send nothing.
     await new Promise((resolve) => setTimeout(resolve, 1_200));
+    // A second save of the same file is sent again, but the next data names it once.
+    watcher.changed(["screens/library/b.html"]);
+    expect(await readChange(reader)).toEqual({ ...before, revision: 2, paths: ["screens/library/b.html"] });
     await chmod(path.join(dir, "screens/booking"), 0o755);
     expect(await readChange(reader)).toEqual({
       ...before,
-      revision: 2,
+      revision: 3,
       screens: [screen("screens/booking/a.html", "booking", "A"), screen("screens/library/b.html", "library", "Changed")],
       paths: ["screens/library/b.html"],
     });
@@ -369,6 +372,42 @@ test("ignores a screens link that leaves the design folder", async ({ onTestFini
   const underTarget = path.relative(dir, path.join(outside, "home.html"));
   watcher.changed(["layouts/new.html", underTarget]);
   expect(await readChange(reader)).toEqual({ ...start, revision: 1, paths: ["layouts/new.html", underTarget] });
+  expect(reads.count).toBe(readsBefore);
+});
+
+test("maps a path in the linked folder whatever its letter case and Unicode normalization", async ({ onTestFinished }) => {
+  // The folder name is stored decomposed: "e" and a combining acute accent.
+  const dir = await designFolder(onTestFinished, { "Café/a.html": "<title>A</title>" });
+  await symlink(path.join(dir, "Café"), path.join(dir, "screens"));
+  const events = await startChangeEvents(dir);
+  const { open } = await serveEvents(events, onTestFinished);
+  const reader = await open();
+  const start = await readChange(reader);
+  expect(start.screens).toEqual([screen("screens/a.html", "", "A")]);
+
+  await write(dir, "Café/a.html", "<title>Changed</title>");
+  // A watcher can report the folder composed and in other letter case.
+  watcher.changed(["CAFÉ/a.html"]);
+  expect(await readChange(reader)).toEqual({
+    ...start,
+    revision: 1,
+    screens: [screen("screens/a.html", "", "Changed")],
+    paths: ["CAFÉ/a.html", "screens/a.html"],
+  });
+});
+
+test("maps nothing for a screens link to the design folder itself", async ({ onTestFinished }) => {
+  const dir = await designFolder(onTestFinished, { "home.html": "<title>Home</title>" });
+  await symlink(dir, path.join(dir, "screens"));
+  const events = await startChangeEvents(dir);
+  const { open } = await serveEvents(events, onTestFinished);
+  const reader = await open();
+  const start = await readChange(reader);
+  expect(start.screens).toEqual([]);
+
+  const readsBefore = reads.count;
+  watcher.changed(["home.html"]);
+  expect(await readChange(reader)).toEqual({ ...start, revision: 1, paths: ["home.html"] });
   expect(reads.count).toBe(readsBefore);
 });
 
