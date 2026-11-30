@@ -1,8 +1,25 @@
 import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { expect, test as base } from "vitest";
+import { afterEach, expect, test as base, vi } from "vitest";
 import { readDesignFolderData } from "./readDesignFolderData.js";
+
+/** Runs after the folder is listed and before the screens are read, as a change during the read would. */
+const listing = vi.hoisted(() => ({ afterList: async (): Promise<void> => {} }));
+vi.mock("./readDesignFolder.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./readDesignFolder.js")>();
+  return {
+    ...actual,
+    readDesignFolder: async (designDir: string) => {
+      const snapshot = await actual.readDesignFolder(designDir);
+      await listing.afterList();
+      return snapshot;
+    },
+  };
+});
+afterEach(() => {
+  listing.afterList = async () => {};
+});
 
 const test = base.extend<{ designDir: string }>({
   designDir: async ({}, use) => {
@@ -48,4 +65,15 @@ test.skipIf(process.getuid?.() === 0)("names a screen that cannot be read, or li
     pages: [],
     screens: [{ path: "screens/locked_screen.html", page: "", metadata: { name: "Locked screen", size: {}, diagnostics: [] } }],
   });
+});
+
+test("leaves out a screen that is removed after the folder is listed", async ({ designDir }) => {
+  await write(designDir, "screens/kept.html", "<title>Kept</title>");
+  await write(designDir, "screens/removed.html", "<title>Removed</title>");
+  listing.afterList = () => rm(path.join(designDir, "screens/removed.html"));
+  const kept = [{ path: "screens/kept.html", page: "", metadata: { name: "Kept", size: {}, diagnostics: [] } }];
+
+  expect(await readDesignFolderData(designDir)).toEqual({ pages: [], screens: kept });
+  await write(designDir, "screens/removed.html", "<title>Removed</title>");
+  expect(await readDesignFolderData(designDir, { listUnreadableScreens: true })).toEqual({ pages: [], screens: kept });
 });

@@ -1,8 +1,22 @@
 import { chmod, mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, vi } from "vitest";
 import { startServer } from "./startServer.js";
+
+/** While `held` is set, the first read of the design folder waits for it. */
+const firstRead = vi.hoisted(() => ({ held: undefined as Promise<void> | undefined }));
+vi.mock("./changeEvents.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./changeEvents.js")>();
+  return {
+    ...actual,
+    startChangeEvents: async (designDir: string) => {
+      await firstRead.held;
+      return actual.startChangeEvents(designDir);
+    },
+  };
+});
 
 const template = "<!doctype html><html><head><title>Studio</title></head><body></body></html>";
 
@@ -127,3 +141,36 @@ test.skipIf(process.getuid?.() === 0)("answers an unparsable request URL with 40
   expect(stderr).toHaveBeenCalledOnce();
   expect(stderr).toHaveBeenCalledWith(expect.stringMatching(/^access-design: could not answer GET \/locked\.html: EACCES/));
 });
+
+test("answers 503 until the first read of the design folder ends", async ({ onTestFinished }) => {
+  const { designDir } = await folder(onTestFinished, "access-design-starting-");
+  const port = await freePort();
+  let release = (): void => {};
+  firstRead.held = new Promise((resolve) => { release = resolve; });
+  onTestFinished(() => { release(); firstRead.held = undefined; });
+  const starting = startServer({ designDir, template, port });
+
+  const url = `http://127.0.0.1:${port}/`;
+  // The server listens before the first read, so poll until it answers.
+  await expect.poll(() => fetch(url).then((response) => response.status, () => 0)).toBe(503);
+  for (const route of ["", "api/events", "asset.css"]) {
+    const response = await fetch(`${url}${route}`);
+    expect(response.status, route).toBe(503);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.text()).toBe("Access Design is starting.");
+  }
+
+  release();
+  const server = await starting;
+  onTestFinished(() => server.close());
+  expect((await fetch(server.url)).status).toBe(200);
+});
+
+async function freePort(): Promise<number> {
+  const probe = createServer();
+  await new Promise<void>((resolve) => probe.listen(0, "127.0.0.1", resolve));
+  const address = probe.address();
+  await new Promise<void>((resolve) => probe.close(() => resolve()));
+  if (!address || typeof address === "string") throw new Error("No probe address");
+  return address.port;
+}
