@@ -3,7 +3,7 @@ import type { DesignFolderData, ScreenRecord } from "@access-design/shared/snaps
 import { LucideIcon } from "../LucideIcon";
 
 interface PagesPanelProps {
-  snapshot: DesignFolderData;
+  data: DesignFolderData;
   /** The chosen page path, or `null` for All pages. */
   selectedPage: string | null;
   focusedScreen: string | null;
@@ -14,7 +14,7 @@ interface PagesPanelProps {
 }
 
 export function PagesPanel({
-  snapshot,
+  data,
   selectedPage,
   focusedScreen,
   open,
@@ -22,7 +22,7 @@ export function PagesPanel({
   onSelectPage,
   onFocusScreen,
 }: PagesPanelProps) {
-  const { allPages, entries } = pageRows(snapshot);
+  const { allPages, entries } = pageRows(data);
 
   const pageRow = (row: ReturnType<typeof pageRows>["allPages"]) => {
     const { label, page, count, ariaLabel, title, paddingLeft, icon } = row;

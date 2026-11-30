@@ -3,7 +3,7 @@ import type { DesignFolderData, ScreenRecord } from "@access-design/shared/snaps
 import type { ViewRequest } from "../Canvas";
 
 export interface StudioState {
-  snapshot?: DesignFolderData;
+  data?: DesignFolderData;
   /** Why the entry document data could not be read. */
   loadError?: string;
   /** The chosen page path, or `null` for All pages. */
@@ -14,7 +14,7 @@ export interface StudioState {
 }
 
 export type StudioAction =
-  | { type: "snapshotLoaded"; snapshot: DesignFolderData }
+  | { type: "dataLoaded"; data: DesignFolderData }
   | { type: "selectPage"; page: string | null }
   | { type: "focusScreen"; screen: ScreenRecord }
   | { type: "clearFocus" };
@@ -27,8 +27,8 @@ export const initialStudioState: StudioState = {
 
 export function studioReducer(state: StudioState, action: StudioAction): StudioState {
   switch (action.type) {
-    case "snapshotLoaded":
-      return applySnapshot(state, action.snapshot);
+    case "dataLoaded":
+      return applyData(state, action.data);
     case "selectPage":
       return { ...state, selectedPage: action.page, focusedScreen: null, viewRequest: nextRequest(state, "fit") };
     case "focusScreen": {
@@ -47,15 +47,15 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
   }
 }
 
-/** Preserve snapshot identity when unchanged to avoid rerendering every screen. */
-function applySnapshot(state: StudioState, loaded: DesignFolderData): StudioState {
-  const snapshot = state.snapshot && sameSnapshot(state.snapshot, loaded) ? state.snapshot : loaded;
-  const pageRemoved = state.selectedPage !== null && !hasPage(snapshot, state.selectedPage);
+/** Preserve data identity when unchanged to avoid rerendering every screen. */
+function applyData(state: StudioState, loaded: DesignFolderData): StudioState {
+  const data = state.data && sameData(state.data, loaded) ? state.data : loaded;
+  const pageRemoved = state.selectedPage !== null && !hasPage(data, state.selectedPage);
   const focusRemoved =
-    state.focusedScreen !== null && !snapshot.screens.some((screen) => screen.path === state.focusedScreen);
-  if (snapshot === state.snapshot && state.loadError === undefined && !pageRemoved && !focusRemoved) return state;
+    state.focusedScreen !== null && !data.screens.some((screen) => screen.path === state.focusedScreen);
+  if (data === state.data && state.loadError === undefined && !pageRemoved && !focusRemoved) return state;
   return {
-    snapshot,
+    data,
     selectedPage: pageRemoved ? null : state.selectedPage,
     focusedScreen: focusRemoved ? null : state.focusedScreen,
     viewRequest: pageRemoved ? nextRequest(state, "fit") : state.viewRequest,
@@ -67,12 +67,12 @@ function nextRequest(state: StudioState, kind: "fit"): ViewRequest {
 }
 
 /** The root page exists while it has screens. Other pages exist while their folder does. */
-function hasPage(snapshot: DesignFolderData, page: string): boolean {
-  if (page === rootPagePath) return snapshot.screens.some((screen) => screen.page === rootPagePath);
-  return snapshot.pages.some((record) => record.path === page);
+function hasPage(data: DesignFolderData, page: string): boolean {
+  if (page === rootPagePath) return data.screens.some((screen) => screen.page === rootPagePath);
+  return data.pages.some((record) => record.path === page);
 }
 
 /** Both come from JSON with the same key order, so equal text means equal data. */
-function sameSnapshot(a: DesignFolderData, b: DesignFolderData): boolean {
+function sameData(a: DesignFolderData, b: DesignFolderData): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }

@@ -1,12 +1,12 @@
 import { isInPage, pageName, rootPagePath, screensFolder } from "@access-design/shared/pages";
 import type { DesignFolderData } from "@access-design/shared/snapshot";
 
-export function pageRows(snapshot: DesignFolderData) {
-  const entries = snapshot.pages.map((page) => ({ path: page.path, depth: page.path.split("/").length - 1 }));
-  if (snapshot.screens.some((screen) => screen.page === rootPagePath)) entries.push({ path: rootPagePath, depth: 0 });
+export function pageRows(data: DesignFolderData) {
+  const entries = data.pages.map((page) => ({ path: page.path, depth: page.path.split("/").length - 1 }));
+  if (data.screens.some((screen) => screen.page === rootPagePath)) entries.push({ path: rootPagePath, depth: 0 });
 
   const row = (label: string, page: string | null, depth: number) => {
-    const count = snapshot.screens.filter((screen) => page === null || isInPage(screen.page, page)).length;
+    const count = data.screens.filter((screen) => page === null || isInPage(screen.page, page)).length;
     const icon: "layout-grid" | "folder" = page === null ? "layout-grid" : "folder";
     return {
       label,
@@ -23,7 +23,7 @@ export function pageRows(snapshot: DesignFolderData) {
     allPages: row("All pages", null, 0),
     entries: entries.map((entry) => ({
       row: row(pageName(entry.path), entry.path, entry.depth),
-      screens: snapshot.screens
+      screens: data.screens
         .filter((screen) => screen.page === entry.path)
         .map((screen) => ({
           screen,

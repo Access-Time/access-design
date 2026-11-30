@@ -11,10 +11,10 @@ export function useApp() {
   const [panelOpen, setPanelOpen] = useState(true);
   const feed = useDesignChanges(start.data);
 
-  useEffect(() => feed.subscribe(() => dispatch({ type: "snapshotLoaded", snapshot: feed.data() })), [feed]);
+  useEffect(() => feed.subscribe(() => dispatch({ type: "dataLoaded", data: feed.data() })), [feed]);
 
-  const { snapshot, selectedPage, focusedScreen, viewRequest } = state;
-  const screens = useMemo(() => shownScreens(state), [snapshot, selectedPage]);
+  const { data, selectedPage, focusedScreen, viewRequest } = state;
+  const screens = useMemo(() => shownScreens(state), [data, selectedPage]);
 
   const selectPage = (page: string | null): void => dispatch({ type: "selectPage", page });
   const focusScreen = (screen: ScreenRecord): void => dispatch({ type: "focusScreen", screen });
@@ -31,7 +31,7 @@ export function useApp() {
   }, [clearFocus]);
 
   return {
-    snapshot,
+    data,
     selectedPage,
     focusedScreen,
     viewRequest,
