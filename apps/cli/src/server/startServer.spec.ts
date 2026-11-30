@@ -121,7 +121,7 @@ test("serves design files at the root, preserves bytes, and rejects escaping lin
   }
 });
 
-test("refuses a file when a folder on its path becomes a link that leaves the design folder before the file opens", async ({ onTestFinished }) => {
+test("never sends a file outside the design folder when a folder on its path becomes a link, and opens a replaced file again", async ({ onTestFinished }) => {
   const { dir, designDir } = await folder(onTestFinished, "access-design-swap-");
   await mkdir(path.join(designDir, "screens/page"), { recursive: true });
   await mkdir(path.join(dir, "outside"));
@@ -147,14 +147,29 @@ test("refuses a file when a folder on its path becomes a link that leaves the de
   expect(await kept.text()).not.toContain("private");
   await swapBack();
 
-  // The folder is back before the check after the open, so only the file identity tells.
+  // The folder is back before the check after the open, so only the file identity
+  // tells. The outside file is never sent; the file is opened again inside root.
   for (const method of ["GET", "HEAD"]) {
     opening.next = { suffix, before: swapOut, after: swapBack };
     const restored = await fetch(`${server.url}screens/page/a.html`, { method });
-    expect(restored.status, method).toBe(404);
-    expect(await restored.text()).not.toContain("private");
+    expect(restored.status, method).toBe(200);
+    expect(restored.headers.get("content-length"), method).toBe("6");
+    expect(await restored.text()).toBe(method === "GET" ? "public" : "");
   }
-  expect(opening.handles).toHaveLength(3);
+
+  // An editor that saves by renaming a new file over the old one gives the new file, not a 404.
+  const file = path.join(page, "a.html");
+  const saveByRename = async (): Promise<void> => {
+    await writeFile(`${file}.tmp`, "updated");
+    await rename(`${file}.tmp`, file);
+  };
+  opening.next = { suffix, before: async () => {}, after: saveByRename };
+  const saved = await fetch(`${server.url}screens/page/a.html`);
+  expect(saved.status).toBe(200);
+  expect(await saved.text()).toBe("updated");
+  await writeFile(file, "public");
+
+  expect(opening.handles).toHaveLength(4);
   // A closed handle has no file descriptor.
   for (const handle of opening.handles) expect(handle.fd).toBe(-1);
 

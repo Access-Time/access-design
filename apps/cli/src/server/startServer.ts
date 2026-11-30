@@ -1,5 +1,5 @@
 import type { BigIntStats } from "node:fs";
-import { open, realpath, stat } from "node:fs/promises";
+import { open, realpath, stat, type FileHandle } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { connect } from "node:net";
 import path from "node:path";
@@ -158,24 +158,13 @@ function parseRequestPath(requestUrl: string): string | undefined {
 }
 
 async function sendFile(request: IncomingMessage, response: ServerResponse, root: string, candidate: string | undefined): Promise<void> {
-  const file = candidate === undefined ? undefined : await resolveFile(root, candidate);
-  if (candidate === undefined || file === undefined) {
+  const file = candidate === undefined ? undefined : await openInside(root, candidate);
+  if (file === undefined) {
     sendText(response, 404, "Not found.");
     return;
   }
-  // Open before the headers, so a file that cannot be read gives an error
-  // status instead of a broken 200 response.
-  const handle = await open(file.path, "r");
+  const { handle, info } = file;
   try {
-    const info = await handle.stat({ bigint: true });
-    // A folder on the path can become a link that leaves root between the
-    // check and the open. Serve the file only if a check after the open still
-    // names the same file inside root.
-    const named = await resolveFile(root, candidate);
-    if (named === undefined || !isSameFile(named.info, info)) {
-      sendText(response, 404, "Not found.");
-      return;
-    }
     const size = Number(info.size);
     response.writeHead(200, {
       "Content-Type": contentTypeFor(file.path),
@@ -219,6 +208,39 @@ async function resolveFile(root: string, candidate: string): Promise<{ path: str
     if (isMissingPath(error)) return undefined;
     throw error;
   }
+}
+
+/** Times to open a file again when it changes between the check and the open. */
+const openAttempts = 2;
+
+/**
+ * Opens the file that candidate names inside root, or returns `undefined`. A
+ * folder on the path can become a link that leaves root between the check and
+ * the open, so the opened file is served only if a check after the open still
+ * names the same file inside root. An editor that saves by renaming a new file
+ * over the old one also changes the file, so a mismatch opens the file again.
+ * The file is opened before the headers are sent, so a file that cannot be
+ * read gives an error status instead of a broken 200 response.
+ */
+async function openInside(root: string, candidate: string): Promise<{ path: string; handle: FileHandle; info: BigIntStats } | undefined> {
+  for (let attempt = 0; attempt < openAttempts; attempt += 1) {
+    const file = await resolveFile(root, candidate);
+    if (file === undefined) return undefined;
+    const handle = await open(file.path, "r");
+    let opened = false;
+    try {
+      const info = await handle.stat({ bigint: true });
+      const named = await resolveFile(root, candidate);
+      if (named === undefined) return undefined;
+      if (isSameFile(named.info, info)) {
+        opened = true;
+        return { path: file.path, handle, info };
+      }
+    } finally {
+      if (!opened) await handle.close();
+    }
+  }
+  return undefined;
 }
 
 function isSameFile(a: BigIntStats, b: BigIntStats): boolean {

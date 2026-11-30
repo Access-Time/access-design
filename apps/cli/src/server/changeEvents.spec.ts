@@ -350,6 +350,26 @@ test("treats a change in the folder that a screens link names as a change in scr
   });
 });
 
+test("ignores a screens link that leaves the design folder", async ({ onTestFinished }) => {
+  const dir = await designFolder(onTestFinished, { "layouts/home.html": "<title>Home</title>" });
+  const outside = await mkdtemp(path.join(tmpdir(), "access-design-outside-"));
+  onTestFinished(() => rm(outside, { recursive: true, force: true }));
+  await write(outside, "home.html", "<title>Private</title>");
+  await symlink(outside, path.join(dir, "screens"));
+  const events = await startChangeEvents(dir);
+  const { open } = await serveEvents(events, onTestFinished);
+  const reader = await open();
+  const start = await readChange(reader);
+  expect(start.screens).toEqual([]);
+
+  // No folder in the design folder stands for screens/, so nothing is mapped or read again.
+  const readsBefore = reads.count;
+  await write(dir, "layouts/new.html", "<title>New</title>");
+  watcher.changed(["layouts/new.html"]);
+  expect(await readChange(reader)).toEqual({ ...start, revision: 1, paths: ["layouts/new.html"] });
+  expect(reads.count).toBe(readsBefore);
+});
+
 test("reads the screens again when a link on the way to the screens folder names another folder", async ({ onTestFinished }) => {
   const dir = await designFolder(onTestFinished, { "layouts/home.html": "<title>Home</title>", "drafts/draft.html": "<title>Draft</title>" });
   await symlink(path.join(dir, "layouts"), path.join(dir, "current"));

@@ -25,13 +25,14 @@ const retryMilliseconds = 1_000;
 
 /**
  * Watches the design folder and reads its data again after each burst of
- * changes that can change the pages, screens, or screen names. Resolves after the
- * first read. One read runs at a time. A read that fails keeps the last data,
- * sends the paths that no message named yet with that data, and tries again.
- * The next data that is read names every path that changed since the last
- * data that was read. When the first read fails, the
- * data is empty and carries the read error until a read succeeds. A burst that changes only other
- * files, such as stylesheets and images, is sent at once with the current data.
+ * changes that can change the pages, screens, or screen names. Resolves after
+ * the first read. One read runs at a time. A read that fails keeps the last
+ * data, sends the paths that no message named yet with that data, and tries
+ * again. The next data that is read names every path that changed since the
+ * last data that was read. When the first read fails, the data is empty and
+ * carries the read error until a read succeeds. A burst that changes only
+ * other files, such as stylesheets and images, is sent at once with the
+ * current data.
  * When `screens` is a link to another folder in the design folder, a change in
  * that folder also counts as a change at the same place under `screens/`.
  */
