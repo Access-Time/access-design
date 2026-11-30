@@ -1,4 +1,4 @@
-import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -303,3 +303,65 @@ test.skipIf(process.getuid?.() === 0)(
   },
   10_000,
 );
+
+test("treats a change in the folder that a screens link names as a change in screens", async ({ onTestFinished }) => {
+  const dir = await designFolder(onTestFinished, {
+    "layouts/home.html": "<title>Home</title>",
+    "layouts/hero.png": "",
+    "drafts/draft.html": "<title>Draft</title>",
+  });
+  await symlink(path.join(dir, "layouts"), path.join(dir, "screens"));
+  const events = await startChangeEvents(dir);
+  const { open } = await serveEvents(events, onTestFinished);
+  const reader = await open();
+  const start = await readChange(reader);
+  expect(start.screens).toEqual([screen("screens/home.html", "", "Home")]);
+
+  // Watchers report the real folder. Studio knows the screens by their paths under screens/.
+  await write(dir, "layouts/new.html", "<title>New</title>");
+  watcher.changed(["layouts/new.html"]);
+  const added = { ...start, revision: 1, screens: [screen("screens/home.html", "", "Home"), screen("screens/new.html", "", "New")] };
+  expect(await readChange(reader)).toEqual({ ...added, paths: ["layouts/new.html", "screens/new.html"] });
+
+  await write(dir, "layouts/new.html", "<title>Renamed</title>");
+  watcher.changed(["layouts/new.html"]);
+  const renamed = { ...added, revision: 2, screens: [screen("screens/home.html", "", "Home"), screen("screens/new.html", "", "Renamed")] };
+  expect(await readChange(reader)).toEqual({ ...renamed, paths: ["layouts/new.html", "screens/new.html"] });
+
+  // A resource in the linked folder is sent at once without a read.
+  const readsBefore = reads.count;
+  watcher.changed(["layouts/hero.png"]);
+  expect(await readChange(reader)).toEqual({ ...renamed, revision: 3, paths: ["layouts/hero.png", "screens/hero.png"] });
+  expect(reads.count).toBe(readsBefore);
+
+  // The link can name another folder later.
+  await rm(path.join(dir, "screens"));
+  await symlink(path.join(dir, "drafts"), path.join(dir, "screens"));
+  watcher.changed(["screens"]);
+  const retargeted = { ...renamed, revision: 4, screens: [screen("screens/draft.html", "", "Draft")] };
+  expect(await readChange(reader)).toEqual({ ...retargeted, paths: ["screens"] });
+  await write(dir, "drafts/draft.html", "<title>Second draft</title>");
+  watcher.changed(["drafts/draft.html", "layouts/new.html"]);
+  expect(await readChange(reader)).toEqual({
+    ...retargeted,
+    revision: 5,
+    screens: [screen("screens/draft.html", "", "Second draft")],
+    paths: ["drafts/draft.html", "screens/draft.html", "layouts/new.html"],
+  });
+});
+
+test("reads the screens again when a link on the way to the screens folder names another folder", async ({ onTestFinished }) => {
+  const dir = await designFolder(onTestFinished, { "layouts/home.html": "<title>Home</title>", "drafts/draft.html": "<title>Draft</title>" });
+  await symlink(path.join(dir, "layouts"), path.join(dir, "current"));
+  await symlink(path.join(dir, "current"), path.join(dir, "screens"));
+  const events = await startChangeEvents(dir);
+  const { open } = await serveEvents(events, onTestFinished);
+  const reader = await open();
+  const start = await readChange(reader);
+  expect(start.screens).toEqual([screen("screens/home.html", "", "Home")]);
+
+  await rm(path.join(dir, "current"));
+  await symlink(path.join(dir, "drafts"), path.join(dir, "current"));
+  watcher.changed(["current"]);
+  expect(await readChange(reader)).toEqual({ ...start, revision: 1, screens: [screen("screens/draft.html", "", "Draft")], paths: ["current", "screens"] });
+});

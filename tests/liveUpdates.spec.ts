@@ -1,4 +1,4 @@
-import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { expect, test as base, type Locator, type Page, type Request } from "@playwright/test";
@@ -451,6 +451,30 @@ test("shows why the folder could not be read at the start, then shows its screen
     }
   } finally {
     await chmod(screensDir, 0o755);
+    await folder.dispose();
+  }
+});
+
+test("follows screens added and edited in the folder that a screens link names", async ({ page }) => {
+  const folder = await createDesignFolder({ "layouts/home.html": mobileScreen("Home") });
+  try {
+    await symlink(path.join(folder.designDir, "layouts"), path.join(folder.designDir, "screens"));
+    const studio = await startStudio(folder.designDir);
+    try {
+      await page.goto(studio.url);
+      await expect(screenRows(page)).toHaveText(["Home"]);
+      await expect(screenElement(page, "Home").getByRole("heading")).toBeVisible();
+
+      await writeFile(path.join(folder.designDir, "layouts/new.html"), mobileScreen("New"));
+      await expect(screenRows(page)).toHaveText(["Home", "New"]);
+      await expect(screenElement(page, "New").getByRole("heading")).toHaveText("New");
+
+      await writeFile(path.join(folder.designDir, "layouts/new.html"), mobileScreen("New", "<h1>Edited</h1>"));
+      await expect(screenElement(page, "New").getByRole("heading")).toHaveText("Edited");
+    } finally {
+      await studio.stop();
+    }
+  } finally {
     await folder.dispose();
   }
 });

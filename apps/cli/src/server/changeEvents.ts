@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { lstat } from "node:fs/promises";
+import { lstat, realpath } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { screensFolder } from "@access-design/shared/pages";
 import type { DesignChange } from "@access-design/shared/snapshot";
 import { errorMessage } from "../commands/commandErrors.js";
+import { isInsideFolder } from "../designFolder/isInsideFolder.js";
 import { readDesignFolderData } from "../designFolder/readDesignFolderData.js";
 import { watchDesignFolder, type ChangedPaths } from "../designFolder/watchDesignFolder.js";
 import { hasKnownContentType } from "./contentTypes.js";
@@ -31,9 +32,12 @@ const retryMilliseconds = 1_000;
  * data that was read. When the first read fails, the
  * data is empty and carries the read error until a read succeeds. A burst that changes only other
  * files, such as stylesheets and images, is sent at once with the current data.
+ * When `screens` is a link to another folder in the design folder, a change in
+ * that folder also counts as a change at the same place under `screens/`.
  */
 export async function startChangeEvents(designDir: string): Promise<ChangeEvents> {
   const clients = new Set<ServerResponse>();
+  let screensTarget = await linkedScreensFolder(designDir);
   let current: DesignChange = { instanceId: randomUUID(), revision: 0, pages: [], screens: [] };
   /** The paths that changed after the last read. `null` means that they are not known. */
   let unread: string[] | null = null;
@@ -92,7 +96,25 @@ export async function startChangeEvents(designDir: string): Promise<ChangeEvents
     }
   };
 
-  const changed = async (paths: ChangedPaths): Promise<void> => {
+  /**
+   * Adds the `screens/` path of each path in the folder that the screens link
+   * names. Watchers report the real folder, but Studio knows screens by their
+   * `screens/` paths. The link is resolved again for each burst, and a new
+   * target changes the screens folder itself.
+   */
+  const withLinkedScreensPaths = async (paths: string[]): Promise<string[]> => {
+    const previous = screensTarget;
+    screensTarget = await linkedScreensFolder(designDir);
+    const target = screensTarget;
+    const mapped = target === undefined ? paths : paths.flatMap((changedPath) => {
+      const screensPath = pathUnderScreens(changedPath, target);
+      return screensPath === undefined ? [changedPath] : [changedPath, screensPath];
+    });
+    return previous === screensTarget || mapped.includes(screensFolder) ? mapped : [...mapped, screensFolder];
+  };
+
+  const changed = async (reported: ChangedPaths): Promise<void> => {
+    const paths = reported && (await withLinkedScreensPaths(reported));
     if (paths && !(await anyCanChangeData(designDir, paths))) {
       if (!closed) publish(paths);
       return;
@@ -135,6 +157,38 @@ export async function startChangeEvents(designDir: string): Promise<ChangeEvents
       clients.clear();
     },
   };
+}
+
+/**
+ * The folder that the `screens` link names, relative to the design folder with
+ * forward slashes, when it is another folder inside the design folder. An empty
+ * path names the design folder itself.
+ */
+async function linkedScreensFolder(designDir: string): Promise<string | undefined> {
+  try {
+    const realDesignDir = await realpath(designDir);
+    const target = await realpath(path.join(designDir, screensFolder));
+    if (!isInsideFolder(realDesignDir, target)) return undefined;
+    const relative = path.relative(realDesignDir, target).split(path.sep).join("/");
+    return relative === screensFolder ? undefined : relative;
+  } catch {
+    // Without a screens folder that can be resolved, there is nothing to map.
+    return undefined;
+  }
+}
+
+/**
+ * The `screens/` path of a path in the linked folder `target`. Letter case and
+ * Unicode normalization are ignored, as Studio ignores them. An extra match
+ * only causes an extra read.
+ */
+function pathUnderScreens(changedPath: string, target: string): string | undefined {
+  const comparable = (item: string): string => item.normalize("NFC").toLowerCase();
+  const changedParts = changedPath.split("/");
+  const targetParts = target === "" ? [] : target.split("/");
+  if (changedParts.length < targetParts.length) return undefined;
+  if (!targetParts.every((part, index) => comparable(part) === comparable(changedParts[index] ?? ""))) return undefined;
+  return [screensFolder, ...changedParts.slice(targetParts.length)].join("/");
 }
 
 /** Both path lists in order, or `null` when either is not known. */
