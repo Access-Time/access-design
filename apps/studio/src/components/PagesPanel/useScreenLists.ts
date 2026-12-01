@@ -1,14 +1,16 @@
 import { useState } from "react";
 import type { DesignFolderData } from "@access-design/shared/snapshot";
 import { navigationPages } from "../../lib/navigationPages";
-import { expandPage, readCollapsedPages, saveCollapsedPages, toggleCollapsedPage } from "./screenLists";
+import { collapseAllControl, collapsiblePages } from "./pagesPanelModel";
+import { expandPage, readCollapsedPages, saveCollapsedPages, setPagesCollapsed, toggleCollapsedPage, toggleWithNestedPages } from "./screenLists";
 
 const openLocalStorage = () => window.localStorage;
 
 /**
  * Connects the collapsed screen lists to browser storage under `storageKey`.
  * The choices stay in memory when the storage fails, so the controls keep
- * working for this visit. Selecting a page also expands its list.
+ * working for this visit. Selecting a page also expands its list. With
+ * `withNestedPages`, as for an Alt-click, a toggle also sets every nested page.
  */
 export function useScreenLists(storageKey: string, data: DesignFolderData, onSelectPage: (page: string) => void) {
   const [collapsedPages, setCollapsedPages] = useState(() => readCollapsedPages(openLocalStorage, storageKey));
@@ -19,11 +21,16 @@ export function useScreenLists(storageKey: string, data: DesignFolderData, onSel
     saveCollapsedPages(openLocalStorage, storageKey, next, navigationPages(data));
   };
 
-  const toggleScreenList = (page: string): void => apply(toggleCollapsedPage(collapsedPages, page));
+  const toggleScreenList = (page: string, withNestedPages: boolean): void =>
+    apply(withNestedPages ? toggleWithNestedPages(collapsedPages, page, collapsiblePages(data)) : toggleCollapsedPage(collapsedPages, page));
+  const allPages = collapseAllControl(data, collapsedPages);
+  const toggleAllPages = (): void => {
+    if (allPages) apply(setPagesCollapsed(collapsedPages, allPages.pages, allPages.collapse));
+  };
   const selectPage = (page: string): void => {
     apply(expandPage(collapsedPages, page));
     onSelectPage(page);
   };
 
-  return { collapsedPages, toggleScreenList, selectPage };
+  return { collapsedPages, allPages, toggleScreenList, toggleAllPages, selectPage };
 }

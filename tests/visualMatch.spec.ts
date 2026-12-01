@@ -25,8 +25,9 @@ import {
  *
  * Studio has no All pages row and opens on its first page, Booking. The
  * prototype opens on Booking from its URL, and its All pages row is hidden.
- * The prototype has no screen list arrows, so Studio's arrows and the slots
- * that keep room for them are hidden. The rows then match the prototype.
+ * The prototype has no screen list arrows and no Collapse all pages control,
+ * so Studio's arrows, the slots that keep room for them, and that control are
+ * hidden. The rows and the panel header then match the prototype.
  */
 base.use({ viewport: { width: 1358, height: 1318 }, deviceScaleFactor: 2 });
 
@@ -55,7 +56,7 @@ const test = base.extend<{ pair: Pair }>({
     try {
       await openReference(reference, "booking");
       await page.goto(running.url);
-      await page.addStyleTag({ content: `${studioScreenListToggles} { display: none !important; }` });
+      await page.addStyleTag({ content: `${studioOnlyControls} { display: none !important; }` });
       await expect(page.locator("[data-ad-screen]")).toHaveCount(2);
       await settle(reference, page);
       await use({ reference, studio: page, folder, running, initialTree });
@@ -74,8 +75,8 @@ const referenceAllPagesRow = '.folder-row[data-category="all"]';
 /** Prototype page rows that Studio also has. */
 const referencePageRows = `.folder-row:not(${referenceAllPagesRow})`;
 
-/** Studio's screen list arrows and their slots. The prototype has no such control. */
-const studioScreenListToggles = ".screen-list-toggle, .tree-slot";
+/** Studio's screen list arrows, their slots, and the Collapse all pages control. The prototype has no such controls. */
+const studioOnlyControls = ".screen-list-toggle, .tree-slot, .collapse-all";
 
 /** Opens the prototype on `page` and hides its All pages row. The style survives navigation re-renders. */
 async function openReference(reference: Page, page: string): Promise<void> {
@@ -105,8 +106,8 @@ const chromePairs: [name: string, reference: string, studio: string][] = [
   ["canvas", "#canvas", "main.canvas"],
   ["panel", "#page-panel", 'aside[aria-label="Page navigation"]'],
   ["panel heading", ".panel-heading", ".panel-heading"],
-  ["panel toggle", "#panel-toggle", ".panel-heading button"],
-  ["panel toggle icon", "#panel-toggle svg", ".panel-heading button svg"],
+  ["panel toggle", "#panel-toggle", ".panel-heading button:not(.collapse-all)"],
+  ["panel toggle icon", "#panel-toggle svg", ".panel-heading button:not(.collapse-all) svg"],
   ["panel title", ".panel-heading strong", ".panel-heading strong"],
   ["page list", "#page-list", "nav.page-list"],
   ["page rows", referencePageRows, ".folder-row"],

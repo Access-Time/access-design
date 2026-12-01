@@ -1,5 +1,5 @@
 import { expect, test as base, type Page } from "@playwright/test";
-import { createDesignFolder, snapshotTree, type DisposableDesignFolder } from "./support/designFolder.js";
+import { createDesignFolder, snapshotTree, type DesignFiles, type DisposableDesignFolder } from "./support/designFolder.js";
 import { heightTag, screenFigure, screenHtml, widthTag } from "./support/screenSources.js";
 import { startStudio } from "./support/studioProcess.js";
 
@@ -42,13 +42,15 @@ const browseFiles = {
     ],
   }),
 };
-const emptyFolders = ["screens/drafts"];
+const browseEmptyFolders = ["screens/drafts"];
 
-/** Every test opens Studio on a fresh copy of the folder. */
-const test = base.extend<{ folder: DisposableDesignFolder }>({
+/** Every test opens Studio on a fresh copy of the folder. `files` and `emptyFolders` replace the browse folder. */
+const test = base.extend<{ files: DesignFiles; emptyFolders: string[]; folder: DisposableDesignFolder }>({
+  files: [browseFiles, { option: true }],
+  emptyFolders: [browseEmptyFolders, { option: true }],
   folder: [
-    async ({ page }, use) => {
-      const folder = await createDesignFolder(browseFiles, emptyFolders);
+    async ({ page, files, emptyFolders }, use) => {
+      const folder = await createDesignFolder(files, emptyFolders);
       const studio = await startStudio(folder.designDir);
       try {
         await page.goto(studio.url);
@@ -154,12 +156,12 @@ test("collapses a page's screen list without changing the view, and keeps the ch
 
   await bookingList.click();
   await expect(bookingList).toHaveAttribute("aria-expanded", "false");
-  // The page row, its count, and its nested page stay listed. Only its own screens are hidden.
+  // The page row and its count stay listed. Its screens and its nested page are hidden.
   await expect(pageRow(page, "Booking, 3 screens")).toBeVisible();
   await expect(pageRow(page, "Choose a space")).toHaveCount(0);
   await expect(pageRow(page, "Reserve a desk")).toHaveCount(0);
-  await expect(pageRow(page, "Mobile, 1 screen")).toBeVisible();
-  await expect(pageRow(page, "A start")).toBeVisible();
+  await expect(pageRow(page, "Mobile, 1 screen")).toHaveCount(0);
+  await expect(pageRow(page, "A start")).toHaveCount(0);
   // Selection, focus, and the canvas view do not change.
   await expect(pageRow(page, "Library, 1 screen")).toHaveAttribute("aria-current", "page");
   await expect(screenFigure(page, "Foundations")).toHaveAttribute("aria-current", "true");
@@ -167,8 +169,8 @@ test("collapses a page's screen list without changing the view, and keeps the ch
   expect(await canvasTransform()).toBe(transform);
   // Hidden rows take no space: the next page row follows the Booking row directly.
   const bookingBox = await pageRow(page, "Booking, 3 screens").boundingBox();
-  const mobileBox = await pageRow(page, "Mobile, 1 screen").boundingBox();
-  expect(mobileBox!.y - (bookingBox!.y + bookingBox!.height)).toBeLessThan(4);
+  const nextBox = await pageRow(page, "Booking flow, 1 screen").boundingBox();
+  expect(nextBox!.y - (bookingBox!.y + bookingBox!.height)).toBeLessThan(4);
 
   // The Uncategorized list also collapses, from the keyboard.
   await pageRow(page, "Screens in Uncategorized").focus();
@@ -179,22 +181,109 @@ test("collapses a page's screen list without changing the view, and keeps the ch
   await page.reload();
   await expect(bookingList).toHaveAttribute("aria-expanded", "false");
   await expect(pageRow(page, "Screens in Uncategorized")).toHaveAttribute("aria-expanded", "false");
-  await expect(pageRow(page, "Screens in Mobile")).toHaveAttribute("aria-expanded", "true");
   await expect(pageRow(page, "Choose a space")).toHaveCount(0);
-  await expect(pageRow(page, "A start")).toBeVisible();
+  await expect(pageRow(page, "Mobile, 1 screen")).toHaveCount(0);
 
-  // Tab moves from the collapsed Booking page to the nested page's arrow, past the hidden screens.
+  // Tab moves from the collapsed Booking page to the next page's arrow, past the hidden rows.
   await pageRow(page, "Booking, 3 screens").focus();
   await page.keyboard.press("Tab");
-  await expect(pageRow(page, "Screens in Mobile")).toBeFocused();
+  await expect(pageRow(page, "Screens in Booking flow")).toBeFocused();
 
   await bookingList.focus();
   await page.keyboard.press("Space");
   await expect(bookingList).toHaveAttribute("aria-expanded", "true");
   await expect(pageRow(page, "Choose a space")).toBeVisible();
+  // The nested page comes back with its own choice.
+  await expect(pageRow(page, "Screens in Mobile")).toHaveAttribute("aria-expanded", "true");
+  await expect(pageRow(page, "A start")).toBeVisible();
   await page.reload();
   await expect(bookingList).toHaveAttribute("aria-expanded", "true");
   await expect(pageRow(page, "Reserve a desk")).toBeVisible();
+});
+
+test("Alt-click and the header control collapse and expand nested pages too, and the choices last after a reload", async ({ page }) => {
+  const collapseAll = page.getByRole("button", { name: "Collapse all pages", exact: true });
+  const expandAll = page.getByRole("button", { name: "Expand all pages", exact: true });
+
+  // Alt-click on an expanded page collapses the page and every nested page.
+  await pageRow(page, "Screens in Booking").click({ modifiers: ["Alt"] });
+  await expect(pageRow(page, "Screens in Booking")).toHaveAttribute("aria-expanded", "false");
+  await expect(pageRow(page, "Mobile, 1 screen")).toHaveCount(0);
+  await pageRow(page, "Screens in Booking").click();
+  await expect(pageRow(page, "Screens in Mobile")).toHaveAttribute("aria-expanded", "false");
+  await expect(pageRow(page, "A start")).toHaveCount(0);
+  // Alt-click on a collapsed page expands them all again.
+  await pageRow(page, "Screens in Booking").click();
+  await pageRow(page, "Screens in Booking").click({ modifiers: ["Alt"] });
+  await expect(pageRow(page, "Screens in Mobile")).toHaveAttribute("aria-expanded", "true");
+  await expect(pageRow(page, "A start")).toBeVisible();
+  // Other pages keep their choices.
+  await expect(pageRow(page, "Screens in Booking flow")).toHaveAttribute("aria-expanded", "true");
+
+  await collapseAll.click();
+  // Only top-level page rows stay listed, and the selection does not change.
+  await expect(pagesNavigation(page)).toMatchAriaSnapshot(`
+    - navigation "Folder pages":
+      - button "Screens in Booking"
+      - button "Booking, 3 screens"
+      - button "Screens in Booking flow"
+      - button "Booking flow, 1 screen"
+      - button "Screens in Confirmation"
+      - button "Confirmation, 1 screen"
+      - button "Drafts, 0 screens"
+      - button "Screens in Library"
+      - button "Library, 1 screen"
+      - button "Screens in Uncategorized"
+      - button "Uncategorized, 2 screens"
+  `);
+  await expect(pageRow(page, "Booking, 3 screens")).toHaveAttribute("aria-current", "page");
+  await expect(expandAll).toBeVisible();
+  await page.reload();
+  await expect(pageRow(page, "Screens in Library")).toHaveAttribute("aria-expanded", "false");
+  await expandAll.click();
+  await expect(collapseAll).toBeVisible();
+  await expect(pageRow(page, "A start")).toBeVisible();
+  await expect(pageRow(page, "Foundations")).toBeVisible();
+
+  // The control is hidden with the page list when the panel is closed.
+  await page.getByRole("button", { name: "Collapse pages panel" }).click();
+  await expect(collapseAll).toBeHidden();
+});
+
+test.describe("a page with only nested pages", () => {
+  test.use({
+    files: {
+      "screens/app/home.html": screenHtml({ title: "Home", meta: [widthTag("390"), heightTag("844")] }),
+      "screens/tutor/chat/thread.html": screenHtml({ title: "Thread", meta: [widthTag("390"), heightTag("844")] }),
+      "screens/tutor/library/shelf.html": screenHtml({ title: "Shelf", meta: [widthTag("390"), heightTag("844")] }),
+    },
+    emptyFolders: [],
+  });
+
+  test("has an arrow that collapses its whole subtree, and keeps the choice after a reload", async ({ page }) => {
+    const tutorList = pageRow(page, "Screens in Tutor");
+    await expect(tutorList).toHaveAttribute("aria-expanded", "true");
+    await expect(pageRow(page, "Thread")).toBeVisible();
+
+    await tutorList.click();
+    await expect(tutorList).toHaveAttribute("aria-expanded", "false");
+    await expect(pagesNavigation(page)).toMatchAriaSnapshot(`
+      - navigation "Folder pages":
+        - button "Screens in App" [expanded]
+        - button "App, 1 screen"
+        - button "Home"
+        - button "Screens in Tutor"
+        - button "Tutor, 2 screens"
+    `);
+    await page.reload();
+    await expect(tutorList).toHaveAttribute("aria-expanded", "false");
+    await expect(pageRow(page, "Chat, 1 screen")).toHaveCount(0);
+
+    // Selecting the page expands it again.
+    await pageRow(page, "Tutor, 2 screens").click();
+    await expect(tutorList).toHaveAttribute("aria-expanded", "true");
+    await expect(pageRow(page, "Shelf")).toBeVisible();
+  });
 });
 
 test("selecting a collapsed page expands its screen list and keeps it expanded after a reload", async ({ page }) => {

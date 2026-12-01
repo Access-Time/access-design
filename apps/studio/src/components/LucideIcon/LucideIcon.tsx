@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
  * The official Lucide icons that the approved prototype uses, copied from its
  * vendored SVG files (https://github.com/lucide-icons/lucide). The license is
  * in `LICENSE` next to this file. The shapes are kept here, not loaded from a
- * package, so they cannot drift from the approved reference.
+ * package, so they cannot drift from the approved reference. The two
+ * `chevrons-*` icons for the Pages panel header come from Lucide directly.
  */
 const iconShapes = {
   "panel-left": (
@@ -27,6 +28,18 @@ const iconShapes = {
   ),
   "chevron-down": <path d="m6 9 6 6 6-6" />,
   "chevron-right": <path d="m9 18 6-6-6-6" />,
+  "chevrons-down-up": (
+    <>
+      <path d="m7 20 5-5 5 5" />
+      <path d="m7 4 5 5 5-5" />
+    </>
+  ),
+  "chevrons-up-down": (
+    <>
+      <path d="m7 15 5 5 5-5" />
+      <path d="m7 9 5-5 5 5" />
+    </>
+  ),
   minus: <path d="M5 12h14" />,
   plus: (
     <>

@@ -117,7 +117,12 @@
     border-bottom: 0;
   }
 
+  .panel-heading .collapse-all {
+    margin-left: auto;
+  }
+
   .collapsed .panel-heading strong,
+  .collapsed .panel-heading .collapse-all,
   .collapsed .page-list {
     display: none;
   }

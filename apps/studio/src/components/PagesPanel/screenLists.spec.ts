@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { expandPage, readCollapsedPages, saveCollapsedPages, screenListsKey, toggleCollapsedPage, type PreferenceStorage } from "./screenLists";
+import { expandPage, readCollapsedPages, saveCollapsedPages, screenListsKey, setPagesCollapsed, toggleCollapsedPage, toggleWithNestedPages, type PreferenceStorage } from "./screenLists";
 
 function memoryStorage(initial: Record<string, string> = {}): PreferenceStorage & { items: Map<string, string> } {
   const items = new Map(Object.entries(initial));
@@ -23,6 +23,28 @@ test("pages start expanded, and a toggle collapses and expands only the chosen p
   expect(both.has("booking/mobile")).toBe(false);
   expect(both.has("booking-flow")).toBe(false);
   expect([...toggleCollapsedPage(both, "booking")]).toEqual([""]);
+});
+
+test("an Alt-click sets the page and every nested page to the opposite of the page's state", () => {
+  const collapsible = ["booking", "booking/mobile", "booking/mobile/ios", "booking-flow", ""];
+  // An expanded page collapses with its nested pages, also those that were already collapsed.
+  const collapsed = toggleWithNestedPages(new Set(["booking/mobile", "booking-flow"]), "booking", collapsible);
+  expect([...collapsed].sort()).toEqual(["booking", "booking-flow", "booking/mobile", "booking/mobile/ios"]);
+  // A collapsed page expands with its nested pages. Sibling pages with a similar prefix keep their choice.
+  expect([...toggleWithNestedPages(collapsed, "booking", collapsible)]).toEqual(["booking-flow"]);
+  expect([...toggleWithNestedPages(new Set(["booking"]), "booking/mobile", collapsible)].sort()).toEqual(["booking", "booking/mobile", "booking/mobile/ios"]);
+  // The root page has no nested pages.
+  expect([...toggleWithNestedPages(new Set(), "", collapsible)]).toEqual([""]);
+});
+
+test("setting pages collapsed or expanded changes only those pages", () => {
+  const collapsed = new Set(["library"]);
+  expect([...setPagesCollapsed(collapsed, ["booking", "library"], true)].sort()).toEqual(["booking", "library"]);
+  expect([...setPagesCollapsed(new Set(["booking", "library"]), ["booking"], false)]).toEqual(["library"]);
+  // No change returns the same set, which tells the caller that nothing changed.
+  expect(setPagesCollapsed(collapsed, ["library"], true)).toBe(collapsed);
+  expect(setPagesCollapsed(collapsed, ["booking"], false)).toBe(collapsed);
+  expect(setPagesCollapsed(collapsed, [], true)).toBe(collapsed);
 });
 
 test("selecting a page expands its list and leaves other choices alone", () => {
