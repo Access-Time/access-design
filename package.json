@@ -1,6 +1,6 @@
 {
   "name": "@accesstime/access-design",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Let coding agents make quick HTML and CSS designs in your project, and review them on a live local canvas.",
   "type": "module",
   "bin": {
