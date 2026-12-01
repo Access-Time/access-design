@@ -27,7 +27,7 @@ npx --no access-design build .design          # write .design/index.html for sta
 - Studio in the static entry document shows the screen list and the Pages panel names from the last build. Build again after you add, move, remove, or rename a screen. Serve the whole `.design/` folder over HTTP to view it.
 - If npx reports that the package is missing, follow [Install or update](#install-or-update).
 - Studio runs until it gets Ctrl+C or SIGTERM. Start it as a background process. Read the URL from its line `Open http://127.0.0.1:<port>/`.
-- A busy port stops the command with a `--port` hint. Reuse the running Studio only if you know that it serves this folder. Otherwise use `--port 0`.
+- If the port is busy, `run` serves on the next free port. Always read the URL from the `Open` line. Do not assume port 4317.
 - Stop each Studio process that you started before you finish.
 
 ## Folder format

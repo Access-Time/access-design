@@ -1,6 +1,6 @@
 import type { BigIntStats } from "node:fs";
 import { open, realpath, stat, type FileHandle } from "node:fs/promises";
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { connect } from "node:net";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
@@ -22,12 +22,21 @@ export interface ServerOptions {
 
 export interface RunningServer {
   url: string;
+  /** The port that the server listens on. It can be higher than the requested port. */
+  port: number;
   close(): Promise<void>;
 }
 
-export class PortInUseError extends Error {
-  constructor(readonly port: number) {
-    super(`Port ${port} is already in use.`);
+const highestPort = 65535;
+
+/** The requested port and every higher port are in use. */
+export class NoFreePortError extends Error {
+  constructor(readonly firstPort: number) {
+    super(
+      firstPort === highestPort
+        ? `Port ${highestPort} is already in use, and there is no higher port.`
+        : `Ports ${firstPort} to ${highestPort} are all in use.`,
+    );
   }
 }
 
@@ -35,8 +44,6 @@ const loopbackHost = "127.0.0.1";
 
 export async function startServer(options: ServerOptions): Promise<RunningServer> {
   const designDir = await realpath(options.designDir);
-
-  if (options.port !== 0 && (await acceptsConnections(options.port))) throw new PortInUseError(options.port);
 
   let changes: ChangeEvents | undefined;
   const server = createServer((request, response) => {
@@ -47,12 +54,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     });
   });
 
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", (error: NodeJS.ErrnoException) => {
-      reject(error.code === "EADDRINUSE" ? new PortInUseError(options.port) : error);
-    });
-    server.listen(options.port, loopbackHost, () => resolve());
-  });
+  await listenFromPort(server, options.port);
 
   const address = server.address();
   if (address === null || typeof address === "string") throw new Error("The server has no TCP address.");
@@ -62,6 +64,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
 
   return {
     url: `http://${loopbackHost}:${address.port}/`,
+    port: address.port,
     close: () =>
       new Promise((resolve, reject) => {
         activeChanges.close();
@@ -69,6 +72,41 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         server.closeAllConnections();
       }),
   };
+}
+
+/**
+ * Listens on the first free port from `firstPort` up. Port 0 lets the
+ * operating system choose a free port.
+ */
+async function listenFromPort(server: Server, firstPort: number): Promise<void> {
+  if (firstPort === 0) {
+    await listen(server, 0);
+    return;
+  }
+  for (let port = firstPort; port <= highestPort; port += 1) {
+    if (await acceptsConnections(port)) continue;
+    if (await listen(server, port)) return;
+  }
+  throw new NoFreePortError(firstPort);
+}
+
+/** True when the server listens on `port`, false when another listener has it. */
+function listen(server: Server, port: number): Promise<boolean> {
+  return new Promise((resolve, reject) => {
+    const onListening = (): void => {
+      server.off("error", onError);
+      resolve(true);
+    };
+    // Remove the listening handler too, so that a later attempt on the same server does not run it.
+    const onError = (error: NodeJS.ErrnoException): void => {
+      server.off("listening", onListening);
+      if (error.code === "EADDRINUSE" && port !== 0) resolve(false);
+      else reject(error);
+    };
+    server.once("listening", onListening);
+    server.once("error", onError);
+    server.listen(port, loopbackHost);
+  });
 }
 
 const probeTimeoutMilliseconds = 1_000;

@@ -1,9 +1,23 @@
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
+import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { serveCommand } from "./serveCommand.js";
+
+/**
+ * While `from` is set, startServer acts as if every port from it up is busy.
+ * Other test files hold the highest ports, so this file does not.
+ */
+const noFreePort = vi.hoisted(() => ({ from: undefined as number | undefined }));
+vi.mock("../server/startServer.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../server/startServer.js")>();
+  return {
+    ...actual,
+    startServer: (options: Parameters<typeof actual.startServer>[0]) =>
+      noFreePort.from === undefined ? actual.startServer(options) : Promise.reject(new actual.NoFreePortError(noFreePort.from)),
+  };
+});
 
 test("reports a missing design folder without starting Studio", async ({ onTestFinished }) => {
   const directory = await mkdtemp(path.join(tmpdir(), "access-design-serve-command-"));
@@ -23,22 +37,93 @@ test("reports a missing Studio template clearly", async ({ onTestFinished }) => 
   );
 });
 
-test("reports an occupied port and leaves its existing server running", async ({ onTestFinished }) => {
+test("serves on the next port when the requested port is busy, and leaves the existing server running", async ({ onTestFinished }) => {
+  const directory = await mkdtemp(path.join(tmpdir(), "access-design-serve-command-"));
+  onTestFinished(() => rm(directory, { recursive: true, force: true }));
+  await writeFile(path.join(directory, "entry-document.html"), "<head></head>");
+  const other = await listenOnFreePortWithFreeNext(onTestFinished);
+  const lines: string[] = [];
+  const stdout = vi.spyOn(console, "log").mockImplementation((message: unknown) => {
+    if (typeof message === "string") lines.push(message);
+  });
+  onTestFinished(() => stdout.mockRestore());
+  const beforeTerminate = process.listenerCount("SIGTERM");
+  const running = serveCommand({ designDir: directory, studioDir: directory, port: other });
+  onTestFinished(async () => {
+    if (process.listenerCount("SIGTERM") > beforeTerminate) process.emit("SIGTERM");
+    await running;
+  });
+  await expect.poll(() => lines.some((line) => line.startsWith("Open "))).toBe(true);
+  expect(lines).toContain(`Port ${other} is already in use. Access Design uses port ${other + 1}.`);
+  expect(lines).toContain(`Open http://127.0.0.1:${other + 1}/`);
+  expect(await (await fetch(`http://127.0.0.1:${other}`)).text()).toBe("other program");
+  process.emit("SIGTERM");
+  expect(await running).toBe(0);
+});
+
+test("serves on a free requested port without a port message", async ({ onTestFinished }) => {
+  const directory = await mkdtemp(path.join(tmpdir(), "access-design-serve-command-"));
+  onTestFinished(() => rm(directory, { recursive: true, force: true }));
+  await writeFile(path.join(directory, "entry-document.html"), "<head></head>");
+  const probe = createServer();
+  await new Promise<void>((resolve) => probe.listen(0, "127.0.0.1", resolve));
+  const address = probe.address();
+  await new Promise<void>((resolve) => probe.close(() => resolve()));
+  if (!address || typeof address === "string") throw new Error("The probe server has no TCP address.");
+  const lines: string[] = [];
+  const stdout = vi.spyOn(console, "log").mockImplementation((message: unknown) => {
+    if (typeof message === "string") lines.push(message);
+  });
+  onTestFinished(() => stdout.mockRestore());
+  const beforeTerminate = process.listenerCount("SIGTERM");
+  const running = serveCommand({ designDir: directory, studioDir: directory, port: address.port });
+  onTestFinished(async () => {
+    if (process.listenerCount("SIGTERM") > beforeTerminate) process.emit("SIGTERM");
+    await running;
+  });
+  await expect.poll(() => lines.some((line) => line.startsWith("Open "))).toBe(true);
+  expect(lines).toContain(`Open http://127.0.0.1:${address.port}/`);
+  expect(lines.some((line) => line.includes("already in use"))).toBe(false);
+  process.emit("SIGTERM");
+  expect(await running).toBe(0);
+});
+
+test("reports when the requested port and every higher port are busy", async ({ onTestFinished }) => {
   const directory = await mkdtemp(path.join(tmpdir(), "access-design-serve-command-"));
   onTestFinished(() => rm(directory, { recursive: true, force: true }));
   await writeFile(path.join(directory, "entry-document.html"), "<head></head>");
   const stderr = vi.spyOn(console, "error").mockImplementation(() => undefined);
   onTestFinished(() => stderr.mockRestore());
-  const other = createServer((_request, response) => response.end("other program"));
-  await new Promise<void>((resolve) => other.listen(0, "127.0.0.1", resolve));
-  onTestFinished(() => new Promise<void>((resolve, reject) => other.close((error) => error ? reject(error) : resolve())));
-  const address = other.address();
-  if (!address || typeof address === "string") throw new Error("The test server has no TCP address.");
-  expect(await serveCommand({ designDir: directory, studioDir: directory, port: address.port })).toBe(1);
-  expect(stderr).toHaveBeenCalledWith(expect.stringContaining(`Port ${address.port} is already in use.`));
-  expect(stderr).toHaveBeenCalledWith(expect.stringContaining("--port 0"));
-  expect(await (await fetch(`http://127.0.0.1:${address.port}`)).text()).toBe("other program");
+  noFreePort.from = 65000;
+  onTestFinished(() => { noFreePort.from = undefined; });
+  expect(await serveCommand({ designDir: directory, studioDir: directory, port: 65000 })).toBe(1);
+  expect(stderr).toHaveBeenCalledExactlyOnceWith(
+    "access-design: Ports 65000 to 65535 are all in use. Choose a lower port with --port <number>, or use --port 0 for any free port.",
+  );
 });
+
+/** Starts a server on a free port whose next port is also free, and returns the busy port. */
+async function listenOnFreePortWithFreeNext(onTestFinished: (cleanup: () => Promise<void>) => void): Promise<number> {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const other = createServer((_request, response) => response.end("other program"));
+    await new Promise<void>((resolve) => other.listen(0, "127.0.0.1", resolve));
+    const close = (server: Server): Promise<void> => new Promise((resolve) => server.close(() => resolve()));
+    const address = other.address();
+    if (!address || typeof address === "string") throw new Error("The test server has no TCP address.");
+    const next = createServer();
+    const nextIsFree = await new Promise<boolean>((resolve) => {
+      next.once("error", () => resolve(false));
+      next.listen(address.port + 1, "127.0.0.1", () => resolve(true));
+    });
+    if (nextIsFree) {
+      await close(next);
+      onTestFinished(() => close(other));
+      return address.port;
+    }
+    await close(other);
+  }
+  throw new Error("Could not find a free port with a free next port.");
+}
 
 test.each(["SIGINT", "SIGTERM"] as const)("serves the entry document and releases the server and listeners on %s", async (signal) => {
   const directory = await mkdtemp(path.join(tmpdir(), "access-design-command-lifecycle-"));
@@ -51,8 +136,11 @@ test.each(["SIGINT", "SIGTERM"] as const)("serves the entry document and release
   const beforeInterrupt = process.listeners("SIGINT");
   const beforeTerminate = process.listeners("SIGTERM");
   let url: string | undefined;
+  const lines: string[] = [];
   const stdout = vi.spyOn(console, "log").mockImplementation((message: unknown) => {
-    if (typeof message === "string" && message.startsWith("Open ")) url = message.slice(5);
+    if (typeof message !== "string") return;
+    lines.push(message);
+    if (message.startsWith("Open ")) url = message.slice(5);
   });
   onTestFinished(() => stdout.mockRestore());
   const running = serveCommand({ designDir, studioDir, port: 0 });
@@ -65,6 +153,8 @@ test.each(["SIGINT", "SIGTERM"] as const)("serves the entry document and release
   await expect.poll(() => url).toBeDefined();
   if (!url) throw new Error("The serve command did not print a URL.");
   expect(await (await fetch(url)).text()).toContain("<title>Studio</title>");
+  // Port 0 never counts as moved to another port.
+  expect(lines.some((line) => line.includes("already in use"))).toBe(false);
   expect(process.listenerCount("SIGINT")).toBe(beforeInterrupt.length + 1);
   expect(process.listenerCount("SIGTERM")).toBe(beforeTerminate.length + 1);
   process.emit(signal);

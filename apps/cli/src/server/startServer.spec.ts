@@ -1,9 +1,10 @@
 import { chmod, mkdtemp, mkdir, rename, rm, symlink, writeFile, type FileHandle } from "node:fs/promises";
-import { createServer } from "node:http";
+import { createServer, type Server } from "node:http";
+import { Server as NetServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, vi } from "vitest";
-import { startServer } from "./startServer.js";
+import { NoFreePortError, startServer } from "./startServer.js";
 
 /** While `held` is set, the first read of the design folder waits for it. */
 const firstRead = vi.hoisted(() => ({ held: undefined as Promise<void> | undefined }));
@@ -284,4 +285,137 @@ test.skipIf(process.getuid?.() === 0)("serves an entry document that says why th
     screens: [],
     live: { instanceId: expect.any(String), revision: 0, readError: expect.stringMatching(/^Could not read the design folder: .*EACCES/) },
   });
+});
+
+/** Listens on 127.0.0.1:port and answers "other program". Rejects if the port is busy. */
+async function holdPort(port: number): Promise<Server> {
+  const holder = createServer((_request, response) => response.end("other program"));
+  await new Promise<void>((resolve, reject) => {
+    holder.once("error", reject);
+    holder.listen(port, "127.0.0.1", () => resolve());
+  });
+  return holder;
+}
+
+function closeHolder(holder: Server): Promise<void> {
+  return new Promise((resolve) => {
+    holder.close(() => resolve());
+    holder.closeAllConnections();
+  });
+}
+
+/**
+ * Holds `busy` consecutive ports and returns the first one. The `free` ports
+ * after them were free when checked.
+ */
+async function holdConsecutivePorts(onTestFinished: (cleanup: () => Promise<void>) => void, busy: number, free = 1): Promise<number> {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const first = await freePort();
+    if (first + busy + free - 1 > 65535) continue;
+    const holders: Server[] = [];
+    try {
+      for (let port = first; port < first + busy; port += 1) holders.push(await holdPort(port));
+      const checks: Server[] = [];
+      try {
+        for (let port = first + busy; port < first + busy + free; port += 1) checks.push(await holdPort(port));
+      } finally {
+        await Promise.all(checks.map(closeHolder));
+      }
+      onTestFinished(async () => {
+        await Promise.all(holders.map(closeHolder));
+      });
+      return first;
+    } catch {
+      await Promise.all(holders.map(closeHolder));
+    }
+  }
+  throw new Error(`Could not hold ${busy} consecutive ports with ${free} free ports after them.`);
+}
+
+async function refusesConnections(url: string): Promise<boolean> {
+  return fetch(url).then(() => false, () => true);
+}
+
+test("serves on the requested port when it is free", async ({ onTestFinished }) => {
+  const { designDir } = await folder(onTestFinished, "access-design-port-free-");
+  const port = await freePort();
+  const server = await startServer({ designDir, template, port });
+  onTestFinished(() => server.close());
+  expect(server.port).toBe(port);
+  expect(server.url).toBe(`http://127.0.0.1:${port}/`);
+});
+
+test("uses the next port when the requested port is busy, and leaves the busy port to its owner", async ({ onTestFinished }) => {
+  const { designDir } = await folder(onTestFinished, "access-design-port-next-");
+  const busy = await holdConsecutivePorts(onTestFinished, 1);
+  const server = await startServer({ designDir, template, port: busy });
+  let closed = false;
+  onTestFinished(() => (closed ? Promise.resolve() : server.close()));
+  expect(server.port).toBe(busy + 1);
+  expect(server.url).toBe(`http://127.0.0.1:${busy + 1}/`);
+  expect(await (await fetch(server.url)).text()).toContain("<title>Studio</title>");
+  expect(await (await fetch(`http://127.0.0.1:${busy}/`)).text()).toBe("other program");
+  await server.close();
+  closed = true;
+  expect(await refusesConnections(server.url)).toBe(true);
+});
+
+test("skips several busy ports in order", async ({ onTestFinished }) => {
+  const { designDir } = await folder(onTestFinished, "access-design-port-several-");
+  const busy = await holdConsecutivePorts(onTestFinished, 3);
+  const server = await startServer({ designDir, template, port: busy });
+  onTestFinished(() => server.close());
+  expect(server.port).toBe(busy + 3);
+  expect(server.url).toBe(`http://127.0.0.1:${busy + 3}/`);
+});
+
+test("lets the operating system choose a port for port 0", async ({ onTestFinished }) => {
+  const { designDir } = await folder(onTestFinished, "access-design-port-any-");
+  const server = await startServer({ designDir, template, port: 0 });
+  onTestFinished(() => server.close());
+  expect(server.port).toBeGreaterThan(0);
+  expect(server.url).toBe(`http://127.0.0.1:${server.port}/`);
+  expect((await fetch(server.url)).status).toBe(200);
+});
+
+test("tries the next port when listening fails because the port was taken after the check", async ({ onTestFinished }) => {
+  const { designDir } = await folder(onTestFinished, "access-design-port-race-");
+  const port = await holdConsecutivePorts(onTestFinished, 0, 2);
+  const listen = vi.spyOn(NetServer.prototype, "listen");
+  onTestFinished(() => listen.mockRestore());
+  listen.mockImplementationOnce(function (this: NetServer) {
+    process.nextTick(() => this.emit("error", Object.assign(new Error(`listen EADDRINUSE: 127.0.0.1:${port}`), { code: "EADDRINUSE" })));
+    return this;
+  });
+  const server = await startServer({ designDir, template, port });
+  onTestFinished(() => server.close());
+  expect(server.port).toBe(port + 1);
+  expect(listen).toHaveBeenCalledTimes(2);
+  expect((await fetch(server.url)).status).toBe(200);
+});
+
+test("reports other listen errors without trying another port", async ({ onTestFinished }) => {
+  const { designDir } = await folder(onTestFinished, "access-design-port-error-");
+  const port = await freePort();
+  const listen = vi.spyOn(NetServer.prototype, "listen");
+  onTestFinished(() => listen.mockRestore());
+  listen.mockImplementationOnce(function (this: NetServer) {
+    process.nextTick(() => this.emit("error", Object.assign(new Error(`listen EACCES: permission denied 127.0.0.1:${port}`), { code: "EACCES" })));
+    return this;
+  });
+  await expect(startServer({ designDir, template, port })).rejects.toMatchObject({ code: "EACCES" });
+  expect(listen).toHaveBeenCalledOnce();
+});
+
+test.for([
+  { first: 65534, message: "Ports 65534 to 65535 are all in use." },
+  { first: 65535, message: "Port 65535 is already in use, and there is no higher port." },
+])("stops with a clear error when port $first and every higher port are busy", async ({ first, message }, { onTestFinished }) => {
+  const { designDir } = await folder(onTestFinished, "access-design-port-end-");
+  const holders: Server[] = [];
+  onTestFinished(() => Promise.all(holders.map(closeHolder)).then(() => undefined));
+  for (let port = first; port <= 65535; port += 1) holders.push(await holdPort(port));
+  const starting = startServer({ designDir, template, port: first });
+  await expect(starting).rejects.toThrow(NoFreePortError);
+  await expect(starting).rejects.toThrow(message);
 });

@@ -87,6 +87,13 @@ test("lists the run, build, and validate commands in the main help", async () =>
   expect(result.stdout()).toMatch(/\n\s+validate \[options\] \[design-folder\]/);
 });
 
+test.each([["--help"], ["run", "--help"]])("describes the port retry and port 0 in the help for %j", async (...argv: string[]) => {
+  const result = setup(argv);
+  await expect(result.program.parseAsync(argv, { from: "user" })).rejects.toMatchObject({ exitCode: 0 });
+  const help = result.stdout().replace(/\s+/g, " ");
+  expect(help).toContain("--port <number> local server port; if it is busy, the next free port is used; use 0 for any free port");
+});
+
 test.each(["-1", "65536", "1.5", "1e3", "4317px", "", "Infinity"])("rejects port %j before starting a server", async (port) => {
   const result = setup();
   await expect(result.program.parseAsync([`--port=${port}`], { from: "user" })).rejects.toMatchObject({ exitCode: 1 });
