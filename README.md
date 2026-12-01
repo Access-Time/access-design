@@ -120,9 +120,9 @@ Run commands from your project's root folder.
 
 | Command | What it does |
 | --- | --- |
-| `access-design run` | Serve Studio for `.design/` at `http://127.0.0.1:4317/`, with live updates. It never writes `index.html`. |
+| `access-design run` | Serve Studio for `.design/` at `http://127.0.0.1:4317/`, with live updates. If port 4317 is busy, it uses the next free port. It never writes `index.html`. |
 | `access-design run path/to/design` | Serve Studio for another design folder. |
-| `access-design run --port 4320` | Use a specific port. |
+| `access-design run --port 4320` | Use a specific port. If it is busy, the command stops with an error. |
 | `access-design run --port 0` | Use any free port. Open the URL printed in the terminal. |
 | `access-design` | Same as `access-design run`. The folder and `--port` options work the same way. |
 | `access-design build` | Write `.design/index.html` for static hosting, then exit. See [Share a static canvas](#share-a-static-canvas). |
@@ -131,6 +131,8 @@ Run commands from your project's root folder.
 | `access-design validate path/to/design` | Check another design folder. |
 | `access-design --help` | Show commands and options. |
 | `access-design validate --help` | Show validation options and exit codes. |
+
+Without `--port`, a busy port 4317 does not stop `run`. It tries each next port up to `65535` and serves on the first free one. It prints which port it uses and the URL to open. A port that you give with `--port` is never changed: if it is busy, the command stops with an error.
 
 A command name counts only as the first argument. To serve a design folder named `run`, `build`, or `validate` without a command, write `access-design -- build`.
 

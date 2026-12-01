@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { createDesignFolder } from "./support/designFolder.js";
-import { startOtherServer } from "./support/otherServer.js";
+import { holdPort, startOtherServer } from "./support/otherServer.js";
 import { screenFigure, screenHtml } from "./support/screenSources.js";
 import { runCli, startCli, startStudio } from "./support/studioProcess.js";
 
@@ -60,6 +60,27 @@ for (const host of [undefined, "0.0.0.0", "127.0.0.1"]) {
     }
   });
 }
+
+test("without --port, moves past a busy default port and leaves the holder serving", async () => {
+  const folder = await createDesignFolder({ "screens/empty.html": "<title>Empty</title>" });
+  // Port 4317 may already be busy, for example with a Studio that a developer runs. That is also a busy default port.
+  const holder = await holdPort(4317).catch(() => undefined);
+  try {
+    const studio = await startCli(["run", ".design"], folder.projectDir);
+    try {
+      const port = Number(new URL(studio.url).port);
+      expect(port).toBeGreaterThan(4317);
+      expect(studio.output()).toContain(`Port 4317 is already in use. Access Design uses port ${port}.`);
+      expect((await fetch(studio.url)).status).toBe(200);
+      if (holder) expect(await (await fetch("http://127.0.0.1:4317/")).text()).toBe("other program");
+    } finally {
+      expect(await studio.stop()).toBe(0);
+    }
+  } finally {
+    await holder?.close();
+    await folder.dispose();
+  }
+});
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   test(`stops on ${signal} while Studio follows live updates`, async ({ page }) => {
