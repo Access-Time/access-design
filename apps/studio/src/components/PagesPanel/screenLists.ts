@@ -1,3 +1,5 @@
+import { isInPage } from "@access-design/shared/pages";
+
 /** The part of the Web Storage API that the screen list choices use. */
 export interface PreferenceStorage {
   getItem(key: string): string | null;
@@ -36,6 +38,30 @@ export function readCollapsedPages(openStorage: OpenStorage, key: string): Reado
 export function toggleCollapsedPage(collapsed: ReadonlySet<string>, page: string): ReadonlySet<string> {
   const next = new Set(collapsed);
   if (!next.delete(page)) next.add(page);
+  return next;
+}
+
+/**
+ * Sets the page and every collapsible page nested in it to the opposite of the
+ * page's current state. Other pages keep their choices.
+ */
+export function toggleWithNestedPages(
+  collapsed: ReadonlySet<string>,
+  page: string,
+  collapsiblePages: readonly string[],
+): ReadonlySet<string> {
+  const subtree = [page, ...collapsiblePages.filter((other) => isInPage(other, page))];
+  return setPagesCollapsed(collapsed, subtree, !collapsed.has(page));
+}
+
+/** Collapses or expands the given pages. Returns the same set when no page changes. */
+export function setPagesCollapsed(collapsed: ReadonlySet<string>, pages: readonly string[], collapse: boolean): ReadonlySet<string> {
+  if (pages.every((page) => collapsed.has(page) === collapse)) return collapsed;
+  const next = new Set(collapsed);
+  for (const page of pages) {
+    if (collapse) next.add(page);
+    else next.delete(page);
+  }
   return next;
 }
 

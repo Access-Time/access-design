@@ -26,7 +26,7 @@ export function PagesPanel({
   onSelectPage,
   onFocusScreen,
 }: PagesPanelProps) {
-  const { collapsedPages, toggleScreenList, selectPage } = useScreenLists(screenListsKey, data, onSelectPage);
+  const { collapsedPages, allPages, toggleScreenList, toggleAllPages, selectPage } = useScreenLists(screenListsKey, data, onSelectPage);
   const entries = pageRows(data, collapsedPages);
 
   const pageRow = (row: PageEntry["row"]) => {
@@ -41,7 +41,7 @@ export function PagesPanel({
             aria-expanded={screenList.expanded}
             title={screenList.label}
             style={{ left: screenList.left }}
-            onClick={() => toggleScreenList(page)}
+            onClick={(event) => toggleScreenList(page, event.altKey)}
           >
             <LucideIcon name={screenList.expanded ? "chevron-down" : "chevron-right"} />
           </button>
@@ -78,6 +78,11 @@ export function PagesPanel({
           <LucideIcon name="panel-left" />
         </button>
         <strong>Pages</strong>
+        {allPages && (
+          <button type="button" className="collapse-all" aria-label={allPages.label} title={allPages.label} onClick={toggleAllPages}>
+            <LucideIcon name={allPages.icon} />
+          </button>
+        )}
       </div>
       <nav className="page-list" aria-label="Folder pages">
         {entries.map((entry) => (
