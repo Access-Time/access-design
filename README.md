@@ -1,5 +1,7 @@
 # Access Design
 
+[![npm version](https://img.shields.io/npm/v/@accesstime/access-design)](https://www.npmjs.com/package/@accesstime/access-design) [![npm downloads](https://img.shields.io/npm/dm/@accesstime/access-design)](https://www.npmjs.com/package/@accesstime/access-design) [![CI](https://github.com/Access-Time/access-design/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Access-Time/access-design/actions/workflows/ci.yml) [![Node.js](https://img.shields.io/node/v/@accesstime/access-design)](https://nodejs.org/)
+
 Access Design lets coding agents make quick UI designs in HTML and CSS, a format they already know well. The designs stay in your project, in a `.design/` folder beside the code that they describe.
 
 Use it to try ideas and iterate on the designs of smaller projects without Figma or another design tool:
@@ -20,7 +22,7 @@ Node.js 22 or later.
 
 ## Install and run the release
 
-The npm package includes the built Studio app and the CLI. You do not need to clone this repository or build the source.
+The [npm package](https://www.npmjs.com/package/@accesstime/access-design) includes the built Studio app and the CLI. You do not need to clone this repository or build the source.
 
 ### Install globally
 
