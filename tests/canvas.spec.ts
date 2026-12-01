@@ -284,6 +284,31 @@ test("pans with the wheel and arrow keys, and zooms with Ctrl and the wheel", as
   await expect(zoomLabel(page)).toHaveText("46%");
 });
 
+test("pans and zooms without changing an attribute that design selectors can match", async ({ page }) => {
+  // A design rule such as `[style*="--k:0"] span` makes the browser check the
+  // whole canvas again when an ancestor of the screens changes its style attribute.
+  await page.evaluate(() => {
+    const changed: string[] = [];
+    Reflect.set(window, "__canvasAttributeChanges", changed);
+    const observer = new MutationObserver((records) => {
+      for (const record of records) changed.push(`${(record.target as Element).className}: ${record.attributeName}`);
+    });
+    for (const element of [document.querySelector("main.canvas"), document.querySelector(".canvas-world")]) {
+      observer.observe(element!, { attributes: true });
+    }
+  });
+  const before = await figureBoxes(page);
+  await drag(page, { x: 900, y: 600 }, { x: -60, y: -30 });
+  await page.mouse.wheel(30, 50);
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -10);
+  await page.keyboard.up("Control");
+  await toolbarButton(page, "Zoom in").click();
+  await expect(zoomLabel(page)).not.toHaveText("44%");
+  expect((await figureBoxes(page))["Foundations"]!.x).not.toBeCloseTo(before["Foundations"]!.x, 0);
+  expect(await page.evaluate(() => Reflect.get(window, "__canvasAttributeChanges"))).toEqual([]);
+});
+
 test("internal elements stay targetable through the final frames after pan, zoom, and focus", async ({ page, canvas }) => {
   await drag(page, { x: 900, y: 600 }, { x: -60, y: -30 });
   await toolbarButton(page, "Zoom in").click();

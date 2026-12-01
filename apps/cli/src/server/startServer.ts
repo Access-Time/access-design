@@ -216,12 +216,16 @@ async function sendFile(request: IncomingMessage, response: ServerResponse, root
   const { handle, info } = file;
   try {
     const size = Number(info.size);
-    response.writeHead(200, {
-      "Content-Type": contentTypeFor(file.path),
-      "Content-Length": size,
-      // Design files change while people review them. Never show stale bytes.
-      "Cache-Control": "no-store",
-    });
+    const tag = entityTag(info);
+    // Design files change while people review them. The browser can keep a
+    // copy, such as a font that many screens use, but checks it every time.
+    const caching = { "Cache-Control": "no-cache", ETag: tag };
+    if (matchesEntityTag(request.headers["if-none-match"], tag)) {
+      response.writeHead(304, caching);
+      response.end();
+      return;
+    }
+    response.writeHead(200, { "Content-Type": contentTypeFor(file.path), "Content-Length": size, ...caching });
     if (request.method === "HEAD" || size === 0) {
       response.end();
       return;
@@ -291,6 +295,19 @@ async function openInside(root: string, candidate: string): Promise<{ path: stri
     }
   }
   return undefined;
+}
+
+/** Changes when the file is replaced, resized, or written. */
+function entityTag(info: BigIntStats): string {
+  return `"${info.ino.toString(36)}-${info.size.toString(36)}-${info.mtimeNs.toString(36)}"`;
+}
+
+function matchesEntityTag(header: string | undefined, tag: string): boolean {
+  if (header === undefined) return false;
+  return header.split(",").some((candidate) => {
+    const value = candidate.trim();
+    return value === "*" || value === tag || value === `W/${tag}`;
+  });
 }
 
 function isSameFile(a: BigIntStats, b: BigIntStats): boolean {

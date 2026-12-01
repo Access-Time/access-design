@@ -6,6 +6,7 @@ import type { ArrangementMetadata } from "@access-design/shared/screenMetadata";
 import { arrangeScreens, recordArrangementMetadata } from "./arrangement";
 import { placeScreens } from "./placement";
 import { usePanGesture } from "./usePanGesture";
+import { useWorldTransform } from "./useWorldTransform";
 import {
   fitView,
   initialView,
@@ -78,9 +79,16 @@ export function useCanvas({ screens, viewRequest, panelOpen, onClearFocus }: Can
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  const zoomBy = (factor: number): void => setView((previous) => zoomView(previous, factor, viewportSize()));
-  const panBy = (dx: number, dy: number): void =>
+  const { worldRef, onMove } = useWorldTransform(`translate(${view.x}px, ${view.y}px) scale(${view.zoom})`);
+
+  const zoomBy = (factor: number): void => {
+    onMove();
+    setView((previous) => zoomView(previous, factor, viewportSize()));
+  };
+  const panBy = (dx: number, dy: number): void => {
+    onMove();
     setView((previous) => panView(previous, dx, dy));
+  };
 
   const pan = usePanGesture(onClearFocus, panBy);
 
@@ -103,7 +111,7 @@ export function useCanvas({ screens, viewRequest, panelOpen, onClearFocus }: Can
     canvasRef,
     onKeyDown,
     pan,
-    transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`,
+    worldRef,
     groups,
     arrangementMessages: arrangement.messages,
     reportFrameSize,

@@ -4,6 +4,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { createDesignFolder } from "./support/designFolder.js";
 import { largeDesignFolder, largeScreenHtml, tokensCss } from "./support/largeFolder.js";
+import { canvasTransform } from "./support/canvasView.js";
 import { startStudio } from "./support/studioProcess.js";
 
 /**
@@ -20,9 +21,6 @@ const screenCount = Number(process.env.ACCESS_DESIGN_LARGE_SCREENS ?? "240");
 test.setTimeout(300_000);
 
 const since = (start: number): number => Math.round(performance.now() - start);
-
-const viewTransform = (page: Page): Promise<string> =>
-  page.locator(".canvas-world").evaluate((world: HTMLElement) => world.style.transform);
 
 async function startFrames(page: Page): Promise<void> {
   await page.evaluate(() => {
@@ -74,10 +72,10 @@ test(`follows changes in a folder of ${screenCount} screens and records timings`
     let start = performance.now();
     await page.goto(studio.url);
     await expect(page.locator("[data-ad-screen]")).toHaveCount(screenCount, { timeout: 120_000 });
-    await expect.poll(() => viewTransform(page)).not.toBe("translate(0px, 0px) scale(1)");
+    await expect.poll(() => canvasTransform(page)).not.toBe("translate(0px, 0px) scale(1)");
     await page.evaluate(() => document.fonts.ready);
     const openMs = since(start);
-    const view = await viewTransform(page);
+    const view = await canvasTransform(page);
 
     const counts = await page.evaluate(() => {
       const canvas = document.querySelector("main.canvas")!.getBoundingClientRect();
@@ -147,7 +145,7 @@ test(`follows changes in a folder of ${screenCount} screens and records timings`
     const removeScreenMs = since(start);
 
     // Live updates kept the view.
-    expect(await viewTransform(page)).toBe(view);
+    expect(await canvasTransform(page)).toBe(view);
 
     // Pan by dragging the background, then zoom with the wheel.
     const canvasBox = (await page.locator("main.canvas").boundingBox())!;
@@ -160,7 +158,7 @@ test(`follows changes in a folder of ${screenCount} screens and records timings`
     await page.mouse.up();
     const dragMs = since(start);
     const drag = await stopFrames(page);
-    expect(await viewTransform(page)).not.toBe(view);
+    expect(await canvasTransform(page)).not.toBe(view);
 
     await startFrames(page);
     start = performance.now();

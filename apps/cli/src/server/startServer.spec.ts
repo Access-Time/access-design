@@ -129,7 +129,7 @@ test("serves design files at the root, preserves bytes, and rejects escaping lin
 
   const response = await fetch(`${server.url}asset.bin`);
   expect(response.status).toBe(200);
-  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(response.headers.get("cache-control")).toBe("no-cache");
   expect(Buffer.from(await response.arrayBuffer())).toEqual(bytes);
   const dotted = await fetch(`${server.url}..x.bin`);
   expect(dotted.status).toBe(200);
@@ -142,6 +142,32 @@ test("serves design files at the root, preserves bytes, and rejects escaping lin
   for (const file of ["escape.bin", "%2e%2e%2f", "%2e%2e%2foutside.bin", absolute, "%ZZ", "%00", "folder", "missing.bin"]) {
     expect((await fetch(`${server.url}${file}`)).status, file).toBe(404);
   }
+});
+
+test("lets the browser keep a design file and checks with the server before it uses the kept copy", async ({ onTestFinished }) => {
+  const { designDir } = await folder(onTestFinished, "access-design-etag-");
+  const file = path.join(designDir, "font.woff2");
+  await writeFile(file, "first");
+  const server = await startServer({ designDir, template, port: 0 });
+  onTestFinished(() => server.close());
+
+  const first = await fetch(`${server.url}font.woff2`);
+  const tag = first.headers.get("etag");
+  expect(tag).toMatch(/^"[^"]+"$/);
+  const unchanged = await fetch(`${server.url}font.woff2`, { headers: { "If-None-Match": tag! } });
+  expect(unchanged.status).toBe(304);
+  expect(unchanged.headers.get("etag")).toBe(tag);
+  expect(unchanged.headers.get("cache-control")).toBe("no-cache");
+  expect(await unchanged.text()).toBe("");
+  expect((await fetch(`${server.url}font.woff2`, { headers: { "If-None-Match": `"other", ${tag!}` } })).status).toBe(304);
+  expect((await fetch(`${server.url}font.woff2`, { headers: { "If-None-Match": "*" } })).status).toBe(304);
+  expect((await fetch(`${server.url}font.woff2`, { headers: { "If-None-Match": `W/${tag!}` } })).status).toBe(304);
+
+  await writeFile(file, "second version");
+  const changed = await fetch(`${server.url}font.woff2`, { headers: { "If-None-Match": tag! } });
+  expect(changed.status).toBe(200);
+  expect(changed.headers.get("etag")).not.toBe(tag);
+  expect(await changed.text()).toBe("second version");
 });
 
 test("never sends a file outside the design folder when a folder on its path becomes a link, and opens a replaced file again", async ({ onTestFinished }) => {

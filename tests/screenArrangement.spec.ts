@@ -4,6 +4,7 @@ import { expect, test as base, type Page } from "@playwright/test";
 import { createDesignFolder, snapshotTree, type DesignFiles, type DisposableDesignFolder } from "./support/designFolder.js";
 import { heightTag, screenDiagnostics, screenFigure, screenHtml, widthTag } from "./support/screenSources.js";
 import { startStaticServer } from "./support/staticServer.js";
+import { canvasTransform } from "./support/canvasView.js";
 import { runCli, startStudio, type RunningStudio } from "./support/studioProcess.js";
 
 /**
@@ -101,9 +102,6 @@ test("arranges a page's screens by row and column from head metadata, and writes
   expect(await snapshotTree(design.folder.designDir)).toEqual(before);
 });
 
-const viewTransform = (page: Page): Promise<string> =>
-  page.locator(".canvas-world").evaluate((world: HTMLElement) => world.style.transform);
-
 type Box = { x: number; y: number; width: number; height: number };
 
 /** On-page boxes of every frame and of every frame's diagnostics list. */
@@ -145,7 +143,7 @@ test("follows saved metadata and size edits, shows arrangement errors, and recov
   const design = await openDesign(flowFiles);
   const positions = () => framePositions(page, flowNames);
   expect(await positions()).toEqual(flowPositions);
-  const view = await viewTransform(page);
+  const view = await canvasTransform(page);
 
   // Below moves up beside Top. Column 1 stays 300 wide (Automatic).
   await design.write("screens/flow/d-below.html", sizedScreen("Below", 200, 100, [rowTag("-1"), columnTag("1")]));
@@ -155,7 +153,7 @@ test("follows saved metadata and size edits, shows arrangement errors, and recov
   await design.write("screens/flow/c-top.html", sizedScreen("Top", 300, 600, [rowTag("-1")]));
   const arranged = { Automatic: [430, 793], Explicit: [40, 793], Top: [40, 70], Below: [430, 70] };
   await expect.poll(positions).toEqual(arranged);
-  expect(await viewTransform(page)).toBe(view);
+  expect(await canvasTransform(page)).toBe(view);
 
   // An invalid column: the new content shows, and Explicit takes the next free row 0 column after Automatic.
   await design.write("screens/flow/b-explicit.html", sizedScreen("Explicit", 300, 400, [columnTag("1.5")], "<h1>Version two</h1>"));
@@ -185,7 +183,7 @@ test("follows saved metadata and size edits, shows arrangement errors, and recov
   await expect(screenDiagnostics(page, "Automatic")).toHaveCount(0);
   await expect(screenDiagnostics(page, "Below")).toHaveCount(0);
   await expect.poll(positions).toEqual(arranged);
-  expect(await viewTransform(page)).toBe(view);
+  expect(await canvasTransform(page)).toBe(view);
 });
 
 test("keeps frame diagnostics inside the frame, clear of the next row", async ({ page, openDesign }) => {

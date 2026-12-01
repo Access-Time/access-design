@@ -4,6 +4,7 @@ import path from "node:path";
 import { expect, test as base, type Locator, type Page, type Request } from "@playwright/test";
 import { createDesignFolder, snapshotTree, type DesignFiles, type DisposableDesignFolder } from "./support/designFolder.js";
 import { heightTag, screenDiagnostics, screenElement, screenFigure, screenHtml, widthTag } from "./support/screenSources.js";
+import { canvasTransform } from "./support/canvasView.js";
 import { startCli, startStudio, type RunningStudio } from "./support/studioProcess.js";
 
 /**
@@ -90,9 +91,6 @@ const zoomLabel = (page: Page): Locator =>
 
 const navigationButton = (page: Page, name: string): Locator => navigation(page).getByRole("button", { name, exact: true });
 
-const viewTransform = (page: Page): Promise<string> =>
-  page.locator(".canvas-world").evaluate((world: HTMLElement) => world.style.transform);
-
 /**
  * Counts the requests that the page has started and that have not ended.
  * The change stream stays open, so it is not counted.
@@ -109,10 +107,10 @@ function countOpenRequests(page: Page): () => number {
 
 /** Pans with the wheel. Unlike a press on the canvas, the wheel keeps the focused screen. */
 async function panBy(page: Page, dx: number, dy: number): Promise<void> {
-  const before = await viewTransform(page);
+  const before = await canvasTransform(page);
   await page.mouse.move(1100, 400);
   await page.mouse.wheel(-dx, -dy);
-  await expect.poll(() => viewTransform(page)).not.toBe(before);
+  await expect.poll(() => canvasTransform(page)).not.toBe(before);
 }
 
 async function figureBox(page: Page, name: string): Promise<{ x: number; y: number; width: number; height: number }> {
@@ -302,7 +300,7 @@ test("keeps the view and a surviving focus, clears a removed focus, and leaves a
   await expect(screenFigure(page, "Reserve a desk")).toHaveAttribute("aria-current", "true");
   await expect(page).toHaveURL(/#page=booking&screen=screens\/booking\/reserve\.html$/);
   await panBy(page, -30, 20);
-  const view = await viewTransform(page);
+  const view = await canvasTransform(page);
 
   // An edit keeps the focused screen and the view.
   await design.write("screens/booking/reserve.html", mobileScreen("Reserve a desk", "<h1>Edited</h1>"));
@@ -312,20 +310,20 @@ test("keeps the view and a surviving focus, clears a removed focus, and leaves a
   await expect(screenFigure(page, "Choose a space")).toHaveCount(0);
   await expect(screenFigure(page, "Reserve a desk")).toHaveAttribute("aria-current", "true");
   await expect(navigationButton(page, "Reserve a desk")).toHaveAttribute("aria-current", "true");
-  expect(await viewTransform(page)).toBe(view);
+  expect(await canvasTransform(page)).toBe(view);
 
   // A removed focused screen loses focus. The view stays, and the chosen page stays while its folder exists.
   await design.remove("screens/booking/reserve.html");
   await expect(page.getByRole("status")).toContainText("No screens on this page.");
   await expect(navigationButton(page, "Booking, 0 screens")).toHaveAttribute("aria-current", "page");
   await expect(page).toHaveURL(/#page=booking$/);
-  expect(await viewTransform(page)).toBe(view);
+  expect(await canvasTransform(page)).toBe(view);
   // The focus does not come back with a screen at the same path.
   await design.write("screens/booking/reserve.html", mobileScreen("Reserve a desk"));
   await expect(screenFigure(page, "Reserve a desk")).toBeVisible();
   await expect(screenFigure(page, "Reserve a desk")).not.toHaveAttribute("aria-current", "true");
   await expect(navigation(page).locator('[aria-current="true"]')).toHaveCount(0);
-  expect(await viewTransform(page)).toBe(view);
+  expect(await canvasTransform(page)).toBe(view);
 
   // A removed chosen page selects the first remaining page and fits.
   await design.remove("screens/booking");
@@ -333,10 +331,10 @@ test("keeps the view and a surviving focus, clears a removed focus, and leaves a
   await expect(page).toHaveURL(/#page=library$/);
   await expect(page.locator("[data-ad-screen]")).toHaveCount(1);
   await expect(screenFigure(page, "Foundations")).toBeVisible();
-  await expect.poll(() => viewTransform(page)).not.toBe(view);
-  const fitted = await viewTransform(page);
+  await expect.poll(() => canvasTransform(page)).not.toBe(view);
+  const fitted = await canvasTransform(page);
   await page.getByRole("toolbar", { name: "Canvas zoom controls" }).getByRole("button", { name: "Fit", exact: true }).click();
-  expect(await viewTransform(page)).toBe(fitted);
+  expect(await canvasTransform(page)).toBe(fitted);
 });
 
 test("never changes the design folder while it follows changes", async ({ page, openDesign }) => {
@@ -512,15 +510,15 @@ test("follows screens added and edited in the folder that a screens link names",
 test("fits the first screen that appears in an empty folder", async ({ page, openDesign }) => {
   const design = await openDesign({}, ["screens"]);
   await expect(page.getByRole("status")).toContainText("No HTML screens found.");
-  const initial = await viewTransform(page);
+  const initial = await canvasTransform(page);
 
   await design.write("screens/first.html", mobileScreen("First"));
 
   await expect(screenFigure(page, "First")).toBeVisible();
-  await expect.poll(() => viewTransform(page)).not.toBe(initial);
-  const fitted = await viewTransform(page);
+  await expect.poll(() => canvasTransform(page)).not.toBe(initial);
+  const fitted = await canvasTransform(page);
   await page.getByRole("toolbar", { name: "Canvas zoom controls" }).getByRole("button", { name: "Fit", exact: true }).click();
-  expect(await viewTransform(page)).toBe(fitted);
+  expect(await canvasTransform(page)).toBe(fitted);
 });
 
 test("releases screen stylesheets after reloads, filtering, and removal", async ({ page, openDesign }) => {

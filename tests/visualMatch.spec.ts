@@ -205,6 +205,9 @@ async function expectChromeToMatch(pair: Pair, state: string): Promise<void> {
 }
 
 async function expectPixelsToMatch(pair: Pair, state: string): Promise<void> {
+  // While a pan or zoom gesture lasts, Studio puts the canvas on its own layer,
+  // and on Linux, text near it loses subpixel anti-aliasing. Compare the view after the gesture ends.
+  await expect(pair.studio.locator(".canvas-world")).toHaveCSS("will-change", "auto");
   await settle(pair.reference, pair.studio);
   const [reference, studio] = await Promise.all([pair.reference.screenshot(), pair.studio.screenshot()]);
   const diff = await diffScreenshots(pair.studio, reference, studio, pixelThreshold);
