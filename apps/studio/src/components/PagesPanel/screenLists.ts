@@ -39,6 +39,14 @@ export function toggleCollapsedPage(collapsed: ReadonlySet<string>, page: string
   return next;
 }
 
+/** A selected page shows its screens. Returns the same set when the page is already expanded. */
+export function expandPage(collapsed: ReadonlySet<string>, page: string): ReadonlySet<string> {
+  if (!collapsed.has(page)) return collapsed;
+  const next = new Set(collapsed);
+  next.delete(page);
+  return next;
+}
+
 /**
  * Stores the collapsed pages that still exist. Returns `false` when the
  * storage is unavailable; the choices then last only for this visit.

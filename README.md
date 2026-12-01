@@ -143,7 +143,7 @@ A command name counts only as the first argument. To serve a design folder named
 - Use **−** and **+**, or Ctrl/Cmd and scroll, to zoom. **Fit** shows all visible screens.
 - Press Escape to clear the focused screen. This works wherever keyboard focus is in Studio, including the Pages panel.
 - Opening or closing the Pages panel does not move the view.
-- Click the arrow at the left of a page row to collapse or expand the screen rows of that page. Click the rest of the row to show the page. Its nested pages stay listed. Collapsing a list does not change the shown page, the focused screen, or the view. This browser remembers each collapsed list for each design folder.
+- Click the arrow at the left of a page row to collapse or expand the screen rows of that page. Its nested pages stay listed. The arrow does not change the shown page, the focused screen, or the view. Click the rest of the row to show the page; this also expands its screen list. This browser remembers each collapsed list for each design folder.
 - Clicks, links, and forms inside screens do nothing, so a drag never changes a screen.
 
 ![A focused mobile screen at 78% zoom. Its row in the Pages panel and its frame are highlighted, and its label shows "Sign in · Mobile" and "390 × 844".](media/canvas-focus.webp)

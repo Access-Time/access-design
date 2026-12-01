@@ -197,6 +197,23 @@ test("collapses a page's screen list without changing the view, and keeps the ch
   await expect(pageRow(page, "Reserve a desk")).toBeVisible();
 });
 
+test("selecting a collapsed page expands its screen list and keeps it expanded after a reload", async ({ page }) => {
+  await pageRow(page, "Screens in Library").click();
+  await expect(pageRow(page, "Foundations")).toHaveCount(0);
+  await expect(pageRow(page, "Booking, 3 screens")).toHaveAttribute("aria-current", "page");
+
+  await pageRow(page, "Library, 1 screen").click();
+  await expect(pageRow(page, "Library, 1 screen")).toHaveAttribute("aria-current", "page");
+  await expect(pageRow(page, "Screens in Library")).toHaveAttribute("aria-expanded", "true");
+  await expect(pageRow(page, "Foundations")).toBeVisible();
+  // Selecting the shown page again does not collapse it.
+  await pageRow(page, "Library, 1 screen").click();
+  await expect(pageRow(page, "Screens in Library")).toHaveAttribute("aria-expanded", "true");
+
+  await page.reload();
+  await expect(pageRow(page, "Screens in Library")).toHaveAttribute("aria-expanded", "true");
+});
+
 test("keeps screen lists usable for the visit when browser storage is blocked", async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, "localStorage", { get: () => { throw new DOMException("Blocked", "SecurityError"); } });

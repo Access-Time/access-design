@@ -26,7 +26,7 @@ export function PagesPanel({
   onSelectPage,
   onFocusScreen,
 }: PagesPanelProps) {
-  const { collapsedPages, toggleScreenList } = useScreenLists(screenListsKey, data);
+  const { collapsedPages, toggleScreenList, selectPage } = useScreenLists(screenListsKey, data, onSelectPage);
   const entries = pageRows(data, collapsedPages);
 
   const pageRow = (row: PageEntry["row"]) => {
@@ -53,7 +53,7 @@ export function PagesPanel({
           aria-current={selectedPage === page ? "page" : undefined}
           title={title}
           style={{ paddingLeft }}
-          onClick={() => onSelectPage(page)}
+          onClick={() => selectPage(page)}
         >
           <span className="tree-slot" />
           <span className="folder-icon">
