@@ -2,7 +2,7 @@ import { canvasKey, canvasWheel } from "./canvasEvents";
 import { updateFrameSizes, collectFrameBounds, createViewRequests } from "./canvasModel";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { resolveFrameSize, type FrameSize } from "../ScreenFrame";
-import { placeScreens } from "./placement";
+import { placeScreens, singleRowCells } from "./placement";
 import { usePanGesture } from "./usePanGesture";
 import {
   fitView,
@@ -27,11 +27,17 @@ export function useCanvas({ screens, viewRequest, panelOpen, onClearFocus }: Can
     setSizes((previous) => updateFrameSizes(previous, path, size));
   }, []);
 
-  // A frame that has not reported yet is placed at the width of a screen with no known size.
-  const groups = useMemo(
-    () => placeScreens(screens, (screen) => sizes.get(screen.path)?.width ?? resolveFrameSize().width),
-    [screens, sizes],
-  );
+  // A frame that has not reported yet is placed at the size of a screen with no known size.
+  const groups = useMemo(() => {
+    const cells = singleRowCells(screens);
+    return placeScreens(
+      screens.map((screen) => ({
+        screen,
+        ...(sizes.get(screen.path) ?? resolveFrameSize()),
+        cell: cells.get(screen.path) ?? { row: 0, column: 0 },
+      })),
+    );
+  }, [screens, sizes]);
 
   /** Bounds of every shown screen, or `undefined` while any shown screen has no final size. */
   const frameBounds = useMemo(() => collectFrameBounds(groups, sizes), [groups, sizes]);

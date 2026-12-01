@@ -14,7 +14,7 @@ test("records final sizes, preserves identity for repeats, and withdraws unmount
 });
 
 test("waits for every final size before producing bounds", () => {
-  const groups = placeScreens([screen], () => 300);
+  const groups = placeScreens([{ screen, width: 300, height: 400, cell: { row: 0, column: 0 } }]);
   expect(collectFrameBounds(groups, new Map())).toBeUndefined();
   expect(collectFrameBounds([], new Map())?.size).toBe(0);
   expect(collectFrameBounds(groups, new Map([[screen.path, { width: 300, height: 400 }]]))?.get(screen.path)).toEqual({ x: 40, y: 70, width: 300, height: 400 });
