@@ -10,7 +10,7 @@ Use it to try ideas and iterate on the designs of smaller projects without Figma
 
 The package contains Studio (the read-only review app), a `validate` command that finds authoring errors, a `build` command that writes Studio into a static entry document for static hosting, and an agent skill that teaches Codex and Claude Code the folder format. Studio and `validate` never change your files. `build` writes only `.design/index.html`.
 
-![Access Design Studio. The Pages panel lists each page folder and its screens. The canvas shows every screen of the design folder at its own size.](media/canvas-all-pages.webp)
+![Access Design Studio. The Pages panel lists each page folder and its screens. The canvas shows the screen of the first page, Library, at its own size.](media/canvas-all-pages.webp)
 
 *The skill's example folder in Studio. Each folder below `screens/` is a page, and each HTML file is a screen.*
 
@@ -148,7 +148,7 @@ A command name counts only as the first argument. To serve a design folder named
 - Click the arrow at the left of a page row to collapse or expand the screen rows of that page. Its nested pages stay listed. The arrow does not change the shown page, the focused screen, or the view. Click the rest of the row to show the page; this also expands its screen list. This browser remembers each collapsed list for each design folder.
 - Clicks, links, and forms inside screens do nothing, so a drag never changes a screen.
 
-![A focused mobile screen at 78% zoom. Its row in the Pages panel and its frame are highlighted, and its label shows "Sign in · Mobile" and "390 × 844".](media/canvas-focus.webp)
+![A focused mobile screen at 78% zoom, below the edge of the desktop screen. Its row in the Pages panel and its frame are highlighted, and its label shows "Sign in · Mobile" and "390 × 844".](media/canvas-focus.webp)
 
 ## Share a static canvas
 
@@ -201,9 +201,9 @@ The build replaces an `index.html` that an earlier build wrote. If `.design/inde
 - References to stylesheets, fonts, and images are relative to the file that contains them, and must stay inside the design folder.
 - Studio groups screens by page and sorts them by path. Each page arranges its screens in rows and columns; see [Screen arrangement](#screen-arrangement). You cannot drag screens to new positions.
 
-The skill example `skills/access-design/example/.design/` is a complete small folder. Here is its **Sign in** page in Studio. The page includes its nested page **Reset password**, and each screen keeps its own size:
+The skill example `skills/access-design/example/.design/` is a complete small folder. Here is its **Sign in** page in Studio. The page includes its nested page **Reset password**, and each screen keeps its own size. The mobile screen declares row 1, so it appears below the desktop screen:
 
-![The Sign in page chosen in the Pages panel. The canvas shows "Sign in · Desktop" at 1440 × 900, "Sign in · Mobile" at 390 × 844, and "Reset password · Mobile" from the nested page.](media/canvas-page.webp)
+![The Sign in page chosen in the Pages panel. The canvas shows "Sign in · Desktop" at 1440 × 900, with "Sign in · Mobile" at 390 × 844 below it, and "Reset password · Mobile" from the nested page to the right.](media/canvas-page.webp)
 
 ### Screen arrangement
 
@@ -235,7 +235,7 @@ Screen arrangement is the organization of a page's screens into rows and columns
 
 A screen with any of these errors ignores both its row and its column. Studio still shows the screen, in row 0 at an automatic column. In a conflict, every involved screen falls back this way, so no screen keeps the cell.
 
-In the skill example, `screens/sign-in/mobile.html` declares only `access-design-column` with the value `1`. Row 0 is the default, so the mobile screen reserves row 0, column 1. `desktop.html` has no arrangement metadata, so it takes the first free column, 0, and appears left of the mobile screen.
+In the skill example, `screens/sign-in/mobile.html` declares only `access-design-row` with the value `1`. Its column is automatic, so it takes column 0 of row 1. `desktop.html` has no arrangement metadata, so it stays in row 0, column 0, and the mobile screen appears below it. The nested page **Reset password** keeps its own grid to the right.
 
 ## Develop from source
 

@@ -7,7 +7,7 @@ description: Use when creating, editing, or reviewing HTML/CSS design screens in
 
 A design folder (usually `.design/`) holds screens as ordinary HTML and CSS files. The `access-design` command validates the folder and serves Studio, a read-only browser app that shows the screens on a canvas. It can also write Studio into a static entry document for static hosting. You change designs only by editing files. Studio from `run` follows each saved file.
 
-This skill ships in the `@accesstime/access-design` package. It follows screen sizing contract version 1 and validation contract version 1.
+This skill ships in the `@accesstime/access-design` package. It follows screen sizing contract version 1 and validation contract version 2.
 
 ## Commands
 
@@ -69,8 +69,8 @@ npx --no access-design build .design          # write .design/index.html for sta
   <title>Sign in · Mobile</title>
   <meta name="access-design-width" content="390">
   <meta name="access-design-height" content="844">
-  <!-- Column 1 puts this screen right of desktop.html, which takes automatic column 0. -->
-  <meta name="access-design-column" content="1">
+  <!-- Row 1 puts this screen below desktop.html, which stays in the default row 0. -->
+  <meta name="access-design-row" content="1">
   <link rel="stylesheet" href="../../shared/theme.css">
   <style>
     .mobile { display: grid; gap: 28px; padding: 56px 24px; }
@@ -129,12 +129,12 @@ Studio arranges the screens of each page in a grid of rows and columns. Lower ro
 `example/.design/screens/sign-in/mobile.html`:
 
 ```html
-  <!-- Column 1 puts this screen right of desktop.html, which takes automatic column 0. -->
-  <meta name="access-design-column" content="1">
+  <!-- Row 1 puts this screen below desktop.html, which stays in the default row 0. -->
+  <meta name="access-design-row" content="1">
 ```
 
 ```html
-<meta name="access-design-row" content="-1">
+<meta name="access-design-column" content="-1">
 ```
 
 - The value is a signed whole number: `0`, `2`, `-1`. Leading zeros are accepted (`01` is 1). `+1`, `1.5`, `1px`, `1e2`, and empty or missing content are errors.
