@@ -115,12 +115,15 @@ test("a location opened before there is data shows with the first data, and an u
   expect(unknown).not.toBe(loaded);
 });
 
-test("page and screen choices add a history entry; other transitions replace it", () => {
+test("page and screen choices and a cleared focus add a history entry; other transitions replace it", () => {
   const page = studioReducer(loaded, { type: "selectPage", page: "booking/mobile" });
   expect(page.historyEntry).toBe("push");
   const focused = studioReducer(page, { type: "focusScreen", screen });
   expect(focused.historyEntry).toBe("push");
-  expect(studioReducer(focused, { type: "clearFocus" }).historyEntry).toBe("replace");
+  expect(studioReducer(focused, { type: "clearFocus" }).historyEntry).toBe("push");
+  const failed = studioReducer(focused, { type: "dataLoaded", data: { pages: [], screens: [] }, readError: "denied" });
+  expect(failed).toBe(focused);
+  expect(studioReducer(initialStudioState, { type: "dataLoaded", data, readError: "denied" }).historyEntry).toBe("replace");
   expect(studioReducer(focused, { type: "openLocation", location: { page: "booking", screen: null } }).historyEntry).toBe("replace");
   expect(studioReducer(focused, { type: "dataLoaded", data: { pages: [{ path: "booking" }], screens: [] } }).historyEntry).toBe("replace");
   expect(loaded.historyEntry).toBe("replace");

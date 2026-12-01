@@ -27,7 +27,8 @@ export interface StudioState {
   viewRequest: ViewRequest;
   /**
    * How the URL change for the latest transition enters browser history. Page
-   * and screen choices add an entry; every other transition replaces the current one.
+   * and screen choices, and clearing the focus, add an entry; every other
+   * transition replaces the current one.
    */
   historyEntry: "push" | "replace";
   /** A location opened before there was data. The first data shows it. */
@@ -61,7 +62,7 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
     case "focusScreen":
       return { ...showScreen(state, action.screen, state.selectedPage), historyEntry: "push" };
     case "clearFocus":
-      return state.focusedScreen === null ? state : { ...state, focusedScreen: null, historyEntry: "replace" };
+      return state.focusedScreen === null ? state : { ...state, focusedScreen: null, historyEntry: "push" };
     case "openLocation":
       return openLocation(state, action.location);
   }

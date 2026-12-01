@@ -217,7 +217,7 @@ test("shares the shown page and focused screen through the URL, with Back, Forwa
   await expect(screenFigure(shared, "Foundations")).toBeInViewport({ ratio: 0.99 });
   await shared.close();
 
-  // Page and screen choices are history entries. A cleared focus replaces the current one.
+  // Page and screen choices, and a cleared focus, are history entries.
   await page.goBack();
   await expect(page).toHaveURL(/#page=library$/);
   await expect(page.locator('figure[aria-current="true"]')).toHaveCount(0);
@@ -228,9 +228,11 @@ test("shares the shown page and focused screen through the URL, with Back, Forwa
   await expect(screenFigure(page, "Foundations")).toHaveAttribute("aria-current", "true");
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/#page=library$/);
+  await expect(page.locator('figure[aria-current="true"]')).toHaveCount(0);
+  // Back after Escape focuses the screen again, so no Back step is lost.
   await page.goBack();
-  await expect(pageRow(page, "Library, 1 screen")).toHaveAttribute("aria-current", "page");
-  await expect(page).toHaveURL(/#page=library$/);
+  await expect(page).toHaveURL(/#page=library&screen=screens\/library\/foundations\.html$/);
+  await expect(screenFigure(page, "Foundations")).toHaveAttribute("aria-current", "true");
 
   // An edited link shows what it names. A link that names nothing known shows the first page.
   await page.evaluate(() => (window.location.hash = "#page=&screen=screens/about.html"));
