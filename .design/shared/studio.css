@@ -115,19 +115,13 @@ body {
 .row.active .icon, .row.selected .icon { color: currentColor; }
 .row-name { overflow: hidden; text-overflow: ellipsis; }
 .count { margin-left: auto; font-size: 10px; color: var(--muted); }
-/* A page with screens of its own has an arrow that collapses or expands its screen rows. */
-.page-row { display: flex; align-items: center; gap: 2px; }
-.page-row .folder-row { flex: 1; }
-.list-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  color: #a0a9b8;
-}
+/*
+  Each row starts with a slot for the tree arrow, so names line up. A page with
+  screens of its own shows an arrow there that collapses or expands its screen rows.
+*/
+.tree-slot { display: inline-flex; width: 14px; flex-shrink: 0; }
+.row .tree-slot .icon { width: 14px; height: 14px; }
+.row.active .tree-slot .icon { color: currentColor; }
 
 /* Zoom toolbar */
 .toolbar {

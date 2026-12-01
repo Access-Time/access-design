@@ -15,6 +15,7 @@ export function pageRows(data: DesignFolderData, collapsedPages: ReadonlySet<str
     const count = data.screens.filter((screen) => isInPage(screen.page, page)).length;
     const ownScreens = data.screens.filter((screen) => screen.page === page);
     const expanded = !collapsedPages.has(page);
+    const paddingLeft = 8 + depth * 12;
     return {
       row: {
         label,
@@ -22,9 +23,12 @@ export function pageRows(data: DesignFolderData, collapsedPages: ReadonlySet<str
         count,
         ariaLabel: `${label}, ${count} ${count === 1 ? "screen" : "screens"}`,
         title: [screensFolder, page].filter(Boolean).join("/"),
-        paddingLeft: 8 + depth * 12,
-        /** The control for the page's own screen list, or `undefined` when the page has no screens of its own. */
-        screenList: ownScreens.length > 0 ? { expanded, label: `Screens in ${label}` } : undefined,
+        paddingLeft,
+        /**
+         * The arrow for the page's own screen list, or `undefined` when the page has no screens of its own.
+         * `left` centres the 24px `.screen-list-toggle` on the 14px `.tree-slot` that starts the row (see styles.css).
+         */
+        screenList: ownScreens.length > 0 ? { expanded, label: `Screens in ${label}`, left: paddingLeft - 5 } : undefined,
       },
       screens: expanded
         ? ownScreens.map((screen) => ({

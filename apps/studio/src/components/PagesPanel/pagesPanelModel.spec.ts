@@ -23,9 +23,10 @@ test("a collapsed page keeps its row and count, hides only its own screens, and 
   expect(rows.map((entry) => entry.row.label)).toEqual(["Booking", "Mobile", "Drafts"]);
   expect(rows[0]).toMatchObject({ row: { count: 2, screenList: { expanded: false, label: "Screens in Booking" } }, screens: [] });
   expect(rows[1]).toMatchObject({ row: { screenList: { expanded: true, label: "Screens in Mobile" } }, screens: [{ name: "B" }] });
+  expect(rows.slice(0, 2).map((entry) => entry.row.screenList?.left)).toEqual([3, 15]);
   // A page with no screens of its own has no list to collapse.
   expect(rows[2]?.row.screenList).toBeUndefined();
-  expect(pageRows(data, new Set())[0]?.row.screenList).toEqual({ expanded: true, label: "Screens in Booking" });
+  expect(pageRows(data, new Set())[0]?.row.screenList).toEqual({ expanded: true, label: "Screens in Booking", left: 3 });
   // A page added after the choices were saved has no choice, so it starts expanded.
   const added = { ...data, pages: [...data.pages, { path: "checkout" }], screens: [...screens, { path: "screens/checkout/pay.html", page: "checkout", name: "Pay" }] };
   expect(pageRows(added, new Set(["booking", "drafts"])).at(-1)).toMatchObject({ row: { label: "Checkout", screenList: { expanded: true } }, screens: [{ name: "Pay" }] });

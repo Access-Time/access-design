@@ -33,6 +33,19 @@ export function PagesPanel({
     const { label, page, count, ariaLabel, title, paddingLeft, screenList } = row;
     return (
       <div className="page-row">
+        {screenList && (
+          <button
+            type="button"
+            className="screen-list-toggle"
+            aria-label={screenList.label}
+            aria-expanded={screenList.expanded}
+            title={screenList.label}
+            style={{ left: screenList.left }}
+            onClick={() => toggleScreenList(page)}
+          >
+            <LucideIcon name={screenList.expanded ? "chevron-down" : "chevron-right"} />
+          </button>
+        )}
         <button
           type="button"
           className="folder-row"
@@ -42,24 +55,13 @@ export function PagesPanel({
           style={{ paddingLeft }}
           onClick={() => onSelectPage(page)}
         >
+          <span className="tree-slot" />
           <span className="folder-icon">
             <LucideIcon name="folder" />
           </span>
           <span className="row-name">{label}</span>
           <span className="count">{count}</span>
         </button>
-        {screenList && (
-          <button
-            type="button"
-            className="screen-list-toggle"
-            aria-label={screenList.label}
-            aria-expanded={screenList.expanded}
-            title={screenList.label}
-            onClick={() => toggleScreenList(page)}
-          >
-            <LucideIcon name={screenList.expanded ? "chevron-down" : "chevron-right"} />
-          </button>
-        )}
       </div>
     );
   };
@@ -91,6 +93,7 @@ export function PagesPanel({
                 style={{ paddingLeft }}
                 onClick={() => onFocusScreen(screen)}
               >
+                <span className="tree-slot" />
                 <span className="folder-icon">
                   <LucideIcon name="file-text" />
                 </span>

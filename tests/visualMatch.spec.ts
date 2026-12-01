@@ -25,8 +25,8 @@ import {
  *
  * Studio has no All pages row and opens on its first page, Booking. The
  * prototype opens on Booking from its URL, and its All pages row is hidden.
- * The prototype has no screen list arrows, so Studio's are hidden. Each page
- * row then fills its line, as in the prototype.
+ * The prototype has no screen list arrows, so Studio's arrows and the slots
+ * that keep room for them are hidden. The rows then match the prototype.
  */
 base.use({ viewport: { width: 1358, height: 1318 }, deviceScaleFactor: 2 });
 
@@ -74,8 +74,8 @@ const referenceAllPagesRow = '.folder-row[data-category="all"]';
 /** Prototype page rows that Studio also has. */
 const referencePageRows = `.folder-row:not(${referenceAllPagesRow})`;
 
-/** Studio's screen list arrows. The prototype has no such control. */
-const studioScreenListToggles = ".screen-list-toggle";
+/** Studio's screen list arrows and their slots. The prototype has no such control. */
+const studioScreenListToggles = ".screen-list-toggle, .tree-slot";
 
 /** Opens the prototype on `page` and hides its All pages row. The style survives navigation re-renders. */
 async function openReference(reference: Page, page: string): Promise<void> {

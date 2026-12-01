@@ -96,25 +96,25 @@ async function placements(page: Page): Promise<{ name: string; x: number; y: num
 test("discovers every HTML screen and lists folders as pages in path order", async ({ page, folder }) => {
   await expect(pagesNavigation(page)).toMatchAriaSnapshot(`
     - navigation "Folder pages":
-      - button "Booking, 3 screens"
       - button "Screens in Booking" [expanded]
+      - button "Booking, 3 screens"
       - button "Choose a space"
       - button "Reserve a desk"
-      - button "Mobile, 1 screen"
       - button "Screens in Mobile" [expanded]
+      - button "Mobile, 1 screen"
       - button "A start"
-      - button "Booking flow, 1 screen"
       - button "Screens in Booking flow" [expanded]
+      - button "Booking flow, 1 screen"
       - button "Flow overview"
-      - button "Confirmation, 1 screen"
       - button "Screens in Confirmation" [expanded]
+      - button "Confirmation, 1 screen"
       - button "You're booked"
       - button "Drafts, 0 screens"
-      - button "Library, 1 screen"
       - button "Screens in Library" [expanded]
+      - button "Library, 1 screen"
       - button "Foundations"
-      - button "Uncategorized, 2 screens"
       - button "Screens in Uncategorized" [expanded]
+      - button "Uncategorized, 2 screens"
       - button "About"
       - button "Standalone notes"
   `);
@@ -124,6 +124,13 @@ test("discovers every HTML screen and lists folders as pages in path order", asy
   // Normalized relative paths identify screens.
   await expect(pageRow(page, "Choose a space")).toHaveAttribute("title", "screens/booking/choose.html");
   await expect(pageRow(page, "A start")).toHaveAttribute("title", "screens/booking/mobile/a-start.html");
+
+  // The arrow comes before the folder icon, and names line up with or without an arrow.
+  const box = async (name: string) => (await pagesNavigation(page).getByText(name, { exact: true }).boundingBox())!;
+  const arrow = (await pageRow(page, "Screens in Booking").boundingBox())!;
+  const folderIcon = (await pageRow(page, "Booking, 3 screens").locator(".folder-icon").boundingBox())!;
+  expect(arrow.x + arrow.width).toBeLessThanOrEqual(folderIcon.x + 4);
+  expect((await box("Drafts")).x).toBe((await box("Booking flow")).x);
 
   // A nested page is indented below its parent.
   const parent = await pagesNavigation(page).getByText("Booking", { exact: true }).boundingBox();
@@ -176,10 +183,10 @@ test("collapses a page's screen list without changing the view, and keeps the ch
   await expect(pageRow(page, "Choose a space")).toHaveCount(0);
   await expect(pageRow(page, "A start")).toBeVisible();
 
-  // Tab moves from the collapsed Booking list to the nested page, past the hidden screens.
-  await bookingList.focus();
+  // Tab moves from the collapsed Booking page to the nested page's arrow, past the hidden screens.
+  await pageRow(page, "Booking, 3 screens").focus();
   await page.keyboard.press("Tab");
-  await expect(pageRow(page, "Mobile, 1 screen")).toBeFocused();
+  await expect(pageRow(page, "Screens in Mobile")).toBeFocused();
 
   await bookingList.focus();
   await page.keyboard.press("Space");
