@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="../../shared/studio.css">
 </head>
 <body>
-  <!-- The Booking page is chosen and Reserve a desk is focused. Placement restarts at the origin for the chosen page. -->
+  <!-- The Booking page is chosen and Reserve a desk is focused. Placement restarts at the origin for the chosen page. The Confirmation screen list is collapsed. -->
   <div class="tokens surface">
     <div class="world" style="position: absolute; left: 0; top: 0; transform-origin: 0 0; transform: translate(433px, 14px) scale(1);">
         <section class="frame" style="left: 40px; top: 70px; width: 360px;">
@@ -23,14 +23,13 @@
     <aside class="floating page-panel" aria-label="Page navigation">
       <div class="panel-heading"><span class="icon-button"><span class="icon icon-panel"></span></span><strong>Pages</strong></div>
       <nav class="page-list" aria-label="Folder pages">
-        <div class="row folder-row"><span class="icon icon-grid"></span><span class="row-name">All pages</span><span class="count">4</span></div>
-        <div class="row folder-row active"><span class="icon icon-folder"></span><span class="row-name">Booking</span><span class="count">2</span></div>
-        <div class="row screen-row"><span class="icon icon-file"></span><span class="row-name">Choose a space</span></div>
-        <div class="row screen-row selected"><span class="icon icon-file"></span><span class="row-name">Reserve a desk</span></div>
-        <div class="row folder-row"><span class="icon icon-folder"></span><span class="row-name">Confirmation</span><span class="count">1</span></div>
-        <div class="row screen-row"><span class="icon icon-file"></span><span class="row-name">You&#39;re booked</span></div>
-        <div class="row folder-row"><span class="icon icon-folder"></span><span class="row-name">Library</span><span class="count">1</span></div>
-        <div class="row screen-row"><span class="icon icon-file"></span><span class="row-name">Foundations</span></div>
+        <div class="row folder-row"><span class="tree-slot"></span><span class="icon icon-grid"></span><span class="row-name">All pages</span><span class="count">4</span></div>
+        <div class="row folder-row active"><span class="tree-slot"><span class="icon icon-chevron-down"></span></span><span class="icon icon-folder"></span><span class="row-name">Booking</span><span class="count">2</span></div>
+        <div class="row screen-row"><span class="tree-slot"></span><span class="icon icon-file"></span><span class="row-name">Choose a space</span></div>
+        <div class="row screen-row selected"><span class="tree-slot"></span><span class="icon icon-file"></span><span class="row-name">Reserve a desk</span></div>
+        <div class="row folder-row"><span class="tree-slot"><span class="icon icon-chevron-right"></span></span><span class="icon icon-folder"></span><span class="row-name">Confirmation</span><span class="count">1</span></div>
+        <div class="row folder-row"><span class="tree-slot"><span class="icon icon-chevron-down"></span></span><span class="icon icon-folder"></span><span class="row-name">Library</span><span class="count">1</span></div>
+        <div class="row screen-row"><span class="tree-slot"></span><span class="icon icon-file"></span><span class="row-name">Foundations</span></div>
       </nav>
     </aside>
     <div class="floating toolbar" aria-label="Canvas zoom controls">

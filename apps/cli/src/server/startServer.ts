@@ -1,6 +1,7 @@
+import { createHash } from "node:crypto";
 import type { BigIntStats } from "node:fs";
 import { open, realpath, stat, type FileHandle } from "node:fs/promises";
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { connect } from "node:net";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
@@ -18,12 +19,18 @@ export interface ServerOptions {
   /** The Studio template of the entry document. */
   template: string;
   port: number;
+  /** When the port is busy, serve on the next free port instead of failing. */
+  tryHigherPorts?: boolean;
 }
 
 export interface RunningServer {
   url: string;
+  /** The port that the server listens on. It can be higher than the requested port. */
+  port: number;
   close(): Promise<void>;
 }
+
+const highestPort = 65535;
 
 export class PortInUseError extends Error {
   constructor(readonly port: number) {
@@ -31,28 +38,33 @@ export class PortInUseError extends Error {
   }
 }
 
+/** The requested port and every higher port are in use. */
+export class NoFreePortError extends Error {
+  constructor(readonly firstPort: number) {
+    super(
+      firstPort === highestPort
+        ? `Port ${highestPort} is already in use, and there is no higher port.`
+        : `Ports ${firstPort} to ${highestPort} are all in use.`,
+    );
+  }
+}
+
 const loopbackHost = "127.0.0.1";
 
 export async function startServer(options: ServerOptions): Promise<RunningServer> {
   const designDir = await realpath(options.designDir);
-
-  if (options.port !== 0 && (await acceptsConnections(options.port))) throw new PortInUseError(options.port);
+  const designFolderId = createHash("sha256").update(designDir).digest("hex").slice(0, 32);
 
   let changes: ChangeEvents | undefined;
   const server = createServer((request, response) => {
-    handleRequest(request, response, designDir, options.template, changes).catch((error: unknown) => {
+    handleRequest(request, response, designDir, designFolderId, options.template, changes).catch((error: unknown) => {
       console.error(`access-design: could not answer ${request.method} ${request.url}: ${errorMessage(error)}`);
       if (!response.headersSent) sendText(response, 500, "Internal error.");
       else response.destroy();
     });
   });
 
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", (error: NodeJS.ErrnoException) => {
-      reject(error.code === "EADDRINUSE" ? new PortInUseError(options.port) : error);
-    });
-    server.listen(options.port, loopbackHost, () => resolve());
-  });
+  await listenFromPort(server, options.port, options.tryHigherPorts ?? false);
 
   const address = server.address();
   if (address === null || typeof address === "string") throw new Error("The server has no TCP address.");
@@ -62,6 +74,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
 
   return {
     url: `http://${loopbackHost}:${address.port}/`,
+    port: address.port,
     close: () =>
       new Promise((resolve, reject) => {
         activeChanges.close();
@@ -69,6 +82,42 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         server.closeAllConnections();
       }),
   };
+}
+
+/**
+ * Listens on `firstPort`, or with `tryHigherPorts` on the first free port from
+ * `firstPort` up. Port 0 lets the operating system choose a free port.
+ */
+async function listenFromPort(server: Server, firstPort: number, tryHigherPorts: boolean): Promise<void> {
+  if (firstPort === 0) {
+    await listen(server, 0);
+    return;
+  }
+  const lastPort = tryHigherPorts ? highestPort : firstPort;
+  for (let port = firstPort; port <= lastPort; port += 1) {
+    if (await acceptsConnections(port)) continue;
+    if (await listen(server, port)) return;
+  }
+  throw tryHigherPorts ? new NoFreePortError(firstPort) : new PortInUseError(firstPort);
+}
+
+/** True when the server listens on `port`, false when another listener has it. */
+function listen(server: Server, port: number): Promise<boolean> {
+  return new Promise((resolve, reject) => {
+    const onListening = (): void => {
+      server.off("error", onError);
+      resolve(true);
+    };
+    // Remove the listening handler too, so that a later attempt on the same server does not run it.
+    const onError = (error: NodeJS.ErrnoException): void => {
+      server.off("listening", onListening);
+      if (error.code === "EADDRINUSE" && port !== 0) resolve(false);
+      else reject(error);
+    };
+    server.once("listening", onListening);
+    server.once("error", onError);
+    server.listen(port, loopbackHost);
+  });
 }
 
 const probeTimeoutMilliseconds = 1_000;
@@ -95,6 +144,7 @@ async function handleRequest(
   request: IncomingMessage,
   response: ServerResponse,
   designDir: string,
+  designFolderId: string,
   template: string,
   changes: ChangeEvents | undefined,
 ): Promise<void> {
@@ -126,7 +176,7 @@ async function handleRequest(
   if (requested !== undefined && isEntryDocumentPath(designDir, requested)) {
     const { instanceId, revision, readError, pages, screens } = changes.current();
     const live = readError === undefined ? { instanceId, revision } : { instanceId, revision, readError };
-    const html = createEntryDocument(template, { pages, screens, live });
+    const html = createEntryDocument(template, { pages, screens, live, designFolderId });
     response.writeHead(200, {
       "Content-Type": contentTypeFor(entryDocumentName),
       "Content-Length": Buffer.byteLength(html),

@@ -25,6 +25,8 @@ import {
  *
  * Studio has no All pages row and opens on its first page, Booking. The
  * prototype opens on Booking from its URL, and its All pages row is hidden.
+ * The prototype has no screen list arrows, so Studio's arrows and the slots
+ * that keep room for them are hidden. The rows then match the prototype.
  */
 base.use({ viewport: { width: 1358, height: 1318 }, deviceScaleFactor: 2 });
 
@@ -53,6 +55,7 @@ const test = base.extend<{ pair: Pair }>({
     try {
       await openReference(reference, "booking");
       await page.goto(running.url);
+      await page.addStyleTag({ content: `${studioScreenListToggles} { display: none !important; }` });
       await expect(page.locator("[data-ad-screen]")).toHaveCount(2);
       await settle(reference, page);
       await use({ reference, studio: page, folder, running, initialTree });
@@ -70,6 +73,9 @@ const test = base.extend<{ pair: Pair }>({
 const referenceAllPagesRow = '.folder-row[data-category="all"]';
 /** Prototype page rows that Studio also has. */
 const referencePageRows = `.folder-row:not(${referenceAllPagesRow})`;
+
+/** Studio's screen list arrows and their slots. The prototype has no such control. */
+const studioScreenListToggles = ".screen-list-toggle, .tree-slot";
 
 /** Opens the prototype on `page` and hides its All pages row. The style survives navigation re-renders. */
 async function openReference(reference: Page, page: string): Promise<void> {

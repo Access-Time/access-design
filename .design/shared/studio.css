@@ -42,6 +42,8 @@ body {
 .icon-minus { mask-image: url("icons/minus.svg"); }
 .icon-plus { mask-image: url("icons/plus.svg"); }
 .icon-panel { mask-image: url("icons/panel-left.svg"); }
+.icon-chevron-down { mask-image: url("icons/chevron-down.svg"); }
+.icon-chevron-right { mask-image: url("icons/chevron-right.svg"); }
 
 /* Canvas surface */
 .surface {
@@ -113,6 +115,13 @@ body {
 .row.active .icon, .row.selected .icon { color: currentColor; }
 .row-name { overflow: hidden; text-overflow: ellipsis; }
 .count { margin-left: auto; font-size: 10px; color: var(--muted); }
+/*
+  Each row starts with a slot for the tree arrow, so names line up. A page with
+  screens of its own shows an arrow there that collapses or expands its screen rows.
+*/
+.tree-slot { display: inline-flex; width: 14px; flex-shrink: 0; }
+.row .tree-slot .icon { width: 14px; height: 14px; }
+.row.active .tree-slot .icon { color: currentColor; }
 
 /* Zoom toolbar */
 .toolbar {

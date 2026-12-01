@@ -3,6 +3,7 @@ import { isInPage } from "@access-design/shared/pages";
 import type { ScreenRecord } from "@access-design/shared/snapshot";
 import { readEntryDocumentData } from "../../lib/entryDocumentData";
 import type { CanvasMessage } from "../Canvas";
+import { screenListsKey } from "../PagesPanel";
 import { readStudioLocation } from "./studioLocation";
 import { initialStudioState, studioReducer, type StudioState } from "./studioState";
 
@@ -24,6 +25,8 @@ export function canvasMessage(state: StudioState, shownScreens: readonly ScreenR
 export interface StudioStart {
   data: EntryDocumentData;
   state: StudioState;
+  /** Where the Pages panel stores collapsed screen lists for this design folder. */
+  screenListsKey: string;
 }
 
 /**
@@ -31,14 +34,22 @@ export interface StudioStart {
  * that the URL hash names. Data that cannot be read, or a folder that the
  * local process could not read, shows its error.
  */
-export function startStudio(page: Document, hash: string): StudioStart {
+export function startStudio(page: Document): StudioStart {
   try {
     const data = readEntryDocumentData(page);
     const loaded = { type: "dataLoaded", data: { pages: data.pages, screens: data.screens }, readError: data.live?.readError } as const;
-    const location = { type: "openLocation", location: readStudioLocation(hash) } as const;
-    return { data, state: studioReducer(studioReducer(initialStudioState, loaded), location) };
+    const location = { type: "openLocation", location: readStudioLocation(page.location.hash) } as const;
+    return {
+      data,
+      state: studioReducer(studioReducer(initialStudioState, loaded), location),
+      screenListsKey: screenListsKey(data.designFolderId, page.location.pathname),
+    };
   } catch (error) {
     const loadError = error instanceof Error ? error.message : String(error);
-    return { data: { pages: [], screens: [] }, state: { ...initialStudioState, loadError } };
+    return {
+      data: { pages: [], screens: [] },
+      state: { ...initialStudioState, loadError },
+      screenListsKey: screenListsKey(undefined, page.location.pathname),
+    };
   }
 }

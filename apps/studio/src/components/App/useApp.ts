@@ -7,7 +7,7 @@ import { escapeClearsFocus } from "./escapeKey";
 import { locationUpdate, readStudioLocation } from "./studioLocation";
 
 export function useApp() {
-  const [start] = useState(() => startStudio(document, window.location.hash));
+  const [start] = useState(() => startStudio(document));
   const [state, dispatch] = useReducer(studioReducer, start.state);
   const [panelOpen, setPanelOpen] = useState(true);
   const feed = useDesignChanges(start.data);
@@ -53,6 +53,7 @@ export function useApp() {
     focusedScreen,
     viewRequest,
     panelOpen,
+    screenListsKey: start.screenListsKey,
     feed,
     screens,
     selectPage,

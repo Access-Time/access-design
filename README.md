@@ -120,9 +120,9 @@ Run commands from your project's root folder.
 
 | Command | What it does |
 | --- | --- |
-| `access-design run` | Serve Studio for `.design/` at `http://127.0.0.1:4317/`, with live updates. It never writes `index.html`. |
+| `access-design run` | Serve Studio for `.design/` at `http://127.0.0.1:4317/`, with live updates. If port 4317 is busy, it uses the next free port. It never writes `index.html`. |
 | `access-design run path/to/design` | Serve Studio for another design folder. |
-| `access-design run --port 4320` | Use a specific port. |
+| `access-design run --port 4320` | Use a specific port. If it is busy, the command stops with an error. |
 | `access-design run --port 0` | Use any free port. Open the URL printed in the terminal. |
 | `access-design` | Same as `access-design run`. The folder and `--port` options work the same way. |
 | `access-design build` | Write `.design/index.html` for static hosting, then exit. See [Share a static canvas](#share-a-static-canvas). |
@@ -131,6 +131,8 @@ Run commands from your project's root folder.
 | `access-design validate path/to/design` | Check another design folder. |
 | `access-design --help` | Show commands and options. |
 | `access-design validate --help` | Show validation options and exit codes. |
+
+Without `--port`, a busy port 4317 does not stop `run`. It tries each next port up to `65535` and serves on the first free one. It prints which port it uses and the URL to open. A port that you give with `--port` is never changed: if it is busy, the command stops with an error.
 
 A command name counts only as the first argument. To serve a design folder named `run`, `build`, or `validate` without a command, write `access-design -- build`.
 
@@ -144,6 +146,7 @@ A command name counts only as the first argument. To serve a design folder named
 - Press Escape to clear the focused screen. This works wherever keyboard focus is in Studio, including the Pages panel.
 - The URL names the shown page and the focused screen, for example `#page=booking&screen=screens/booking/choose.html`. Copy the URL to share that view; the link opens on the same page and screen. Each page or screen choice, and each cleared focus, is a browser history entry, so Back and Forward move between them. A page that Studio changes for you, such as when a live update removes the shown page, replaces the current entry instead. A link that names a page or screen that no longer exists opens on the first page.
 - Opening or closing the Pages panel does not move the view.
+- Click the arrow at the left of a page row to collapse or expand the screen rows of that page. Its nested pages stay listed. The arrow does not change the shown page, the focused screen, or the view. Click the rest of the row to show the page; this also expands its screen list. This browser remembers each collapsed list for each design folder.
 - Clicks, links, and forms inside screens do nothing, so a drag never changes a screen.
 
 ![A focused mobile screen at 78% zoom. Its row in the Pages panel and its frame are highlighted, and its label shows "Sign in · Mobile" and "390 × 844".](media/canvas-focus.webp)
@@ -242,7 +245,7 @@ tests/
 | Location | Responsibilities |
 | --- | --- |
 | `apps/cli/` | Own the `access-design` command. Read `.design` folders, discover pages and screens, parse HTML metadata, and validate files. Run the local HTTP server and file watcher. Make the entry document from the Studio template and the design folder data, serve it and the design files, and send the live events. Write the static entry document and protect authored files at its path. Handle terminal output and process shutdown. |
-| `apps/studio/` | Own the React interface. Render screens and styles, load resources, and resolve dimensions that require browser layout. Handle page navigation, diagnostics display, screen focus, pan, and zoom. Start from the data in the entry document, and follow the live events when the data says that the document is live. Build `entry-document.html`, the template of the entry document, with the Studio script and styles inside. |
+| `apps/studio/` | Own the React interface. Render screens and styles, load resources, and resolve dimensions that require browser layout. Handle page navigation, collapsed screen lists, diagnostics display, screen focus, pan, and zoom. Start from the data in the entry document, and follow the live events when the data says that the document is live. Build `entry-document.html`, the template of the entry document, with the Studio script and styles inside. |
 | `packages/shared/` | Own types and rules that both apps need, such as screen records, change-event definitions, the screen metadata rules, and the resource rules that decide which attributes and links load design files. Both apps declare this package as a dependency. Keep it free of Node.js, DOM, and React dependencies. Add code here only when both apps need it. |
 | `skills/access-design/` | Own the installable agent instructions and example design folder. Keep the skill at the repository root and include it in the published npm package. Support installation from GitHub and from the installed package. |
 | `tests/` | Check complete application workflows and installation of the published package. Keep unit tests and tests for one module beside the code they test in each app or package. |
@@ -252,7 +255,9 @@ The CLI reads the design folder data: the pages, the screens, and the name of ea
 Studio always starts from an entry document. The Studio build writes `entry-document.html`, the template: the Studio page with its script and styles inside. The CLI adds a `<meta name="access-design-generated" content="static-canvas">` marker and a JSON element with the design folder data. Studio reads the data from that element and loads screens and resources relative to the entry document URL.
 
 - `access-design build` writes the entry document to `.design/index.html`. Its data has no live revision, so Studio never requests the event stream.
-- `access-design run` serves the design folder as plain files at the server root. It answers `/` and `/index.html` with an entry document made in memory, and never writes it to disk. Its data includes a live revision: a random instance ID that the process makes when it starts, and a revision number. Because of that revision, Studio opens `/api/events`, the only path that the server adds. Each event carries the new design folder data and the changed paths. Studio takes the data, reloads only the screens that the paths affect, and keeps pan, zoom, and focus. A message from a restarted process, or one that skips revisions, makes Studio reload every screen. If the first read of the design folder fails, the data is empty and carries the read error. Studio shows that error until a read succeeds.
+- `access-design run` serves the design folder as plain files at the server root. It answers `/` and `/index.html` with an entry document made in memory, and never writes it to disk. Its data includes a live revision: a random instance ID that the process makes when it starts, and a revision number. Because of that revision, Studio opens `/api/events`, the only path that the server adds. Each event carries the new design folder data and the changed paths. Studio takes the data, reloads only the screens that the paths affect, and keeps pan, zoom, and focus. A message from a restarted process, or one that skips revisions, makes Studio reload every screen. If the first read of the design folder fails, the data is empty and carries the read error. Studio shows that error until a read succeeds. The data also has a design folder ID: a truncated SHA-256 hash of the folder's real path, so the path itself does not show.
+
+Studio keeps collapsed screen lists in the browser's `localStorage`, one entry for each design folder. Every `run` process serves its folder at the root of the same default origin, so the entry key includes the design folder ID. A built entry document has no ID, so its key uses the folder URL of the entry document. If the storage is blocked or holds invalid data, every list starts expanded and the choices last only for the visit.
 
 The CLI entry point wires the command interface to its handlers. Commander declarations live in `apps/cli/src/commands/createProgram.ts`. The run, build, and validate handlers own application behavior; Commander generates help and reports argument errors.
 
