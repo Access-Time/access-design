@@ -69,8 +69,8 @@ npx --no access-design build .design          # write .design/index.html for sta
   <title>Sign in · Mobile</title>
   <meta name="access-design-width" content="390">
   <meta name="access-design-height" content="844">
-  <!-- Column 0 puts this screen left of desktop.html, which takes the next free column. -->
-  <meta name="access-design-column" content="0">
+  <!-- Column 1 puts this screen right of desktop.html, which takes automatic column 0. -->
+  <meta name="access-design-column" content="1">
   <link rel="stylesheet" href="../../shared/theme.css">
   <style>
     .mobile { display: grid; gap: 28px; padding: 56px 24px; }
@@ -129,8 +129,8 @@ Studio arranges the screens of each page in a grid of rows and columns. Lower ro
 `example/.design/screens/sign-in/mobile.html`:
 
 ```html
-  <!-- Column 0 puts this screen left of desktop.html, which takes the next free column. -->
-  <meta name="access-design-column" content="0">
+  <!-- Column 1 puts this screen right of desktop.html, which takes automatic column 0. -->
+  <meta name="access-design-column" content="1">
 ```
 
 ```html

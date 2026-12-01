@@ -7,7 +7,7 @@ export type { CanvasMessage, ViewRequest } from "./canvas.types";
 
 export function Canvas(props: CanvasProps) {
   const { changes, focusedScreen, message } = props;
-  const { canvasRef, onKeyDown, pan, transform, groups, arrangementMessages, reportFrameSize, reportArrangement, percentage, zoomOut, zoomIn, fit } = useCanvas(props);
+  const { canvasRef, onKeyDown, pan, transform, groups, arrangementMessages, reportFrameSize, reportArrangementMetadata, percentage, zoomOut, zoomIn, fit } = useCanvas(props);
   return (
     <>
       <main ref={canvasRef} className="canvas" aria-label="Canvas" tabIndex={0} onKeyDown={onKeyDown} {...pan}>
@@ -18,7 +18,7 @@ export function Canvas(props: CanvasProps) {
             focusedScreen={focusedScreen}
             arrangementMessages={arrangementMessages}
             onFrameSize={reportFrameSize}
-            onArrangement={reportArrangement}
+            onArrangementMetadata={reportArrangementMetadata}
           />
         </div>
       </main>

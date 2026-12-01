@@ -203,6 +203,36 @@ test("keeps frame diagnostics inside the frame, clear of the next row", async ({
   }
 });
 
+test("long diagnostics on a short screen leave most of its content visible and keep their full text", async ({ page, openDesign }) => {
+  // Two long messages need more height than this 120 px body has.
+  await openDesign({ "screens/short.html": sizedScreen("Short", 320, 120, [rowTag("first"), columnTag("second")]) });
+  const messages = [
+    'access-design-row has the value "first". Use a whole number without units, such as "0" or "-1".',
+    'access-design-column has the value "second". Use a whole number without units, such as "0" or "-1".',
+  ];
+  await expect(screenDiagnostics(page, "Short")).toHaveText(messages);
+  const figure = screenFigure(page, "Short");
+  const list = figure.getByRole("list", { name: "Screen diagnostics" });
+  await expect(list).toHaveAttribute("title", messages.join("\n"));
+
+  const body = await figure.locator(".screen-host").boundingBox();
+  const covered = await list.boundingBox();
+  if (!body || !covered) throw new Error("No screen body or diagnostics list");
+  expect(covered.height).toBeLessThan(body.height / 2);
+
+  // The heading at the top of the body is not under the list.
+  const heading = await figure.getByRole("heading", { name: "Short" }).boundingBox();
+  if (!heading) throw new Error("No heading");
+  const hit = await page.evaluate(
+    ([x, y]) => {
+      const element = document.elementFromPoint(x, y);
+      return { inBody: element?.closest(".screen-host") !== null, inList: element?.closest(".screen-diagnostics") !== null };
+    },
+    [heading.x + heading.width / 2, heading.y + heading.height / 2] as const,
+  );
+  expect(hit).toEqual({ inBody: true, inList: false });
+});
+
 const navigationButton = (page: Page, name: string) =>
   page.getByRole("navigation", { name: "Folder pages" }).getByRole("button", { name, exact: true });
 

@@ -12,9 +12,9 @@ export type PartialScreenSize = Partial<Record<ScreenAxis, number>>;
 export interface ScreenMetadata {
   name: string;
   size: PartialScreenSize;
-  /** Dimension diagnostics only. Arrangement diagnostics are kept in `arrangement`. */
+  /** Dimension diagnostics only. Arrangement diagnostics are kept in `arrangementMetadata`. */
   diagnostics: ScreenMetadataDiagnostic[];
-  arrangement: ScreenArrangement;
+  arrangementMetadata: ArrangementMetadata;
 }
 
 export type ScreenMetadataDiagnosticCode = "invalid-dimension-metadata" | "duplicate-dimension-metadata";
@@ -44,7 +44,7 @@ export const arrangementMetadataNames: Readonly<Record<ArrangementAxis, string>>
 };
 
 /** Grid indices of a screen in its page. An omitted axis has no tag or an invalid tag. */
-export interface ScreenArrangement extends Partial<Record<ArrangementAxis, number>> {
+export interface ArrangementMetadata extends Partial<Record<ArrangementAxis, number>> {
   diagnostics: ArrangementMetadataDiagnostic[];
 }
 
@@ -85,7 +85,7 @@ export function readScreenMetadata(head: ScreenHead, fileName: string): ScreenMe
     name: collapseWhitespace(head.title) || nameFromFileName(fileName),
     size,
     diagnostics,
-    arrangement: readArrangement(head.meta),
+    arrangementMetadata: readArrangementMetadata(head.meta),
   };
 }
 
@@ -123,18 +123,18 @@ function readDimension(meta: readonly MetaTag[], axis: ScreenAxis): number | Scr
   };
 }
 
-function readArrangement(meta: readonly MetaTag[]): ScreenArrangement {
-  const arrangement: ScreenArrangement = { diagnostics: [] };
+function readArrangementMetadata(meta: readonly MetaTag[]): ArrangementMetadata {
+  const metadata: ArrangementMetadata = { diagnostics: [] };
   for (const axis of arrangementAxes) {
     const metadataName = arrangementMetadataNames[axis];
     const result = readMetadataValue(meta, metadataName, parseArrangementValue);
     if (result === undefined) continue;
     if (typeof result === "number") {
-      arrangement[axis] = result;
+      metadata[axis] = result;
       continue;
     }
     const values = result.values;
-    arrangement.diagnostics.push(result.problem === "duplicate"
+    metadata.diagnostics.push(result.problem === "duplicate"
       ? { code: "duplicate-arrangement-metadata", axis, metadataName, values, message: duplicateMessage(metadataName, values) }
       : {
           code: "invalid-arrangement-metadata",
@@ -144,7 +144,7 @@ function readArrangement(meta: readonly MetaTag[]): ScreenArrangement {
           message: `${invalidFinding(metadataName, values)}. Use a whole number without units, such as "0" or "-1".`,
         });
   }
-  return arrangement;
+  return metadata;
 }
 
 type MetadataValueResult = number | { problem: "duplicate" | "invalid"; values: (string | null)[] } | undefined;

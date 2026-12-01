@@ -1,7 +1,7 @@
 import {
   fallbackScreenSize,
   type PartialScreenSize,
-  type ScreenArrangement,
+  type ArrangementMetadata,
   type ScreenAxis,
 } from "@access-design/shared/screenMetadata";
 import type { DesignChangeFeed } from "../../lib/designChangeFeed";
@@ -42,12 +42,12 @@ export type FrameSizeReport = (path: string, size: FrameSize | undefined) => voi
  * Receives the arrangement metadata of the shown version when it changes.
  * `undefined` withdraws it when the frame stops.
  */
-export type FrameArrangementReport = (path: string, arrangement: ScreenArrangement | undefined) => void;
+export type FrameArrangementMetadataReport = (path: string, metadata: ArrangementMetadata | undefined) => void;
 
 export interface ScreenFrameListeners {
   onState(state: FrameState): void;
   onFrameSize?: FrameSizeReport;
-  onArrangement?: FrameArrangementReport;
+  onArrangementMetadata?: FrameArrangementMetadataReport;
 }
 
 export const loadingFrame: FrameState = { status: "loading" };
@@ -89,14 +89,14 @@ interface Mounted {
 export function watchScreenFrame(
   path: string,
   changes: DesignChangeFeed,
-  { onState, onFrameSize, onArrangement }: ScreenFrameListeners,
+  { onState, onFrameSize, onArrangementMetadata }: ScreenFrameListeners,
   load: LoadScreen = loadScreen,
 ): () => void {
   let version: Version = { status: "loading" };
   let mounted: Mounted | undefined;
   let attacher: { screen: PreparedScreen; attach: AttachScreen } | undefined;
   let reported: FrameSize | undefined;
-  let reportedArrangement: ScreenArrangement | undefined;
+  let reportedArrangementMetadata: ArrangementMetadata | undefined;
   let stopped = false;
   const loads = new AbortController();
 
@@ -124,9 +124,9 @@ export function watchScreenFrame(
   const publish = (): void => {
     const state = frameState(version, mounted, attachFor);
     onState(state);
-    if (version.status === "ready" && !sameArrangement(version.screen.arrangement, reportedArrangement)) {
-      reportedArrangement = version.screen.arrangement;
-      onArrangement?.(path, reportedArrangement);
+    if (version.status === "ready" && !sameArrangementMetadata(version.screen.arrangementMetadata, reportedArrangementMetadata)) {
+      reportedArrangementMetadata = version.screen.arrangementMetadata;
+      onArrangementMetadata?.(path, reportedArrangementMetadata);
     }
     const attached = version.status === "ready" && mounted?.screen === version.screen;
     const final = state.status === "loading" || (state.status === "ready" && !attached) ? undefined : state.size;
@@ -160,11 +160,11 @@ export function watchScreenFrame(
     read.stop();
     unmount();
     onFrameSize?.(path, undefined);
-    if (reportedArrangement) onArrangement?.(path, undefined);
+    if (reportedArrangementMetadata) onArrangementMetadata?.(path, undefined);
   };
 }
 
-function sameArrangement(a: ScreenArrangement, b: ScreenArrangement | undefined): boolean {
+function sameArrangementMetadata(a: ArrangementMetadata, b: ArrangementMetadata | undefined): boolean {
   return (
     b !== undefined &&
     a.row === b.row &&

@@ -14,7 +14,7 @@ test("normalizes metadata names and screen titles independently of dimensions", 
   expect(readScreenMetadata({
     title: "  Mobile\n screen ",
     meta: [{ name: " Access-Design-Width ", content: "390.5" }],
-  }, "fallback.html")).toStrictEqual({ name: "Mobile screen", size: { width: 390.5 }, diagnostics: [], arrangement: { diagnostics: [] } });
+  }, "fallback.html")).toStrictEqual({ name: "Mobile screen", size: { width: 390.5 }, diagnostics: [], arrangementMetadata: { diagnostics: [] } });
   expect(readScreenMetadata({ title: " ", meta: [] }, "choose-a_space.html").name).toBe("Choose a space");
 });
 
@@ -42,7 +42,7 @@ test("accepts signed whole arrangement indices and rejects unsupported forms", (
 });
 
 test("reads optional arrangement indices without a missing-partner diagnostic", () => {
-  const read = (meta: { name: string; content: string | null }[]) => readScreenMetadata({ title: "Screen", meta }, "screen.html").arrangement;
+  const read = (meta: { name: string; content: string | null }[]) => readScreenMetadata({ title: "Screen", meta }, "screen.html").arrangementMetadata;
   expect(read([])).toStrictEqual({ diagnostics: [] });
   expect(read([{ name: " Access-Design-Row ", content: " -2 " }])).toStrictEqual({ row: -2, diagnostics: [] });
   expect(read([{ name: "access-design-column", content: "0" }])).toStrictEqual({ column: 0, diagnostics: [] });
@@ -59,7 +59,7 @@ test("reports invalid and duplicate arrangement tags apart from dimension diagno
   ] }, "screen.html");
   expect(metadata.diagnostics).toStrictEqual([]);
   expect(metadata.size).toStrictEqual({ width: 390 });
-  expect(metadata.arrangement).toStrictEqual({ diagnostics: [
+  expect(metadata.arrangementMetadata).toStrictEqual({ diagnostics: [
     {
       code: "duplicate-arrangement-metadata",
       axis: "row",
@@ -76,7 +76,7 @@ test("reports invalid and duplicate arrangement tags apart from dimension diagno
     },
   ] });
   const missingContent = readScreenMetadata({ title: "Screen", meta: [{ name: "access-design-column", content: null }] }, "screen.html");
-  expect(missingContent.arrangement.diagnostics.map(({ code, values, message }) => ({ code, values, message }))).toStrictEqual([{
+  expect(missingContent.arrangementMetadata.diagnostics.map(({ code, values, message }) => ({ code, values, message }))).toStrictEqual([{
     code: "invalid-arrangement-metadata",
     values: [null],
     message: 'access-design-column has no content attribute. Use a whole number without units, such as "0" or "-1".',

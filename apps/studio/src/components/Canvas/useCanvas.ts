@@ -2,8 +2,8 @@ import { canvasKey, canvasWheel } from "./canvasEvents";
 import { updateFrameSizes, collectFrameBounds, createViewRequests } from "./canvasModel";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { resolveFrameSize, type FrameSize } from "../ScreenFrame";
-import type { ScreenArrangement } from "@access-design/shared/screenMetadata";
-import { arrangeScreens, recordArrangement } from "./arrangement";
+import type { ArrangementMetadata } from "@access-design/shared/screenMetadata";
+import { arrangeScreens, recordArrangementMetadata } from "./arrangement";
 import { placeScreens } from "./placement";
 import { usePanGesture } from "./usePanGesture";
 import {
@@ -21,7 +21,7 @@ import type { CanvasProps } from "./canvas.types";
 
 export function useCanvas({ screens, viewRequest, panelOpen, onClearFocus }: CanvasProps) {
   const [sizes, setSizes] = useState<ReadonlyMap<string, FrameSize>>(new Map());
-  const [arrangements, setArrangements] = useState<ReadonlyMap<string, ScreenArrangement>>(new Map());
+  const [arrangementMetadata, setArrangementMetadata] = useState<ReadonlyMap<string, ArrangementMetadata>>(new Map());
   const [view, setView] = useState<CanvasView>(initialView);
   const canvasRef = useRef<HTMLElement>(null);
 
@@ -31,23 +31,23 @@ export function useCanvas({ screens, viewRequest, panelOpen, onClearFocus }: Can
   }, []);
 
   // Arrangement metadata of the version each frame shows, from the same source it renders.
-  const reportArrangement = useCallback((path: string, arrangement: ScreenArrangement | undefined) => {
-    setArrangements((previous) => recordArrangement(previous, path, arrangement));
+  const reportArrangementMetadata = useCallback((path: string, metadata: ArrangementMetadata | undefined) => {
+    setArrangementMetadata((previous) => recordArrangementMetadata(previous, path, metadata));
   }, []);
 
-  const arrangement = useMemo(() => arrangeScreens(screens, arrangements), [screens, arrangements]);
+  const arrangement = useMemo(() => arrangeScreens(screens, arrangementMetadata), [screens, arrangementMetadata]);
 
   // A frame that has not reported yet is placed at the size of a screen with no known size.
   const groups = useMemo(
     () =>
       placeScreens(
-        screens.map((screen) => ({
+        arrangement.screens.map(({ screen, cell }) => ({
           screen,
           ...(sizes.get(screen.path) ?? resolveFrameSize()),
-          cell: arrangement.cells.get(screen.path) ?? { row: 0, column: 0 },
+          cell,
         })),
       ),
-    [screens, sizes, arrangement],
+    [sizes, arrangement],
   );
 
   /** Bounds of every shown screen, or `undefined` while any shown screen has no final size. */
@@ -107,7 +107,7 @@ export function useCanvas({ screens, viewRequest, panelOpen, onClearFocus }: Can
     groups,
     arrangementMessages: arrangement.messages,
     reportFrameSize,
-    reportArrangement,
+    reportArrangementMetadata,
     percentage: zoomPercentage(view),
     zoomOut: () => zoomBy(1 / zoomStep),
     zoomIn: () => zoomBy(zoomStep),

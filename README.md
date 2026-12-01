@@ -235,7 +235,7 @@ Screen arrangement is the organization of a page's screens into rows and columns
 
 A screen with any of these errors ignores both its row and its column. Studio still shows the screen, in row 0 at an automatic column. In a conflict, every involved screen falls back this way, so no screen keeps the cell.
 
-In the skill example, `screens/sign-in/mobile.html` declares only `access-design-column` with the value `0`. Row 0 is the default, so the mobile screen takes the first cell, and `desktop.html` takes the next free column, 1.
+In the skill example, `screens/sign-in/mobile.html` declares only `access-design-column` with the value `1`. Row 0 is the default, so the mobile screen reserves row 0, column 1. `desktop.html` has no arrangement metadata, so it takes the first free column, 0, and appears left of the mobile screen.
 
 ## Develop from source
 

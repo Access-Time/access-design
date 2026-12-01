@@ -1,7 +1,13 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { resolvePageArrangement, type ArrangementScreen } from "@access-design/shared/screenArrangement";
-import { arrangementMetadataNames, normalizeMetaName, readScreenMetadata } from "@access-design/shared/screenMetadata";
+import {
+  arrangementMetadataNames,
+  normalizeMetaName,
+  readScreenMetadata,
+  type ArrangementMetadata,
+  type ScreenMetadata,
+} from "@access-design/shared/screenMetadata";
 import type { ScreenRecord } from "@access-design/shared/snapshot";
 import { locateScreensFolder, readDesignFolder } from "../designFolder/readDesignFolder.js";
 import { readCssFacts, type CssFacts, type CssReference } from "./cssFacts.js";
@@ -71,7 +77,8 @@ class ValidationRun {
     const source = await this.readText(screenPath);
     if (source === undefined) return;
     const document = readScreenDocument(source);
-    this.checkMetadata(screenPath, page, document);
+    const metadata = this.checkMetadata(screenPath, document);
+    this.collectArrangementMetadata(screenPath, page, document, metadata.arrangementMetadata);
     if (document.quirksMode) {
       this.diagnostics.push({
         severity: "warning",
@@ -135,10 +142,11 @@ class ValidationRun {
     }
   }
 
-  private checkMetadata(screenPath: string, page: string, document: ScreenDocument): void {
+  /** Report the dimension and arrangement metadata errors of one screen. */
+  private checkMetadata(screenPath: string, document: ScreenDocument): ScreenMetadata {
     const fileName = screenPath.split("/").pop() ?? screenPath;
     const metadata = readScreenMetadata(document.head, fileName);
-    for (const diagnostic of [...metadata.diagnostics, ...metadata.arrangement.diagnostics]) {
+    for (const diagnostic of [...metadata.diagnostics, ...metadata.arrangementMetadata.diagnostics]) {
       this.diagnostics.push({
         severity: "error",
         code: diagnostic.code,
@@ -147,10 +155,20 @@ class ValidationRun {
         message: diagnostic.message,
       });
     }
+    return metadata;
+  }
+
+  /** Keep the arrangement metadata of each screen by page, for `checkArrangementConflicts`. */
+  private collectArrangementMetadata(
+    screenPath: string,
+    page: string,
+    document: ScreenDocument,
+    arrangementMetadata: ArrangementMetadata,
+  ): void {
     const screens = this.pageArrangements.get(page) ?? [];
     screens.push({
       path: screenPath,
-      arrangement: metadata.arrangement,
+      arrangementMetadata,
       position: findMetaTag(document, arrangementMetadataNames.column)?.position,
     });
     this.pageArrangements.set(page, screens);

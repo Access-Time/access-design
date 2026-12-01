@@ -1,9 +1,9 @@
 import { comparePaths } from "./pages.js";
-import type { ScreenArrangement } from "./screenMetadata.js";
+import type { ArrangementMetadata } from "./screenMetadata.js";
 
 export interface ArrangementScreen {
   path: string;
-  arrangement: ScreenArrangement;
+  arrangementMetadata: ArrangementMetadata;
 }
 
 export interface ScreenCell {
@@ -39,17 +39,17 @@ export function resolvePageArrangement(screens: readonly ArrangementScreen[]): P
   const ordered = [...screens].sort((a, b) => comparePaths(a.path, b.path));
   const claims = new Map<string, { cell: ScreenCell; paths: string[] }>();
   const automatic: { path: string; row: number }[] = [];
-  for (const { path, arrangement } of ordered) {
-    if (arrangement.diagnostics.length > 0) {
+  for (const { path, arrangementMetadata: metadata } of ordered) {
+    if (metadata.diagnostics.length > 0) {
       automatic.push({ path, row: 0 });
       continue;
     }
-    const row = arrangement.row ?? 0;
-    if (arrangement.column === undefined) {
+    const row = metadata.row ?? 0;
+    if (metadata.column === undefined) {
       automatic.push({ path, row });
       continue;
     }
-    const cell = { row, column: arrangement.column };
+    const cell = { row, column: metadata.column };
     const claim = claims.get(cellKey(row, cell.column));
     if (claim) claim.paths.push(path);
     else claims.set(cellKey(row, cell.column), { cell, paths: [path] });

@@ -1,7 +1,8 @@
 import { memo, useId, type ReactNode, type Ref } from "react";
 import type { DesignChangeFeed } from "../../lib/designChangeFeed";
+import { frameDiagnostics } from "./frameDiagnostics";
 import { useScreenFrame } from "./useScreenFrame";
-import type { FrameArrangementReport, FrameSize, FrameSizeReport } from "./watchScreenFrame";
+import type { FrameArrangementMetadataReport, FrameSize, FrameSizeReport } from "./watchScreenFrame";
 
 export interface ScreenFrameProps {
   path: string;
@@ -11,20 +12,18 @@ export interface ScreenFrameProps {
   arrangementMessages?: readonly string[];
   /** Keep these functions stable. A new function starts a new watch of the screen. */
   onFrameSize?: FrameSizeReport;
-  onArrangement?: FrameArrangementReport;
+  onArrangementMetadata?: FrameArrangementMetadataReport;
 }
-
-const noMessages: readonly string[] = [];
 
 export const ScreenFrame = memo(function ScreenFrame({
   path,
   changes,
   focused = false,
-  arrangementMessages = noMessages,
+  arrangementMessages,
   onFrameSize,
-  onArrangement,
+  onArrangementMetadata,
 }: ScreenFrameProps) {
-  const state = useScreenFrame(path, changes, onFrameSize, onArrangement);
+  const state = useScreenFrame(path, changes, onFrameSize, onArrangementMetadata);
 
   if (state.status === "loading") return <Frame name={path} focused={focused} busy />;
   if (state.status === "failed") {
@@ -36,7 +35,7 @@ export const ScreenFrame = memo(function ScreenFrame({
       </Frame>
     );
   }
-  const messages = [...state.messages, ...arrangementMessages];
+  const diagnostics = frameDiagnostics(state.messages, arrangementMessages);
   return (
     <Frame
       name={state.name}
@@ -44,9 +43,9 @@ export const ScreenFrame = memo(function ScreenFrame({
       focused={focused}
       hostRef={state.attach}
       diagnostics={
-        messages.length > 0 && (
-          <ul className="screen-diagnostics" aria-label="Screen diagnostics">
-            {messages.map((message) => (
+        diagnostics && (
+          <ul className="screen-diagnostics" aria-label="Screen diagnostics" title={diagnostics.fullText}>
+            {diagnostics.messages.map((message) => (
               <li key={message}>{message}</li>
             ))}
           </ul>

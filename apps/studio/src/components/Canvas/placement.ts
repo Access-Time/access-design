@@ -1,21 +1,17 @@
 import { comparePaths, rootPagePath } from "@access-design/shared/pages";
+import type { ScreenCell } from "@access-design/shared/screenArrangement";
 import type { ScreenRecord } from "@access-design/shared/snapshot";
 import { frameHeadHeight } from "./view";
 
 export const placementSpacing = { originX: 40, originY: 70, gap: 90 } as const;
-
-/** A screen's resolved place in its page's screen arrangement. */
-export interface GridCell {
-  row: number;
-  column: number;
-}
 
 export interface PlacementInput {
   screen: ScreenRecord;
   width: number;
   /** Body height, without the frame label. */
   height: number;
-  cell: GridCell;
+  /** The screen's resolved cell in its page's screen arrangement. */
+  cell: ScreenCell;
 }
 
 export interface PlacedScreen {

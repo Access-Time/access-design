@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 import { resolvePageArrangement, type ArrangementScreen } from "./screenArrangement.js";
-import type { ScreenArrangement } from "./screenMetadata.js";
+import type { ArrangementMetadata } from "./screenMetadata.js";
 
-function screen(path: string, arrangement: Partial<ScreenArrangement> = {}): ArrangementScreen {
-  return { path, arrangement: { diagnostics: [], ...arrangement } };
+function screen(path: string, metadata: Partial<ArrangementMetadata> = {}): ArrangementScreen {
+  return { path, arrangementMetadata: { diagnostics: [], ...metadata } };
 }
 
 function cellsOf(screens: ArrangementScreen[]): Record<string, string> {
@@ -95,11 +95,6 @@ test("reports a repeated explicit cell as one conflict and places every involved
     "screens/d.html": "0,0",
     "screens/e.html": "-1,1",
   });
-});
-
-test("allows equal cells in different pages", () => {
-  expect(resolvePageArrangement([screen("screens/one/a.html", { row: 1, column: 1 })]).diagnostics).toStrictEqual([]);
-  expect(resolvePageArrangement([screen("screens/two/a.html", { row: 1, column: 1 })]).diagnostics).toStrictEqual([]);
 });
 
 test("places screens with arrangement errors in row 0 without either value", () => {
