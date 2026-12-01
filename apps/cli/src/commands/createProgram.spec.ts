@@ -22,18 +22,19 @@ function setup(argv: readonly string[] = []) {
 test("serves the default design folder on the default port", async () => {
   const { program, handlers } = setup();
   await program.parseAsync([], { from: "user" });
-  expect(handlers.serve).toHaveBeenCalledExactlyOnceWith({ designDir: ".design", port: 4317 });
+  expect(handlers.serve).toHaveBeenCalledExactlyOnceWith({ designDir: ".design", port: 4317, portGiven: false });
   expect(handlers.validate).not.toHaveBeenCalled();
 });
 
 test.each([
-  { argv: ["designs", "--port", "0"], designDir: "designs", port: 0 },
-  { argv: ["--port", "65535", "designs"], designDir: "designs", port: 65535 },
-  { argv: ["--port=4320"], designDir: ".design", port: 4320 },
-])("serves with arguments $argv", async ({ argv, designDir, port }) => {
+  { argv: ["designs", "--port", "0"], designDir: "designs", port: 0, portGiven: true },
+  { argv: ["--port", "65535", "designs"], designDir: "designs", port: 65535, portGiven: true },
+  { argv: ["--port=4320"], designDir: ".design", port: 4320, portGiven: true },
+  { argv: ["--port", "4317"], designDir: ".design", port: 4317, portGiven: true },
+])("serves with arguments $argv", async ({ argv, designDir, port, portGiven }) => {
   const { program, handlers } = setup(argv);
   await program.parseAsync(argv, { from: "user" });
-  expect(handlers.serve).toHaveBeenCalledExactlyOnceWith({ designDir, port });
+  expect(handlers.serve).toHaveBeenCalledExactlyOnceWith({ designDir, port, portGiven });
 });
 
 test.each([
@@ -47,13 +48,14 @@ test.each([
 });
 
 test.each([
-  { argv: ["run"], designDir: ".design", port: 4317 },
-  { argv: ["run", "designs", "--port", "0"], designDir: "designs", port: 0 },
-  { argv: ["run", "--port=4320"], designDir: ".design", port: 4320 },
-])("runs the live canvas for $argv", async ({ argv, designDir, port }) => {
+  { argv: ["run"], designDir: ".design", port: 4317, portGiven: false },
+  { argv: ["run", "designs", "--port", "0"], designDir: "designs", port: 0, portGiven: true },
+  { argv: ["run", "--port=4320"], designDir: ".design", port: 4320, portGiven: true },
+  { argv: ["run", "--port=4317"], designDir: ".design", port: 4317, portGiven: true },
+])("runs the live canvas for $argv", async ({ argv, designDir, port, portGiven }) => {
   const { program, handlers } = setup(argv);
   await program.parseAsync(argv, { from: "user" });
-  expect(handlers.serve).toHaveBeenCalledExactlyOnceWith({ designDir, port });
+  expect(handlers.serve).toHaveBeenCalledExactlyOnceWith({ designDir, port, portGiven });
   expect(handlers.build).not.toHaveBeenCalled();
 });
 
@@ -91,7 +93,7 @@ test.each([["--help"], ["run", "--help"]])("describes the port retry and port 0 
   const result = setup(argv);
   await expect(result.program.parseAsync(argv, { from: "user" })).rejects.toMatchObject({ exitCode: 0 });
   const help = result.stdout().replace(/\s+/g, " ");
-  expect(help).toContain("--port <number> local server port; if it is busy, the next free port is used; use 0 for any free port");
+  expect(help).toContain("--port <number> local server port; if it is busy, the command stops; without this option, Studio uses the next free port; use 0 for any free port");
 });
 
 test.each(["-1", "65536", "1.5", "1e3", "4317px", "", "Infinity"])("rejects port %j before starting a server", async (port) => {
@@ -122,14 +124,14 @@ test.each([
 });
 
 test.each([
-  { argv: ["--", "validate"], port: 4317, designDir: "validate" },
-  { argv: ["--port", "0", "validate"], port: 0, designDir: "validate" },
-  { argv: ["--", "build"], port: 4317, designDir: "build" },
-  { argv: ["--port", "0", "run"], port: 0, designDir: "run" },
-])("serves a literal command-named folder for $argv", async ({ argv, port, designDir }) => {
+  { argv: ["--", "validate"], port: 4317, designDir: "validate", portGiven: false },
+  { argv: ["--port", "0", "validate"], port: 0, designDir: "validate", portGiven: true },
+  { argv: ["--", "build"], port: 4317, designDir: "build", portGiven: false },
+  { argv: ["--port", "0", "run"], port: 0, designDir: "run", portGiven: true },
+])("serves a literal command-named folder for $argv", async ({ argv, port, designDir, portGiven }) => {
   const { program, handlers } = setup(argv);
   await program.parseAsync(argv, { from: "user" });
-  expect(handlers.serve).toHaveBeenCalledExactlyOnceWith({ designDir, port });
+  expect(handlers.serve).toHaveBeenCalledExactlyOnceWith({ designDir, port, portGiven });
   expect(handlers.validate).not.toHaveBeenCalled();
   expect(handlers.build).not.toHaveBeenCalled();
 });
@@ -138,7 +140,7 @@ test("serves option-shaped folder names after the end-of-options marker", async 
   const argv = ["--", "-1"];
   const { program, handlers } = setup(argv);
   await program.parseAsync(argv, { from: "user" });
-  expect(handlers.serve).toHaveBeenCalledExactlyOnceWith({ designDir: "-1", port: 4317 });
+  expect(handlers.serve).toHaveBeenCalledExactlyOnceWith({ designDir: "-1", port: 4317, portGiven: false });
 });
 
 test.each([

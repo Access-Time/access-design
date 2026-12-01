@@ -18,6 +18,8 @@ export interface ServerOptions {
   /** The Studio template of the entry document. */
   template: string;
   port: number;
+  /** When the port is busy, serve on the next free port instead of failing. */
+  tryHigherPorts?: boolean;
 }
 
 export interface RunningServer {
@@ -28,6 +30,12 @@ export interface RunningServer {
 }
 
 const highestPort = 65535;
+
+export class PortInUseError extends Error {
+  constructor(readonly port: number) {
+    super(`Port ${port} is already in use.`);
+  }
+}
 
 /** The requested port and every higher port are in use. */
 export class NoFreePortError extends Error {
@@ -54,7 +62,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     });
   });
 
-  await listenFromPort(server, options.port);
+  await listenFromPort(server, options.port, options.tryHigherPorts ?? false);
 
   const address = server.address();
   if (address === null || typeof address === "string") throw new Error("The server has no TCP address.");
@@ -75,19 +83,20 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
 }
 
 /**
- * Listens on the first free port from `firstPort` up. Port 0 lets the
- * operating system choose a free port.
+ * Listens on `firstPort`, or with `tryHigherPorts` on the first free port from
+ * `firstPort` up. Port 0 lets the operating system choose a free port.
  */
-async function listenFromPort(server: Server, firstPort: number): Promise<void> {
+async function listenFromPort(server: Server, firstPort: number, tryHigherPorts: boolean): Promise<void> {
   if (firstPort === 0) {
     await listen(server, 0);
     return;
   }
-  for (let port = firstPort; port <= highestPort; port += 1) {
+  const lastPort = tryHigherPorts ? highestPort : firstPort;
+  for (let port = firstPort; port <= lastPort; port += 1) {
     if (await acceptsConnections(port)) continue;
     if (await listen(server, port)) return;
   }
-  throw new NoFreePortError(firstPort);
+  throw tryHigherPorts ? new NoFreePortError(firstPort) : new PortInUseError(firstPort);
 }
 
 /** True when the server listens on `port`, false when another listener has it. */

@@ -5,6 +5,8 @@ import { errorMessage } from "./commandErrors.js";
 export interface ServeArguments {
   designDir: string;
   port: number;
+  /** True when the person passed --port, even with the default value. */
+  portGiven: boolean;
 }
 
 export interface CommandHandlers {
@@ -70,7 +72,7 @@ export function createProgram(handlers: CommandHandlers, argv: readonly string[]
 function runOptions(command: Command, handlers: CommandHandlers, argv: readonly string[]): Command {
   return command
     .argument("[design-folder]", "design folder to serve", ".design")
-    .option("--port <number>", "local server port; if it is busy, the next free port is used; use 0 for any free port", "4317")
+    .option("--port <number>", "local server port; if it is busy, the command stops; without this option, Studio uses the next free port; use 0 for any free port", "4317")
     .helpOption(false)
     .option("-h, --help", "display help")
     .allowExcessArguments()
@@ -82,7 +84,7 @@ function runOptions(command: Command, handlers: CommandHandlers, argv: readonly 
         command.error("The port must be a whole number from 0 to 65535.");
         return;
       }
-      await handlers.serve({ designDir, port });
+      await handlers.serve({ designDir, port, portGiven: command.getOptionValueSource("port") !== "default" });
     });
 }
 

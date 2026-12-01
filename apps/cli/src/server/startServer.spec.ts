@@ -4,7 +4,7 @@ import { Server as NetServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, vi } from "vitest";
-import { NoFreePortError, startServer } from "./startServer.js";
+import { NoFreePortError, PortInUseError, startServer } from "./startServer.js";
 
 /** While `held` is set, the first read of the design folder waits for it. */
 const firstRead = vi.hoisted(() => ({ held: undefined as Promise<void> | undefined }));
@@ -261,13 +261,25 @@ test("answers 503 until the first read of the design folder ends", async ({ onTe
   expect((await fetch(server.url)).status).toBe(200);
 });
 
+/**
+ * A port that was free when checked. It is below the ports that macOS (49152
+ * and up) and Linux (32768 and up) give to port 0 listeners, so a parallel
+ * test cannot get it from the operating system before this test uses it.
+ */
 async function freePort(): Promise<number> {
-  const probe = createServer();
-  await new Promise<void>((resolve) => probe.listen(0, "127.0.0.1", resolve));
-  const address = probe.address();
-  await new Promise<void>((resolve) => probe.close(() => resolve()));
-  if (!address || typeof address === "string") throw new Error("No probe address");
-  return address.port;
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    const port = 20_000 + Math.floor(Math.random() * 10_000);
+    const probe = createServer();
+    const free = await new Promise<boolean>((resolve) => {
+      probe.once("error", () => resolve(false));
+      probe.listen(port, "127.0.0.1", () => resolve(true));
+    });
+    if (free) {
+      await new Promise<void>((resolve) => probe.close(() => resolve()));
+      return port;
+    }
+  }
+  throw new Error("Could not find a free port.");
 }
 
 test.skipIf(process.getuid?.() === 0)("serves an entry document that says why the design folder could not be read", async ({ onTestFinished }) => {
@@ -348,7 +360,7 @@ test("serves on the requested port when it is free", async ({ onTestFinished }) 
 test("uses the next port when the requested port is busy, and leaves the busy port to its owner", async ({ onTestFinished }) => {
   const { designDir } = await folder(onTestFinished, "access-design-port-next-");
   const busy = await holdConsecutivePorts(onTestFinished, 1);
-  const server = await startServer({ designDir, template, port: busy });
+  const server = await startServer({ designDir, template, port: busy, tryHigherPorts: true });
   let closed = false;
   onTestFinished(() => (closed ? Promise.resolve() : server.close()));
   expect(server.port).toBe(busy + 1);
@@ -363,7 +375,7 @@ test("uses the next port when the requested port is busy, and leaves the busy po
 test("skips several busy ports in order", async ({ onTestFinished }) => {
   const { designDir } = await folder(onTestFinished, "access-design-port-several-");
   const busy = await holdConsecutivePorts(onTestFinished, 3);
-  const server = await startServer({ designDir, template, port: busy });
+  const server = await startServer({ designDir, template, port: busy, tryHigherPorts: true });
   onTestFinished(() => server.close());
   expect(server.port).toBe(busy + 3);
   expect(server.url).toBe(`http://127.0.0.1:${busy + 3}/`);
@@ -387,7 +399,7 @@ test("tries the next port when listening fails because the port was taken after 
     process.nextTick(() => this.emit("error", Object.assign(new Error(`listen EADDRINUSE: 127.0.0.1:${port}`), { code: "EADDRINUSE" })));
     return this;
   });
-  const server = await startServer({ designDir, template, port });
+  const server = await startServer({ designDir, template, port, tryHigherPorts: true });
   onTestFinished(() => server.close());
   expect(server.port).toBe(port + 1);
   expect(listen).toHaveBeenCalledTimes(2);
@@ -403,7 +415,7 @@ test("reports other listen errors without trying another port", async ({ onTestF
     process.nextTick(() => this.emit("error", Object.assign(new Error(`listen EACCES: permission denied 127.0.0.1:${port}`), { code: "EACCES" })));
     return this;
   });
-  await expect(startServer({ designDir, template, port })).rejects.toMatchObject({ code: "EACCES" });
+  await expect(startServer({ designDir, template, port, tryHigherPorts: true })).rejects.toMatchObject({ code: "EACCES" });
   expect(listen).toHaveBeenCalledOnce();
 });
 
@@ -415,7 +427,29 @@ test.for([
   const holders: Server[] = [];
   onTestFinished(() => Promise.all(holders.map(closeHolder)).then(() => undefined));
   for (let port = first; port <= 65535; port += 1) holders.push(await holdPort(port));
-  const starting = startServer({ designDir, template, port: first });
+  const starting = startServer({ designDir, template, port: first, tryHigherPorts: true });
   await expect(starting).rejects.toThrow(NoFreePortError);
   await expect(starting).rejects.toThrow(message);
+});
+
+test("reports a busy port without trying higher ports unless asked to", async ({ onTestFinished }) => {
+  const { designDir } = await folder(onTestFinished, "access-design-port-given-");
+  const busy = await holdConsecutivePorts(onTestFinished, 1);
+  const starting = startServer({ designDir, template, port: busy });
+  await expect(starting).rejects.toThrow(PortInUseError);
+  await expect(starting).rejects.toThrow(`Port ${busy} is already in use.`);
+  expect(await (await fetch(`http://127.0.0.1:${busy}/`)).text()).toBe("other program");
+});
+
+test("reports a port taken after the check without trying higher ports unless asked to", async ({ onTestFinished }) => {
+  const { designDir } = await folder(onTestFinished, "access-design-port-given-race-");
+  const port = await holdConsecutivePorts(onTestFinished, 0, 2);
+  const listen = vi.spyOn(NetServer.prototype, "listen");
+  onTestFinished(() => listen.mockRestore());
+  listen.mockImplementationOnce(function (this: NetServer) {
+    process.nextTick(() => this.emit("error", Object.assign(new Error(`listen EADDRINUSE: 127.0.0.1:${port}`), { code: "EADDRINUSE" })));
+    return this;
+  });
+  await expect(startServer({ designDir, template, port })).rejects.toThrow(`Port ${port} is already in use.`);
+  expect(listen).toHaveBeenCalledOnce();
 });

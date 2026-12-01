@@ -21,23 +21,18 @@ test("reports a missing design folder without creating files", async () => {
   }
 });
 
-test("serves on the next port when another Studio holds the requested port, and leaves it running", async () => {
+test("reports a busy port without disturbing the process that holds it", async () => {
   const folder = await createDesignFolder({ "screens/empty.html": "<title>Empty</title>" });
   try {
     const first = await startStudio(folder.designDir);
-    const port = Number(new URL(first.url).port);
+    const port = new URL(first.url).port;
 
-    const second = await startCli([folder.designDir, "--port", String(port)], folder.projectDir);
-    try {
-      // Other programs can hold the next ports, so the second Studio can move further.
-      const secondPort = Number(new URL(second.url).port);
-      expect(secondPort).toBeGreaterThan(port);
-      expect(second.output()).toContain(`Port ${port} is already in use. Access Design uses port ${secondPort}.`);
-      expect((await fetch(second.url)).status).toBe(200);
-      expect((await fetch(first.url)).status).toBe(200);
-    } finally {
-      expect(await second.stop()).toBe(0);
-    }
+    const second = await runCli([folder.designDir, "--port", port], folder.projectDir);
+
+    expect(second.exitCode).not.toBe(0);
+    expect(second.stderr).toContain(`Port ${port} is already in use`);
+    expect(second.stderr).toContain("--port");
+    expect((await fetch(first.url)).status).toBe(200);
     expect(await first.stop()).toBe(0);
   } finally {
     await folder.dispose();
@@ -48,19 +43,17 @@ test("serves on the next port when another Studio holds the requested port, and 
 // listener on all interfaces does not stop a later 127.0.0.1 listener, which
 // would then take that program's loopback connections.
 for (const host of [undefined, "0.0.0.0", "127.0.0.1"]) {
-  test(`moves past a port that another program holds on ${host ?? "all interfaces"}, and leaves it serving`, async () => {
+  test(`reports a port that another program holds on ${host ?? "all interfaces"}, and leaves it serving`, async () => {
     const folder = await createDesignFolder({ "screens/empty.html": "<title>Empty</title>" });
     const other = await startOtherServer(host);
     try {
-      const studio = await startCli([folder.designDir, "--port", String(other.port)], folder.projectDir);
-      try {
-        expect(Number(new URL(studio.url).port)).toBeGreaterThan(other.port);
-        expect(studio.output()).toContain(`Port ${other.port} is already in use.`);
-        expect(other.server.listening).toBe(true);
-        expect(await (await fetch(`http://127.0.0.1:${other.port}/`)).text()).toBe("other program");
-      } finally {
-        expect(await studio.stop()).toBe(0);
-      }
+      const result = await runCli([folder.designDir, "--port", String(other.port)], folder.projectDir);
+
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain(`Port ${other.port} is already in use`);
+      expect(result.stderr).toContain("--port 0");
+      expect(other.server.listening).toBe(true);
+      expect(await (await fetch(`http://127.0.0.1:${other.port}/`)).text()).toBe("other program");
     } finally {
       await other.close();
       await folder.dispose();
@@ -68,18 +61,23 @@ for (const host of [undefined, "0.0.0.0", "127.0.0.1"]) {
   });
 }
 
-test("stops with an error when the requested port and every higher port are busy", async () => {
+test("without --port, moves past a busy default port and leaves the holder serving", async () => {
   const folder = await createDesignFolder({ "screens/empty.html": "<title>Empty</title>" });
-  const other = await holdPort(65535);
+  // Port 4317 may already be busy, for example with a Studio that a developer runs. That is also a busy default port.
+  const holder = await holdPort(4317).catch(() => undefined);
   try {
-    const result = await runCli([folder.designDir, "--port", "65535"], folder.projectDir);
-
-    expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain("Port 65535 is already in use, and there is no higher port.");
-    expect(result.stderr).toContain("--port 0");
-    expect(await (await fetch("http://127.0.0.1:65535/")).text()).toBe("other program");
+    const studio = await startCli(["run", ".design"], folder.projectDir);
+    try {
+      const port = Number(new URL(studio.url).port);
+      expect(port).toBeGreaterThan(4317);
+      expect(studio.output()).toContain(`Port 4317 is already in use. Access Design uses port ${port}.`);
+      expect((await fetch(studio.url)).status).toBe(200);
+      if (holder) expect(await (await fetch("http://127.0.0.1:4317/")).text()).toBe("other program");
+    } finally {
+      expect(await studio.stop()).toBe(0);
+    }
   } finally {
-    await other.close();
+    await holder?.close();
     await folder.dispose();
   }
 });

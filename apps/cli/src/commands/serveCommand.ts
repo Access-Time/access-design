@@ -1,6 +1,6 @@
 import path from "node:path";
 import { readEntryDocumentTemplate } from "../entryDocument/entryDocument.js";
-import { NoFreePortError, startServer } from "../server/startServer.js";
+import { NoFreePortError, PortInUseError, startServer } from "../server/startServer.js";
 import { checkDesignFolder } from "./checkDesignFolder.js";
 import { errorMessage, reportCommandError } from "./commandErrors.js";
 import type { ServeArguments } from "./createProgram.js";
@@ -17,10 +17,13 @@ export async function serveCommand(options: ServeOptions): Promise<number> {
   const template = await readEntryDocumentTemplate(options.studioDir);
   let server;
   try {
-    server = await startServer({ designDir, template, port: options.port });
+    server = await startServer({ designDir, template, port: options.port, tryHigherPorts: !options.portGiven });
   } catch (error) {
+    if (error instanceof PortInUseError) {
+      return reportCommandError(`${error.message} Choose another port with --port <number>, or use --port 0 for any free port.`);
+    }
     if (error instanceof NoFreePortError) {
-      return reportCommandError(`${error.message} Choose a lower port with --port <number>, or use --port 0 for any free port.`);
+      return reportCommandError(`${error.message} Choose a free port with --port <number>, or use --port 0 for any free port.`);
     }
     throw error;
   }
