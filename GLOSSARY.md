@@ -25,5 +25,8 @@ The area in Studio where people view and explore the screens of a design folder.
 A folder beneath `.design/screens/` that groups screens in the canvas. Nested folders define nested pages.
 _Avoid_: Screen category
 
+**Screen arrangement**:
+The organization of a page's screens into rows and columns. Screens keep their own sizes, and Studio calculates their positions within the arrangement.
+
 **Design library**:
 A collection of design reference screens, which can be stored in an ordinary page named `library`. Studio does not treat the library as a separate page type.
