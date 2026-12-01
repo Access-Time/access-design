@@ -9,6 +9,7 @@ export function App() {
     focusedScreen,
     viewRequest,
     panelOpen,
+    screenListsKey,
     feed,
     screens,
     selectPage,
@@ -25,6 +26,7 @@ export function App() {
           selectedPage={selectedPage}
           focusedScreen={focusedScreen}
           open={panelOpen}
+          screenListsKey={screenListsKey}
           onToggle={togglePanel}
           onSelectPage={selectPage}
           onFocusScreen={focusScreen}

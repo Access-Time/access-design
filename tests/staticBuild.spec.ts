@@ -255,6 +255,15 @@ test("navigates pages, focuses screens, pans, zooms, and fits without a local pr
     await expect(zoomLabel(page)).toHaveText(fitted ?? "");
     expect(await frameBox(page, "Start")).toEqual(before);
 
+    // A collapsed screen list stays collapsed after a reload of the built canvas.
+    await navigationButton(page, "Screens in Uncategorized").click();
+    await expect(navigationButton(page, "Overview")).toHaveCount(0);
+    await page.reload();
+    await expect(navigationButton(page, "Screens in Uncategorized")).toHaveAttribute("aria-expanded", "false");
+    await expect(navigationButton(page, "Overview")).toHaveCount(0);
+    await navigationButton(page, "Screens in Uncategorized").click();
+    await expect(navigationButton(page, "Overview")).toBeVisible();
+
     await navigationButton(page, "Mobile, 1 screen").click();
     await expect(page.locator("[data-ad-screen]")).toHaveCount(1);
     await expect(screenFigure(page, "Start")).toBeVisible();

@@ -63,6 +63,25 @@ function entryData(html: string): unknown {
   return JSON.parse(match[1]);
 }
 
+test("identifies each design folder with a stable ID that does not reveal its path", async ({ onTestFinished }) => {
+  const one = await folder(onTestFinished, "access-design-id-one-");
+  const two = await folder(onTestFinished, "access-design-id-two-");
+  const folderId = async (designDir: string): Promise<unknown> => {
+    const server = await startServer({ designDir, template, port: 0 });
+    try {
+      return Reflect.get(entryData(await (await fetch(server.url)).text()) as object, "designFolderId");
+    } finally {
+      await server.close();
+    }
+  };
+  const first = await folderId(one.designDir);
+  expect(first).toMatch(/^[0-9a-f]{16,}$/);
+  // A restart, or another spelling of the same folder, keeps the ID.
+  expect(await folderId(one.designDir)).toBe(first);
+  expect(await folderId(path.join(one.dir, "./.design/"))).toBe(first);
+  expect(await folderId(two.designDir)).not.toBe(first);
+});
+
 test("answers / and /index.html with a live entry document of the current folder, never with index.html on disk", async ({ onTestFinished }) => {
   const { designDir } = await folder(onTestFinished, "access-design-entry-");
   await mkdir(path.join(designDir, "screens/booking"), { recursive: true });
@@ -84,6 +103,7 @@ test("answers / and /index.html with a live entry document of the current folder
       pages: [{ path: "booking" }],
       screens: [{ path: "screens/booking/a.html", page: "booking", name: "Choose" }],
       live: { instanceId: expect.any(String), revision: 0 },
+      designFolderId: expect.any(String),
     });
   }
   const head = await fetch(server.url, { method: "HEAD" });
@@ -296,6 +316,7 @@ test.skipIf(process.getuid?.() === 0)("serves an entry document that says why th
     pages: [],
     screens: [],
     live: { instanceId: expect.any(String), revision: 0, readError: expect.stringMatching(/^Could not read the design folder: .*EACCES/) },
+    designFolderId: expect.any(String),
   });
 });
 

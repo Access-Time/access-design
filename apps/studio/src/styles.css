@@ -144,6 +144,42 @@
     background: #eef2ff;
   }
 
+  .page-row {
+    position: relative;
+  }
+
+  /* Every row keeps room for the arrow, so names line up whether a page has one or not. */
+  .tree-slot {
+    width: 14px;
+    flex-shrink: 0;
+  }
+
+  /* The arrow is its own button over the slot of its page row, so a click on it never selects the page. */
+  .screen-list-toggle {
+    position: absolute;
+    top: 50%;
+    z-index: 1;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border-radius: 4px;
+    color: #a0a9b8;
+  }
+
+  .screen-list-toggle svg {
+    display: block;
+    width: 14px;
+    height: 14px;
+  }
+
+  .page-row:has(.folder-row[aria-current="page"]) .screen-list-toggle {
+    color: #4565d8;
+  }
+
   .screen-row {
     font-size: 10px;
     color: #87909e;

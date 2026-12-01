@@ -161,6 +161,27 @@ test("shows added, moved, and removed screens and folders without a reload", asy
   expect(await figureBox(page, "Choose a space")).toEqual(chooseBox);
 });
 
+test("keeps collapsed screen lists through added and removed pages, and new pages start expanded", async ({ page, openDesign }) => {
+  const live = await openDesign({
+    "screens/booking/choose.html": mobileScreen("Choose"),
+    "screens/library/foundations.html": mobileScreen("Foundations"),
+  });
+  const navigation = page.getByRole("navigation", { name: "Folder pages" });
+  const button = (name: string) => navigation.getByRole("button", { name, exact: true });
+  await button("Screens in Booking").click();
+  await expect(button("Choose")).toHaveCount(0);
+
+  await live.write("screens/checkout/pay.html", mobileScreen("Pay"));
+  await expect(button("Screens in Checkout")).toHaveAttribute("aria-expanded", "true");
+  await expect(button("Pay")).toBeVisible();
+  await live.remove("screens/library");
+  await expect(button("Library, 1 screen")).toHaveCount(0);
+  await live.write("screens/booking/confirm.html", mobileScreen("Confirm"));
+  await expect(button("Booking, 2 screens")).toBeVisible();
+  await expect(button("Screens in Booking")).toHaveAttribute("aria-expanded", "false");
+  await expect(button("Confirm")).toHaveCount(0);
+});
+
 test("keeps the last valid version while a screen cannot be read, then recovers", async ({ page, openDesign }) => {
   const design = await openDesign({ "screens/saved.html": mobileScreen("Saved", "<h1>Saved content</h1>") });
   const screen = screenElement(page, "Saved");

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { BigIntStats } from "node:fs";
 import { open, realpath, stat, type FileHandle } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
@@ -52,10 +53,11 @@ const loopbackHost = "127.0.0.1";
 
 export async function startServer(options: ServerOptions): Promise<RunningServer> {
   const designDir = await realpath(options.designDir);
+  const designFolderId = createHash("sha256").update(designDir).digest("hex").slice(0, 32);
 
   let changes: ChangeEvents | undefined;
   const server = createServer((request, response) => {
-    handleRequest(request, response, designDir, options.template, changes).catch((error: unknown) => {
+    handleRequest(request, response, designDir, designFolderId, options.template, changes).catch((error: unknown) => {
       console.error(`access-design: could not answer ${request.method} ${request.url}: ${errorMessage(error)}`);
       if (!response.headersSent) sendText(response, 500, "Internal error.");
       else response.destroy();
@@ -142,6 +144,7 @@ async function handleRequest(
   request: IncomingMessage,
   response: ServerResponse,
   designDir: string,
+  designFolderId: string,
   template: string,
   changes: ChangeEvents | undefined,
 ): Promise<void> {
@@ -173,7 +176,7 @@ async function handleRequest(
   if (requested !== undefined && isEntryDocumentPath(designDir, requested)) {
     const { instanceId, revision, readError, pages, screens } = changes.current();
     const live = readError === undefined ? { instanceId, revision } : { instanceId, revision, readError };
-    const html = createEntryDocument(template, { pages, screens, live });
+    const html = createEntryDocument(template, { pages, screens, live, designFolderId });
     response.writeHead(200, {
       "Content-Type": contentTypeFor(entryDocumentName),
       "Content-Length": Buffer.byteLength(html),

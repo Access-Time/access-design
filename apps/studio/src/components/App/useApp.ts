@@ -36,6 +36,7 @@ export function useApp() {
     focusedScreen,
     viewRequest,
     panelOpen,
+    screenListsKey: start.screenListsKey,
     feed,
     screens,
     selectPage,
