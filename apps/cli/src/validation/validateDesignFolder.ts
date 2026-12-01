@@ -1,12 +1,20 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { normalizeMetaName, readScreenMetadata } from "@access-design/shared/screenMetadata";
+import { resolvePageArrangement, type ArrangementScreen } from "@access-design/shared/screenArrangement";
+import {
+  arrangementMetadataNames,
+  normalizeMetaName,
+  readScreenMetadata,
+  type ArrangementMetadata,
+  type ScreenMetadata,
+} from "@access-design/shared/screenMetadata";
+import type { ScreenRecord } from "@access-design/shared/snapshot";
 import { locateScreensFolder, readDesignFolder } from "../designFolder/readDesignFolder.js";
 import { readCssFacts, type CssFacts, type CssReference } from "./cssFacts.js";
 import type { Diagnostic, ValidationReport } from "./diagnostics.js";
 import { LocalReferences } from "./localReferences.js";
 import { checkRootSize } from "./rootSize.js";
-import { readScreenDocument, type ResourceReference, type ScreenDocument, type SourcePosition } from "./screenDocument.js";
+import { readScreenDocument, type LocatedMetaTag, type ResourceReference, type ScreenDocument, type SourcePosition } from "./screenDocument.js";
 
 const screensFolder = "screens";
 
@@ -20,6 +28,8 @@ class ValidationRun {
   private readonly references: LocalReferences;
   private readonly stylesheets = new Set<string>();
   private readonly pendingStylesheets: string[] = [];
+  /** Screens grouped by page path, for arrangement checks across screens. */
+  private readonly pageArrangements = new Map<string, LocatedArrangement[]>();
 
   constructor(private readonly designDir: string) {
     this.references = new LocalReferences(designDir);
@@ -27,13 +37,14 @@ class ValidationRun {
 
   async validate(): Promise<ValidationReport> {
     await this.checkScreensFolder();
-    let screens: string[] = [];
+    let screens: ScreenRecord[] = [];
     try {
-      screens = (await readDesignFolder(this.designDir)).screens.map((screen) => screen.path);
+      screens = (await readDesignFolder(this.designDir)).screens;
     } catch (error) {
       this.reportUnreadable(screensFolder, error, "folder");
     }
     for (const screen of screens) await this.checkScreen(screen);
+    this.checkArrangementConflicts();
     for (let next = this.pendingStylesheets.shift(); next !== undefined; next = this.pendingStylesheets.shift()) {
       await this.checkStylesheet(next);
     }
@@ -62,11 +73,12 @@ class ValidationRun {
     }
   }
 
-  private async checkScreen(screenPath: string): Promise<void> {
+  private async checkScreen({ path: screenPath, page }: ScreenRecord): Promise<void> {
     const source = await this.readText(screenPath);
     if (source === undefined) return;
     const document = readScreenDocument(source);
-    this.checkMetadata(screenPath, document);
+    const metadata = this.checkMetadata(screenPath, document);
+    this.collectArrangementMetadata(screenPath, page, document, metadata.arrangementMetadata);
     if (document.quirksMode) {
       this.diagnostics.push({
         severity: "warning",
@@ -130,17 +142,53 @@ class ValidationRun {
     }
   }
 
-  private checkMetadata(screenPath: string, document: ScreenDocument): void {
+  /** Report the dimension and arrangement metadata errors of one screen. */
+  private checkMetadata(screenPath: string, document: ScreenDocument): ScreenMetadata {
     const fileName = screenPath.split("/").pop() ?? screenPath;
-    for (const diagnostic of readScreenMetadata(document.head, fileName).diagnostics) {
-      const tag = document.head.meta.find((meta) => normalizeMetaName(meta.name) === diagnostic.metadataName);
+    const metadata = readScreenMetadata(document.head, fileName);
+    for (const diagnostic of [...metadata.diagnostics, ...metadata.arrangementMetadata.diagnostics]) {
       this.diagnostics.push({
         severity: "error",
         code: diagnostic.code,
         path: screenPath,
-        ...tag?.position,
+        ...findMetaTag(document, diagnostic.metadataName)?.position,
         message: diagnostic.message,
       });
+    }
+    return metadata;
+  }
+
+  /** Keep the arrangement metadata of each screen by page, for `checkArrangementConflicts`. */
+  private collectArrangementMetadata(
+    screenPath: string,
+    page: string,
+    document: ScreenDocument,
+    arrangementMetadata: ArrangementMetadata,
+  ): void {
+    const screens = this.pageArrangements.get(page) ?? [];
+    screens.push({
+      path: screenPath,
+      arrangementMetadata,
+      position: findMetaTag(document, arrangementMetadataNames.column)?.position,
+    });
+    this.pageArrangements.set(page, screens);
+  }
+
+  /** Report each conflict at every involved screen, at its column tag. */
+  private checkArrangementConflicts(): void {
+    for (const screens of this.pageArrangements.values()) {
+      const positions = new Map(screens.map((screen) => [screen.path, screen.position]));
+      for (const conflict of resolvePageArrangement(screens).diagnostics) {
+        for (const screenPath of conflict.paths) {
+          this.diagnostics.push({
+            severity: "error",
+            code: conflict.code,
+            path: screenPath,
+            ...positions.get(screenPath),
+            message: conflict.message,
+          });
+        }
+      }
     }
   }
 
@@ -168,6 +216,14 @@ class ValidationRun {
       message: `The ${isFolder ? "folder" : "file"} cannot be read${code ? ` (${code})` : ""}. Check its permissions.`,
     });
   }
+}
+
+interface LocatedArrangement extends ArrangementScreen {
+  position: SourcePosition | undefined;
+}
+
+function findMetaTag(document: ScreenDocument, metadataName: string): LocatedMetaTag | undefined {
+  return document.head.meta.find((meta) => normalizeMetaName(meta.name) === metadataName);
 }
 
 function sortDiagnostics(diagnostics: Diagnostic[]): Diagnostic[] {

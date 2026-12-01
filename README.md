@@ -10,7 +10,7 @@ Use it to try ideas and iterate on the designs of smaller projects without Figma
 
 The package contains Studio (the read-only review app), a `validate` command that finds authoring errors, a `build` command that writes Studio into a static entry document for static hosting, and an agent skill that teaches Codex and Claude Code the folder format. Studio and `validate` never change your files. `build` writes only `.design/index.html`.
 
-![Access Design Studio. The Pages panel lists each page folder and its screens. The canvas shows every screen of the design folder at its own size.](media/canvas-all-pages.webp)
+![Access Design Studio. The Pages panel lists each page folder and its screens. The canvas shows the screen of the first page, Library, at its own size.](media/canvas-all-pages.webp)
 
 *The skill's example folder in Studio. Each folder below `screens/` is a page, and each HTML file is a screen.*
 
@@ -149,7 +149,7 @@ A command name counts only as the first argument. To serve a design folder named
 - Click the arrow at the left of a page row to collapse or expand the screen rows of that page. Its nested pages stay listed. The arrow does not change the shown page, the focused screen, or the view. Click the rest of the row to show the page; this also expands its screen list. This browser remembers each collapsed list for each design folder.
 - Clicks, links, and forms inside screens do nothing, so a drag never changes a screen.
 
-![A focused mobile screen at 78% zoom. Its row in the Pages panel and its frame are highlighted, and its label shows "Sign in · Mobile" and "390 × 844".](media/canvas-focus.webp)
+![A focused mobile screen at 78% zoom, below the edge of the desktop screen. Its row in the Pages panel and its frame are highlighted, and its label shows "Sign in · Mobile" and "390 × 844".](media/canvas-focus.webp)
 
 ## Share a static canvas
 
@@ -200,11 +200,43 @@ The build replaces an `index.html` that an earlier build wrote. If `.design/inde
 
 - Each axis resolves separately: metadata, then a definite CSS `width` or `height` on `html` or `body`, then 1920 × 1080.
 - References to stylesheets, fonts, and images are relative to the file that contains them, and must stay inside the design folder.
-- Studio places screens automatically in one row, grouped by page and sorted by path. You cannot drag screens to new positions.
+- Studio groups screens by page and sorts them by path. Each page arranges its screens in rows and columns; see [Screen arrangement](#screen-arrangement). You cannot drag screens to new positions.
 
-The skill example `skills/access-design/example/.design/` is a complete small folder. Here is its **Sign in** page in Studio. The page includes its nested page **Reset password**, and each screen keeps its own size:
+The skill example `skills/access-design/example/.design/` is a complete small folder. Here is its **Sign in** page in Studio. The page includes its nested page **Reset password**, and each screen keeps its own size. The mobile screen declares row 1, so it appears below the desktop screen:
 
-![The Sign in page chosen in the Pages panel. The canvas shows "Sign in · Desktop" at 1440 × 900, "Sign in · Mobile" at 390 × 844, and "Reset password · Mobile" from the nested page.](media/canvas-page.webp)
+![The Sign in page chosen in the Pages panel. The canvas shows "Sign in · Desktop" at 1440 × 900, with "Sign in · Mobile" at 390 × 844 below it, and "Reset password · Mobile" from the nested page to the right.](media/canvas-page.webp)
+
+### Screen arrangement
+
+Screen arrangement is the organization of a page's screens into rows and columns. Each screen can declare its cell with two optional tags in its `<head>`:
+
+```html
+<meta name="access-design-row" content="0">
+<meta name="access-design-column" content="1">
+```
+
+- Each value is a signed whole number, such as `0`, `3`, or `-1`. Leading zeros are accepted, so `01` is 1. A plus sign (`+1`), fractions (`1.5`), units (`1px`), exponents (`1e2`), and empty or missing `content` are invalid.
+- Lower rows appear above. Lower columns appear to the left. Zero is an ordinary index, not a fixed point on the canvas.
+- An omitted row is row 0.
+- An omitted column is assigned automatically. Studio first reserves every explicit cell of the page. Then each row gives its remaining screens the lowest free columns from 0 upward, in file-path order. A screen with only a column reserves that column in row 0.
+- Negative indices add rows above row 0 or columns to the left of column 0, so the other screens keep their indices.
+- Unused indices take no space. Rows 0 and 10 sit as close together as rows 0 and 1 when no row lies between them.
+- Each column is as wide as its widest screen. Each row is as tall as its tallest screen, including its frame label. Screens align to the top-left corner of their cells, with 90 canvas pixels between occupied rows and columns.
+- Each page has its own grid. Equal cells in different pages do not conflict. When Studio shows a page with its nested pages, each page keeps its own grid, and Studio places the page areas side by side without overlap.
+- The arrangement does not depend on the browser width. Resizing the window does not move screens.
+- A page without arrangement metadata keeps one row in file-path order.
+
+`access-design validate` reports arrangement errors, and each error fails validation:
+
+| Code | Cause |
+| --- | --- |
+| `invalid-arrangement-metadata` | A value that is not a signed whole number, or a tag without a `content` attribute. |
+| `duplicate-arrangement-metadata` | More than one tag for the same axis in one screen, even with the same value. |
+| `conflicting-arrangement-cell` | Two or more screens of one page declare the same row and column. Validation reports the error at each of these screens. |
+
+A screen with any of these errors ignores both its row and its column. Studio still shows the screen, in row 0 at an automatic column. In a conflict, every involved screen falls back this way, so no screen keeps the cell.
+
+In the skill example, `screens/sign-in/mobile.html` declares only `access-design-row` with the value `1`. Its column is automatic, so it takes column 0 of row 1. `desktop.html` has no arrangement metadata, so it stays in row 0, column 0, and the mobile screen appears below it. The nested page **Reset password** keeps its own grid to the right.
 
 ## Develop from source
 

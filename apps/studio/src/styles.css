@@ -263,11 +263,14 @@
   }
 
   .screen-frame {
+    /* Matches frameHeadHeight in Canvas/view.ts, which placement and Fit use. */
+    --frame-head-height: 33px;
+    position: relative;
     margin: 0;
   }
 
   .frame-head {
-    height: 33px;
+    height: var(--frame-head-height);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -322,10 +325,26 @@
     font-size: 12px;
   }
 
+  /*
+   * Rows reserve space for the label and the body only, so the list covers the
+   * bottom of the body instead of reaching into the gap or the next row. It
+   * covers at most a third of the body, so most of the screen stays visible on
+   * any screen size. Wheel input pans the canvas instead of scrolling the
+   * list, so the list's title gives the full text.
+   */
   .screen-diagnostics {
-    margin: 8px 0 0;
-    padding: 0;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-height: calc((100% - var(--frame-head-height)) / 3);
+    overflow: auto;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 6px 8px;
     list-style: none;
+    background: #fff6f5f2;
+    border-top: 1px solid #f3c6c2;
     color: #b42318;
     font-size: 10px;
     line-height: 1.5;

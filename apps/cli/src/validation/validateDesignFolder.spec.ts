@@ -214,3 +214,30 @@ test("accepts a top-level file whose name starts with two dots", async ({ design
   await writeFile(path.join(designDir, "screens/home.html"), '<!doctype html><link rel="stylesheet" href="../..x.css">');
   expect(await validateDesignFolder(designDir)).toEqual({ screenCount: 1, stylesheetCount: 1, diagnostics: [] });
 });
+
+test("reports invalid, duplicate, and conflicting screen arrangement only within a page", async ({ designDir }) => {
+  const write = (file: string, meta: string) =>
+    writeFile(path.join(designDir, "screens", file), `<!doctype html>\n<title>Screen</title>\n${meta}`);
+  await mkdir(path.join(designDir, "screens/flow/nested"), { recursive: true });
+  await write("duplicate.html", '<meta name="access-design-row" content="1">\n<meta name="Access-Design-Row" content="1">');
+  await write("invalid.html", '<meta name="access-design-column" content="2px">');
+  await write("root.html", '<meta name="access-design-row" content="1">\n<meta name="access-design-column" content="1">');
+  await write("flow/a.html", '<meta name="access-design-column" content="1">');
+  await write("flow/b.html", '<meta name="access-design-row" content="0">\n<meta name="access-design-column" content="1">');
+  await write("flow/c.html", '<meta name="access-design-row" content="-1">');
+  await write("flow/nested/a.html", '<meta name="access-design-column" content="1">');
+
+  const report = await validateDesignFolder(designDir);
+  expect(report.diagnostics.map(({ severity, code, path, line }) => ({ severity, code, path, line }))).toStrictEqual([
+    { severity: "error", code: "duplicate-arrangement-metadata", path: "screens/duplicate.html", line: 3 },
+    { severity: "error", code: "conflicting-arrangement-cell", path: "screens/flow/a.html", line: 3 },
+    { severity: "error", code: "conflicting-arrangement-cell", path: "screens/flow/b.html", line: 4 },
+    { severity: "error", code: "invalid-arrangement-metadata", path: "screens/invalid.html", line: 3 },
+  ]);
+  expect(report.diagnostics[1]?.message).toBe(
+    "Row 0, column 1 is declared by 2 screens: screens/flow/a.html, screens/flow/b.html. Give each screen its own cell.",
+  );
+  expect(report.diagnostics[3]?.message).toBe(
+    'access-design-column has the value "2px". Use a whole number without units, such as "0" or "-1".',
+  );
+});

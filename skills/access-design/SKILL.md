@@ -7,7 +7,7 @@ description: Use when creating, editing, or reviewing HTML/CSS design screens in
 
 A design folder (usually `.design/`) holds screens as ordinary HTML and CSS files. The `access-design` command validates the folder and serves Studio, a read-only browser app that shows the screens on a canvas. It can also write Studio into a static entry document for static hosting. You change designs only by editing files. Studio from `run` follows each saved file.
 
-This skill ships in the `@accesstime/access-design` package. It follows screen sizing contract version 1 and validation contract version 1.
+This skill ships in the `@accesstime/access-design` package. It follows screen sizing contract version 1 and validation contract version 2.
 
 ## Commands
 
@@ -53,7 +53,7 @@ npx --no access-design build .design          # write .design/index.html for sta
 - After you move a screen to a folder of another depth, correct its relative references. Remove a folder that the move left empty, unless the user wants that page.
 - The page name comes from the folder name. `booking-flow` becomes "Booking flow".
 - The screen name is the `<title>` text. Without a title, the filename is used: `choose-a_space.html` becomes "Choose a space".
-- Studio places screens in one row, sorted by path. It compares text, not numbers. Use `01-`, `02-` prefixes when order matters.
+- Studio sorts screens by path. It compares text, not numbers. Use `01-`, `02-` prefixes when order matters. Each page arranges its screens in rows and columns; see [Arrangement](#arrangement).
 
 `example/.design/` beside this file is a complete small folder. It has separate mobile and desktop screens, a nested page, a library page, and a shared stylesheet, font, and image.
 
@@ -69,6 +69,8 @@ npx --no access-design build .design          # write .design/index.html for sta
   <title>Sign in · Mobile</title>
   <meta name="access-design-width" content="390">
   <meta name="access-design-height" content="844">
+  <!-- Row 1 puts this screen below desktop.html, which stays in the default row 0. -->
+  <meta name="access-design-row" content="1">
   <link rel="stylesheet" href="../../shared/theme.css">
   <style>
     .mobile { display: grid; gap: 28px; padding: 56px 24px; }
@@ -93,7 +95,7 @@ npx --no access-design build .design          # write .design/index.html for sta
 
 - Start each screen with `<!doctype html>`.
 - Make one screen file for each size. Put mobile and desktop versions in the same page folder, and say the size in the title.
-- Only `<body>` content renders. From `<head>`, Studio reads the title, the size metadata, stylesheet links, and `<style>`.
+- Only `<body>` content renders. From `<head>`, Studio reads the title, the size and arrangement metadata, stylesheet links, and `<style>`.
 - Scripts never run, and clicks, links, and forms do nothing. Show each state (error, empty, open menu) as its own screen with static HTML.
 
 ### Size
@@ -119,6 +121,33 @@ Recommended sizes (any positive size is valid):
 | Tablet, portrait | 834 × 1194 (or 768 × 1024) |
 | Laptop | 1280 × 800 or 1440 × 900 |
 | Desktop | 1920 × 1080 (the default) |
+
+### Arrangement
+
+Studio arranges the screens of each page in a grid of rows and columns. Lower rows appear above. Lower columns appear to the left. Both tags are optional:
+
+`example/.design/screens/sign-in/mobile.html`:
+
+```html
+  <!-- Row 1 puts this screen below desktop.html, which stays in the default row 0. -->
+  <meta name="access-design-row" content="1">
+```
+
+```html
+<meta name="access-design-column" content="-1">
+```
+
+- The value is a signed whole number: `0`, `2`, `-1`. Leading zeros are accepted (`01` is 1). `+1`, `1.5`, `1px`, `1e2`, and empty or missing content are errors.
+- Use one tag for each axis. Two tags for the same axis is an error, even with the same value.
+- An omitted row is row 0. A column-only screen reserves that column in row 0.
+- An omitted column is automatic. Studio reserves every explicit cell of the page first. Then each row gives its remaining screens the lowest free columns from 0 upward, in path order.
+- Use a negative row to add a screen above row 0, and a negative column to add one left of column 0. The other screens keep their indices.
+- Indices only set the order. Unused indices take no space: rows 0 and 5 sit as close as rows 0 and 1 when no row lies between them.
+- Each column is as wide as its widest screen. Each row is as tall as its tallest screen and its label. Screens sit at the top-left of their cells, 90 px apart. The Studio window width never changes the arrangement.
+- Each page has its own grid. A nested page keeps a separate grid beside its parent page's grid. The same cell in two pages is valid.
+- A page without arrangement metadata stays one row in path order.
+- Two screens of one page with the same row and column is an error (`conflicting-arrangement-cell`).
+- A screen with any arrangement error ignores both its row and its column. Studio shows it in row 0 at an automatic column. In a conflict, every involved screen falls back; none keeps the cell.
 
 ## Shared styles, fonts, and images
 
@@ -164,6 +193,9 @@ Each problem is one line: `<path>[:<line>:<column>]: <severity> <code>: <message
 | --- | --- |
 | `invalid-dimension-metadata` | Write a plain number: `content="390"`. |
 | `duplicate-dimension-metadata` | Keep one tag for that axis. |
+| `invalid-arrangement-metadata` | Write a signed whole number: `content="0"` or `content="-1"`. |
+| `duplicate-arrangement-metadata` | Keep one row tag and one column tag. |
+| `conflicting-arrangement-cell` | Give each screen of the page its own row and column. The error is reported at every involved screen. |
 | `invalid-css-size` | Write a valid length on the root: `390px`, not `390` or `390 px`. |
 | `missing-resource` | Correct the relative path, or add the file. |
 | `resource-case-mismatch` | Match the letter case of the file name. |
