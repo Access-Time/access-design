@@ -3,7 +3,7 @@ import { configDefaults, defineConfig } from "vitest/config";
 
 // The rendering modules use the DOM and CSSOM (`@scope`, `CSSImportRule`, `adoptedStyleSheets`),
 // the screen frame module mounts screens through them, and the canvas world shows its
-// transform with Web Animations, so their specs run in Chromium.
+// transform through a constructed stylesheet, so their specs run in Chromium.
 // Other specs run in Node.
 const browserSpecs = [
   "src/rendering/**/*.spec.ts",

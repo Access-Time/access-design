@@ -18,6 +18,16 @@ test("shows the transform without writing a style attribute that design selector
   expect(element.hasAttribute("style")).toBe(false);
 });
 
+test("shows the transform without an animation, so the world at rest is not a compositor layer", () => {
+  // A transform animation gives the world its own layer. The panel and toolbar
+  // that overlap it then get layers too, and on Linux and Windows their text
+  // loses subpixel anti-aliasing.
+  const element = world();
+  const shown = showWorldTransform(element, "scale(0.5)");
+  shown.show("scale(0.25)");
+  expect(element.getAnimations()).toEqual([]);
+});
+
 test("composites the world only while it moves", () => {
   const element = world();
   const shown = showWorldTransform(element, "none");
