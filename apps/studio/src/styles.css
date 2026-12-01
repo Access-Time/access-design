@@ -263,6 +263,7 @@
   }
 
   .screen-frame {
+    position: relative;
     margin: 0;
   }
 
@@ -322,10 +323,23 @@
     font-size: 12px;
   }
 
+  /*
+   * Rows reserve space for the label and the body only, so the list covers the
+   * bottom of the body instead of reaching into the gap or the next row.
+   */
   .screen-diagnostics {
-    margin: 8px 0 0;
-    padding: 0;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-height: calc(100% - 33px);
+    overflow: auto;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 6px 8px;
     list-style: none;
+    background: #fff6f5f2;
+    border-top: 1px solid #f3c6c2;
     color: #b42318;
     font-size: 10px;
     line-height: 1.5;

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { placeScreens, singleRowCells, type PlacementInput } from "./placement";
+import { placeScreens, type PlacementInput } from "./placement";
 
 // Rules: origin (40, 70), 90 px gap, a 33 px frame label above each screen body.
 // `y` is the top of the label, so a row is (tallest body + 33) high.
@@ -97,22 +97,4 @@ test("page areas sit side by side after each page's complete grid, with page-loc
 
 test("empty input places nothing", () => {
   expect(placeScreens([])).toEqual([]);
-});
-
-test("single-row cells use row 0 and each screen's index in its page's path order", () => {
-  const cells = singleRowCells([
-    { path: "screens/b/z.html", page: "b" },
-    { path: "screens/a/2.html", page: "a" },
-    { path: "screens/root.html", page: "" },
-    { path: "screens/a/10.html", page: "a" },
-    { path: "screens/a/1.html", page: "a" },
-  ]);
-  expect(Object.fromEntries(cells)).toEqual({
-    "screens/a/1.html": { row: 0, column: 0 },
-    "screens/a/10.html": { row: 0, column: 1 },
-    "screens/a/2.html": { row: 0, column: 2 },
-    "screens/b/z.html": { row: 0, column: 0 },
-    "screens/root.html": { row: 0, column: 0 },
-  });
-  expect(singleRowCells([]).size).toBe(0);
 });

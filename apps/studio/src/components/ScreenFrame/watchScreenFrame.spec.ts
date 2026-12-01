@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import type { PartialScreenSize } from "@access-design/shared/screenMetadata";
+import type { ArrangementMetadataDiagnostic, PartialScreenSize } from "@access-design/shared/screenMetadata";
 import type { PreparedScreen } from "../../rendering";
 import { changeFeed, deferred } from "../../test/async";
 import { serveDesignFiles, type DesignFile } from "../../test/designFiles";
@@ -278,4 +278,46 @@ test("loads with the screen URL, path, and versions, and stopping the frame abor
   expect(signal?.aborted).toBe(false);
   frame.stop();
   expect(signal?.aborted).toBe(true);
+});
+
+test("reports the shown version's arrangement when it changes, keeps it while a newer version is rejected, and withdraws it on stop", async () => {
+  const invalidRow: ArrangementMetadataDiagnostic = { code: "invalid-arrangement-metadata", axis: "row", metadataName: "access-design-row", values: ["1.5"], message: "Invalid row" };
+  const arranged = (arrangement: PreparedScreen["arrangement"], invalidSize = false): PreparedScreen => ({ ...prepared(invalidSize), arrangement });
+  const load = vi.fn()
+    .mockResolvedValueOnce(arranged({ row: 1, column: 2, diagnostics: [] }))
+    .mockResolvedValueOnce(arranged({ row: 1, column: 2, diagnostics: [] }))
+    .mockResolvedValueOnce(arranged({ row: 5, diagnostics: [] }, true))
+    .mockResolvedValueOnce(arranged({ diagnostics: [invalidRow] }));
+  const changes = changeFeed();
+  const reports: unknown[] = [];
+  const stop = watchScreenFrame("screens/a.html", changes.feed, {
+    onState() {},
+    onArrangement: (path, arrangement) => reports.push([path, arrangement]),
+  }, load);
+  await settle();
+  expect(reports).toEqual([["screens/a.html", { row: 1, column: 2, diagnostics: [] }]]);
+  // An equal arrangement is not reported again.
+  changes.emit("all"); await settle();
+  expect(reports).toHaveLength(1);
+  // A version rejected for its size keeps the shown version's arrangement.
+  changes.emit("all"); await settle();
+  expect(reports).toHaveLength(1);
+  changes.emit("all"); await settle();
+  expect(reports.slice(1)).toEqual([["screens/a.html", { diagnostics: [invalidRow] }]]);
+  stop();
+  expect(reports.slice(2)).toEqual([["screens/a.html", undefined]]);
+});
+
+test("a version with only arrangement diagnostics replaces the shown version and keeps frame messages empty", async () => {
+  const invalidColumn: ArrangementMetadataDiagnostic = { code: "duplicate-arrangement-metadata", axis: "column", metadataName: "access-design-column", values: ["1", "1"], message: "Duplicate column" };
+  const load = vi.fn()
+    .mockResolvedValueOnce({ ...prepared(), name: "One" })
+    .mockResolvedValueOnce({ ...prepared(), name: "Two", arrangement: { diagnostics: [invalidColumn] } });
+  const frame = watch(load);
+  await settle();
+  const first = frame.ready().attach;
+  frame.changes.emit(["screens/a.html"]); await settle();
+  expect(frame.ready()).toMatchObject({ name: "Two", messages: [] });
+  expect(frame.ready().attach).not.toBe(first);
+  frame.stop();
 });

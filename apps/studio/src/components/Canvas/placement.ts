@@ -34,18 +34,6 @@ export interface PlacedGroup {
   screens: PlacedScreen[];
 }
 
-/** Row 0, with columns in path order within each page: the arrangement of a page without arrangement metadata. */
-export function singleRowCells(screens: readonly ScreenRecord[]): ReadonlyMap<string, GridCell> {
-  const nextColumn = new Map<string, number>();
-  const cells = new Map<string, GridCell>();
-  for (const screen of [...screens].sort((a, b) => comparePaths(a.path, b.path))) {
-    const column = nextColumn.get(screen.page) ?? 0;
-    cells.set(screen.path, { row: 0, column });
-    nextColumn.set(screen.page, column + 1);
-  }
-  return cells;
-}
-
 /** Derive positions from resolved sizes; keep root-level screens last, matching navigation. */
 export function placeScreens(inputs: readonly PlacementInput[]): PlacedGroup[] {
   const byPage = new Map<string, PlacementInput[]>();
