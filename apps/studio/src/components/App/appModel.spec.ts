@@ -25,21 +25,29 @@ test("distinguishes loading, initial failure, empty design folder, and empty pag
 
 test("starts from the data of the entry document", () => {
   const live = { ...entryData, live: { instanceId: "a", revision: 2 } };
-  const start = startStudio(entryPage(JSON.stringify(live)));
+  const start = startStudio(entryPage(JSON.stringify(live)), "");
   expect(start.data).toEqual(live);
   expect(start.state).toEqual({ ...initialStudioState, data: entryData, selectedPage: "booking" });
 });
 
+test("starts on the page and screen that the URL hash names", () => {
+  const path = "screens/booking/a #.html";
+  const start = startStudio(entryPage(JSON.stringify(entryData)), "#page=booking&screen=screens/booking/a%20%23.html");
+  expect(start.state).toMatchObject({ selectedPage: "booking", focusedScreen: path, viewRequest: { kind: "focus", path } });
+  expect(startStudio(entryPage(JSON.stringify(entryData)), "#page=missing").state.selectedPage).toBe("booking");
+});
+
 test("shows an error over an empty folder when the entry document has no valid data", () => {
-  const start = startStudio(entryPage(null));
+  const start = startStudio(entryPage(null), "#page=booking");
   expect(start.data).toEqual({ pages: [], screens: [] });
   expect(canvasMessage(start.state, [])).toEqual({ title: expect.stringContaining("Run access-design build again"), alert: true });
 });
 
 test("shows why the local process could not read the design folder", () => {
   const failed = { pages: [], screens: [], live: { instanceId: "a", revision: 0, readError: "Could not read the design folder: EACCES" } };
-  const start = startStudio(entryPage(JSON.stringify(failed)));
+  const start = startStudio(entryPage(JSON.stringify(failed)), "#page=booking");
   expect(start.data).toEqual(failed);
   expect(start.state.data).toBeUndefined();
+  expect(start.state.pendingLocation).toEqual({ page: "booking", screen: null });
   expect(canvasMessage(start.state, [])).toEqual({ title: "Could not read the design folder: EACCES", alert: true });
 });

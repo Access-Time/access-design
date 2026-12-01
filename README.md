@@ -142,6 +142,7 @@ A command name counts only as the first argument. To serve a design folder named
 - Drag the background or a screen to pan. Scroll to pan too. When the canvas has keyboard focus, the arrow keys also pan.
 - Use **−** and **+**, or Ctrl/Cmd and scroll, to zoom. **Fit** shows all visible screens.
 - Press Escape to clear the focused screen. This works wherever keyboard focus is in Studio, including the Pages panel.
+- The URL names the shown page and the focused screen, for example `#page=booking&screen=screens/booking/choose.html`. Copy the URL to share that view; the link opens on the same page and screen. Each page or screen choice is a browser history entry, so Back and Forward move between them. Clearing the focused screen, and a page that Studio changes for you, such as when a live update removes the shown page, replace the current entry instead. A link that names a page or screen that no longer exists opens on the first page.
 - Opening or closing the Pages panel does not move the view.
 - Clicks, links, and forms inside screens do nothing, so a drag never changes a screen.
 
@@ -159,7 +160,7 @@ Use a static build to share the canvas through ordinary static HTTP hosting, for
 
    The command writes the static entry document, `.design/index.html`, and exits. The entry document contains Studio and the list of pages and screens, with each screen's name. It references your screens, stylesheets, fonts, and images. It does not copy or change them.
 
-2. Publish the whole `.design/` folder with your static hosting workflow. Keep its folder structure. The canvas works at the domain root or below a nested path, such as `https://example.com/designs/`. Open the folder URL, with or without a trailing `/`, or open its `index.html`. A host may serve the folder without a trailing `/` and without a redirect; the canvas still loads the screens from that folder.
+2. Publish the whole `.design/` folder with your static hosting workflow. Keep its folder structure. The canvas works at the domain root or below a nested path, such as `https://example.com/designs/`. Open the folder URL, with or without a trailing `/`, or open its `index.html`. A host may serve the folder without a trailing `/` and without a redirect; the canvas still loads the screens from that folder. To send someone to a specific page or screen, copy the URL after you choose it.
 
 3. After you change the designs, run the build again and publish the folder again. The hosted screen list and Pages panel names come from the last build. Screens and resources load from their files, so publish a build together with the design files it was built from.
 
