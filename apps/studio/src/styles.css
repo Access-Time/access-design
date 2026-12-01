@@ -144,6 +144,31 @@
     background: #eef2ff;
   }
 
+  .page-row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .page-row .folder-row {
+    flex: 1;
+  }
+
+  .screen-list-toggle {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    color: #a0a9b8;
+  }
+
+  .screen-list-toggle svg {
+    display: block;
+  }
+
   .screen-row {
     font-size: 10px;
     color: #87909e;

@@ -12,7 +12,11 @@ export function readEntryDocumentData(page: Document): EntryDocumentData {
   } catch {
     data = undefined;
   }
-  if (!isDesignFolderData(data) || ("live" in data && !isLiveRevision(data.live))) {
+  if (
+    !isDesignFolderData(data) ||
+    ("live" in data && !isLiveRevision(data.live)) ||
+    ("designFolderId" in data && typeof data.designFolderId !== "string")
+  ) {
     throw new Error("This canvas has no valid design folder data. Run access-design build again to write a new index.html.");
   }
   return data;

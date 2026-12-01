@@ -13,6 +13,13 @@ export interface EntryDocumentData extends DesignFolderData {
    * never requests the event stream.
    */
   live?: LiveRevision;
+  /**
+   * Only in a document that `access-design run` serves: an opaque ID of the
+   * design folder. Every process serves its folder at the root of the same
+   * default origin, so Studio uses the ID to keep browser storage of one
+   * folder apart from another. A built document has none.
+   */
+  designFolderId?: string;
 }
 
 /** The ID of the `<script type="application/json">` element that holds the `EntryDocumentData`. */

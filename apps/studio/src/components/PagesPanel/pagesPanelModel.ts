@@ -4,11 +4,17 @@ import { navigationPages } from "../../lib/navigationPages";
 
 export type PageEntry = ReturnType<typeof pageRows>[number];
 
-export function pageRows(data: DesignFolderData) {
+/**
+ * A collapsed page hides only the screens directly in it. Its row, its count,
+ * and its nested pages stay listed.
+ */
+export function pageRows(data: DesignFolderData, collapsedPages: ReadonlySet<string>) {
   return navigationPages(data).map((page) => {
     const depth = page.split("/").length - 1;
     const label = pageName(page);
     const count = data.screens.filter((screen) => isInPage(screen.page, page)).length;
+    const ownScreens = data.screens.filter((screen) => screen.page === page);
+    const expanded = !collapsedPages.has(page);
     return {
       row: {
         label,
@@ -17,14 +23,16 @@ export function pageRows(data: DesignFolderData) {
         ariaLabel: `${label}, ${count} ${count === 1 ? "screen" : "screens"}`,
         title: [screensFolder, page].filter(Boolean).join("/"),
         paddingLeft: 8 + depth * 12,
+        /** The control for the page's own screen list, or `undefined` when the page has no screens of its own. */
+        screenList: ownScreens.length > 0 ? { expanded, label: `Screens in ${label}` } : undefined,
       },
-      screens: data.screens
-        .filter((screen) => screen.page === page)
-        .map((screen) => ({
-          screen,
-          name: screen.name,
-          paddingLeft: 29 + depth * 12,
-        })),
+      screens: expanded
+        ? ownScreens.map((screen) => ({
+            screen,
+            name: screen.name,
+            paddingLeft: 29 + depth * 12,
+          }))
+        : [],
     };
   });
 }

@@ -30,6 +30,17 @@ test("starts from the data of the entry document", () => {
   expect(start.state).toEqual({ ...initialStudioState, data: entryData, selectedPage: "booking" });
 });
 
+test("stores screen list choices per design folder: by folder ID when served live, by document URL when built", () => {
+  const live = JSON.stringify({ ...entryData, designFolderId: "a1", live: { instanceId: "a", revision: 0 } });
+  const other = JSON.stringify({ ...entryData, designFolderId: "b2", live: { instanceId: "b", revision: 0 } });
+  expect(startStudio(entryPage(live, "/")).screenListsKey).not.toBe(startStudio(entryPage(other, "/")).screenListsKey);
+  expect(startStudio(entryPage(live, "/")).screenListsKey).toBe(startStudio(entryPage(live, "/index.html")).screenListsKey);
+  const built = startStudio(entryPage(undefined, "/one/.design/index.html")).screenListsKey;
+  expect(startStudio(entryPage(undefined, "/one/.design/")).screenListsKey).toBe(built);
+  expect(startStudio(entryPage(undefined, "/two/.design/index.html")).screenListsKey).not.toBe(built);
+  expect(startStudio(entryPage(null, "/one/.design/")).screenListsKey).toBe(built);
+});
+
 test("shows an error over an empty folder when the entry document has no valid data", () => {
   const start = startStudio(entryPage(null));
   expect(start.data).toEqual({ pages: [], screens: [] });

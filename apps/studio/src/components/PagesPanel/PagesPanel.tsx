@@ -1,6 +1,7 @@
 import { pageRows, type PageEntry } from "./pagesPanelModel";
 import type { DesignFolderData, ScreenRecord } from "@access-design/shared/snapshot";
 import { LucideIcon } from "../LucideIcon";
+import { useScreenLists } from "./useScreenLists";
 
 interface PagesPanelProps {
   data: DesignFolderData;
@@ -8,6 +9,8 @@ interface PagesPanelProps {
   selectedPage: string | null;
   focusedScreen: string | null;
   open: boolean;
+  /** Where the collapsed screen lists of this design folder are stored. */
+  screenListsKey: string;
   onToggle(): void;
   onSelectPage(page: string): void;
   onFocusScreen(screen: ScreenRecord): void;
@@ -18,30 +21,46 @@ export function PagesPanel({
   selectedPage,
   focusedScreen,
   open,
+  screenListsKey,
   onToggle,
   onSelectPage,
   onFocusScreen,
 }: PagesPanelProps) {
-  const entries = pageRows(data);
+  const { collapsedPages, toggleScreenList } = useScreenLists(screenListsKey, data);
+  const entries = pageRows(data, collapsedPages);
 
   const pageRow = (row: PageEntry["row"]) => {
-    const { label, page, count, ariaLabel, title, paddingLeft } = row;
+    const { label, page, count, ariaLabel, title, paddingLeft, screenList } = row;
     return (
-      <button
-        type="button"
-        className="folder-row"
-        aria-label={ariaLabel}
-        aria-current={selectedPage === page ? "page" : undefined}
-        title={title}
-        style={{ paddingLeft }}
-        onClick={() => onSelectPage(page)}
-      >
-        <span className="folder-icon">
-          <LucideIcon name="folder" />
-        </span>
-        <span className="row-name">{label}</span>
-        <span className="count">{count}</span>
-      </button>
+      <div className="page-row">
+        <button
+          type="button"
+          className="folder-row"
+          aria-label={ariaLabel}
+          aria-current={selectedPage === page ? "page" : undefined}
+          title={title}
+          style={{ paddingLeft }}
+          onClick={() => onSelectPage(page)}
+        >
+          <span className="folder-icon">
+            <LucideIcon name="folder" />
+          </span>
+          <span className="row-name">{label}</span>
+          <span className="count">{count}</span>
+        </button>
+        {screenList && (
+          <button
+            type="button"
+            className="screen-list-toggle"
+            aria-label={screenList.label}
+            aria-expanded={screenList.expanded}
+            title={screenList.label}
+            onClick={() => toggleScreenList(page)}
+          >
+            <LucideIcon name={screenList.expanded ? "chevron-down" : "chevron-right"} />
+          </button>
+        )}
+      </div>
     );
   };
 
