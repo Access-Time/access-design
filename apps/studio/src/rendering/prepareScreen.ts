@@ -1,7 +1,7 @@
 import { focusableSelector, makeInteractionsInert } from "./inertInteractions";
 import { designPathOf } from "../lib/designResourceUrl";
 import { fetchWithRetry } from "../lib/fetchWithRetry";
-import { resolveInlineStyleUrls, resolveReference, resolveSrcset, cssString, type LinkResource } from "./resourceUrls";
+import { resolveInlineStyleUrls, resolveReference, resolveSrcset, type LinkResource } from "./resourceUrls";
 import { installScreenBaseStyles, screenAttribute } from "./screenBaseStyles";
 import {
   readScreenMetadata,
@@ -12,7 +12,8 @@ import {
 import { removedElementNames } from "@access-design/shared/removedElements";
 import { attributeAction, isStylesheetLink } from "@access-design/shared/resourceRules";
 import { readAuthoredCssSize } from "./authoredCssSize";
-import { buildScreenStyleSheet, collectScreenCss, fetchText, type CssSource, type ReadStyleSheet, type ScreenCss } from "./screenStyles";
+import { collectScreenCss, fetchText, type CssSource, type ReadStyleSheet, type ScreenCss } from "./screenStyles";
+import { adoptScreenStyles, screenStylesAttribute } from "./screenStyleSheets";
 
 export interface PreparedScreen extends ScreenMetadata {
   /** Track missing resources too, so creating them later triggers a reload. */
@@ -63,7 +64,7 @@ export async function prepareScreen(
     versioned.searchParams.set(versionParameter, String(versionOf(dependency)));
     return versioned.href;
   };
-  let source: Document, metadata: ScreenMetadata, css: ScreenCss;
+  let source: Document, metadata: ScreenMetadata, css: ScreenCss[];
   try {
     source = new DOMParser().parseFromString(await loadScreenSource(sourceUrl, screenPath), "text/html");
     metadata = readScreenMetadata(readScreenHead(source), screenPath.slice(screenPath.lastIndexOf("/") + 1));
@@ -81,11 +82,10 @@ export async function prepareScreen(
       const screen = document.createElement("div");
       screen.setAttribute(screenAttribute, screenPath);
 
-      const sheet = new CSSStyleSheet();
-      sheet.replaceSync(buildScreenStyleSheet(css, `[${screenAttribute}=${cssString(screenPath)}]`));
-      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
-
       screen.append(createDocumentCopy(source));
+      // Shared sheets are counted, so adopt them only after the copy that could fail.
+      const styles = adoptScreenStyles(css);
+      screen.setAttribute(screenStylesAttribute, styles.keys);
       host.append(screen);
       propagateCanvasBackground(screen);
       const restoreInteractions = makeInteractionsInert(screen);
@@ -95,7 +95,7 @@ export async function prepareScreen(
         remove() {
           restoreInteractions();
           screen.remove();
-          document.adoptedStyleSheets = document.adoptedStyleSheets.filter((adopted) => adopted !== sheet);
+          styles.release();
         },
       };
     },
@@ -174,6 +174,8 @@ function sanitizeAndResolve(source: Document, sourceUrl: URL, link: LinkResource
     // Keep design controls out of keyboard focus. Pointer focus is cancelled by the inert listeners.
     if (element.matches(focusableSelector)) element.setAttribute("tabindex", "-1");
     element.removeAttribute("contenteditable");
+    // A large page shows hundreds of images. Decoding them must not block the canvas.
+    if (element.localName === "img" && !element.hasAttribute("decoding")) element.setAttribute("decoding", "async");
   }
 }
 

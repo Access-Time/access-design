@@ -20,15 +20,22 @@ export type ReadStyleSheet = (url: URL) => Promise<string | undefined>;
 
 const maxImportDepth = 8;
 
+/**
+ * Gives the CSS of each source, in source order, with its imports inlined and
+ * its media condition applied. Screens that use the same source get the same
+ * text, so they can share one stylesheet.
+ */
 export async function collectScreenCss(
   sources: CssSource[],
   link: LinkResource,
   read: ReadStyleSheet = fetchText,
-): Promise<ScreenCss> {
-  const result: ScreenCss = { global: [], scoped: [] };
+): Promise<ScreenCss[]> {
+  const result: ScreenCss[] = [];
   for (const source of sources) {
     const css = await processStyleSheet(source.text, source.baseUrl, [source.baseUrl.href], { link, read });
-    addWithConditions(result, css, { media: source.media });
+    const sheet: ScreenCss = { global: [], scoped: [] };
+    addWithConditions(sheet, css, { media: source.media });
+    result.push(sheet);
   }
   return result;
 }

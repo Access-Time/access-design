@@ -9,6 +9,13 @@ test("zoom clamps its limits and keeps the viewport centre anchored", () => {
   expect(zoomPercentage({ x: 0, y: 0, zoom: 0.654 })).toBe("65%");
 });
 
+test("zooming out from a fit below the minimum never zooms in", () => {
+  const fitted = { x: 0, y: 0, zoom: 0.05 };
+  expect(zoomView(fitted, 1 / 1.2, viewport)).toEqual(fitted);
+  expect(zoomView(fitted, 1.2, viewport).zoom).toBeCloseTo(0.06, 10);
+  expect(zoomView({ x: 0, y: 0, zoom: 0.16 }, 0.5, viewport).zoom).toBe(0.15);
+});
+
 test("fit handles empty input and includes headings without magnifying small screens", () => {
   expect(fitView([], viewport, false)).toBeUndefined();
   expect(fitView([{ x: 0, y: 35, width: 200, height: 332 }], viewport, false)).toEqual({ x: 400, y: 200, zoom: 1 });

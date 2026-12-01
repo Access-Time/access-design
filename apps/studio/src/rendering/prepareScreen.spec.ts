@@ -211,3 +211,69 @@ test("removing a mounted screen removes its element, its stylesheet, and its ine
   expect(scopes).toEqual([]);
   expect(link.dispatchEvent(new Event("mousedown", { bubbles: true, cancelable: true }))).toBe(true);
 });
+
+async function mountScreens(files: Record<string, DesignFile>, paths: string[]) {
+  serveDesignFiles(files);
+  const screens: HTMLElement[] = [];
+  for (const path of paths) {
+    const prepared = await prepareScreen(designResourceUrl(path), path);
+    const host = document.createElement("div");
+    document.body.append(host);
+    mountedScreens.push(prepared.mount(host));
+    screens.push(host.firstElementChild as HTMLElement);
+  }
+  return screens;
+}
+
+const screenSheetRules = () =>
+  document.adoptedStyleSheets.flatMap((sheet) => Array.from(sheet.cssRules)).filter((rule) => !(rule instanceof CSSLayerBlockRule));
+
+test("screens that use the same stylesheet share one adopted sheet, with its document-wide rules once", async () => {
+  const before = document.adoptedStyleSheets.length;
+  const screens = await mountScreens({
+    "shared/theme.css": '@font-face { font-family: Brand; src: url("brand.woff2"); } p { color: rgb(0, 128, 0); }',
+    "screens/a.html": '<link rel="stylesheet" href="../shared/theme.css"><p>A</p>',
+    "screens/b.html": '<link rel="stylesheet" href="../shared/theme.css"><p>B</p>',
+    "screens/c.html": '<link rel="stylesheet" href="../shared/theme.css"><style>p { color: rgb(0, 0, 255); }</style><p>C</p>',
+  }, ["screens/a.html", "screens/b.html", "screens/c.html"]);
+
+  // The theme sheet once, and the inline style of the third screen.
+  expect(document.adoptedStyleSheets.length - before).toBe(2);
+  expect(screenSheetRules().filter((rule) => rule instanceof CSSFontFaceRule)).toHaveLength(1);
+  expect(screens.map((screen) => getComputedStyle(find(screen, "p")).color)).toEqual(["rgb(0, 128, 0)", "rgb(0, 128, 0)", "rgb(0, 0, 255)"]);
+  const outside = document.createElement("p");
+  document.body.append(outside);
+  expect(getComputedStyle(outside).color).not.toBe("rgb(0, 128, 0)");
+});
+
+test("a shared sheet stays until the last screen that uses it is removed", async () => {
+  const before = document.adoptedStyleSheets.length;
+  const files = {
+    "shared/theme.css": "p { color: rgb(0, 128, 0); }",
+    "screens/a.html": '<link rel="stylesheet" href="../shared/theme.css"><p>A</p>',
+    "screens/b.html": '<link rel="stylesheet" href="../shared/theme.css"><p>B</p>',
+  };
+  const [, second] = await mountScreens(files, ["screens/a.html", "screens/b.html"]);
+  const [first, last] = mountedScreens.splice(0);
+  first!.remove();
+  expect(getComputedStyle(find(second!, "p")).color).toBe("rgb(0, 128, 0)");
+  expect(document.adoptedStyleSheets.length - before).toBe(1);
+  last!.remove();
+  expect(document.adoptedStyleSheets).toHaveLength(before);
+});
+
+test("each screen keeps the order of its own stylesheets when screens link shared sheets in different orders", async () => {
+  const screens = await mountScreens({
+    "shared/red.css": "p { color: rgb(255, 0, 0); }",
+    "shared/blue.css": "p { color: rgb(0, 0, 255); }",
+    "screens/red-last.html": '<link rel="stylesheet" href="../shared/blue.css"><link rel="stylesheet" href="../shared/red.css"><p>A</p>',
+    "screens/blue-last.html": '<link rel="stylesheet" href="../shared/red.css"><link rel="stylesheet" href="../shared/blue.css"><p>B</p>',
+  }, ["screens/red-last.html", "screens/blue-last.html"]);
+  expect(screens.map((screen) => getComputedStyle(find(screen, "p")).color)).toEqual(["rgb(255, 0, 0)", "rgb(0, 0, 255)"]);
+});
+
+test("decodes images off the main thread unless the design chooses how", async () => {
+  const { screen } = await mountScreen({ "screens/home.html": '<img id="plain" alt=""><img id="sync" decoding="sync" alt="">' });
+  expect(find(screen, "#plain").getAttribute("decoding")).toBe("async");
+  expect(find(screen, "#sync").getAttribute("decoding")).toBe("sync");
+});

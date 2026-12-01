@@ -1,6 +1,7 @@
 import { expect, test as base, type Page } from "@playwright/test";
 import { createDesignFolder, snapshotTree, type DisposableDesignFolder } from "./support/designFolder.js";
 import { heightTag, screenFigure, screenHtml, widthTag } from "./support/screenSources.js";
+import { canvasTransform } from "./support/canvasView.js";
 import { startStudio } from "./support/studioProcess.js";
 
 /**
@@ -149,8 +150,7 @@ test("collapses a page's screen list without changing the view, and keeps the ch
   await pageRow(page, "Foundations").click();
   await expect(screenFigure(page, "Foundations")).toBeInViewport({ ratio: 0.99 });
   const view = await placements(page);
-  const canvasTransform = () => page.locator(".canvas-world").getAttribute("style");
-  const transform = await canvasTransform();
+  const transform = await canvasTransform(page);
 
   await bookingList.click();
   await expect(bookingList).toHaveAttribute("aria-expanded", "false");
@@ -164,7 +164,7 @@ test("collapses a page's screen list without changing the view, and keeps the ch
   await expect(pageRow(page, "Library, 1 screen")).toHaveAttribute("aria-current", "page");
   await expect(screenFigure(page, "Foundations")).toHaveAttribute("aria-current", "true");
   expect(await placements(page)).toEqual(view);
-  expect(await canvasTransform()).toBe(transform);
+  expect(await canvasTransform(page)).toBe(transform);
   // Hidden rows take no space: the next page row follows the Booking row directly.
   const bookingBox = await pageRow(page, "Booking, 3 screens").boundingBox();
   const mobileBox = await pageRow(page, "Mobile, 1 screen").boundingBox();

@@ -3,6 +3,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { createDesignFolder } from "./support/designFolder.js";
 import { largeDesignFolder, largeScreenHtml } from "./support/largeFolder.js";
+import { canvasTransform } from "./support/canvasView.js";
 import { startStudio } from "./support/studioProcess.js";
 
 /**
@@ -11,9 +12,6 @@ import { startStudio } from "./support/studioProcess.js";
  * `pnpm test:large` runs the full-size flow and records timings.
  */
 const screenCount = 20;
-
-const viewTransform = (page: Page): Promise<string> =>
-  page.locator(".canvas-world").evaluate((world: HTMLElement) => world.style.transform);
 
 /** Marks every rendered screen, so a later count shows how many were rendered again. */
 async function markAllScreens(page: Page): Promise<void> {
@@ -60,12 +58,12 @@ test(`lists, fits, and follows an edit in a folder of ${screenCount} screens`, a
 
     // Fit: every screen is shown clear of the Pages panel and the toolbar.
     await expect.poll(() => screensOutsideFit(page)).toBe(0);
-    const fitted = await viewTransform(page);
+    const fitted = await canvasTransform(page);
     await page.mouse.move(900, 400);
     await page.mouse.wheel(200, 150);
-    await expect.poll(() => viewTransform(page)).not.toBe(fitted);
+    await expect.poll(() => canvasTransform(page)).not.toBe(fitted);
     await page.getByRole("toolbar", { name: "Canvas zoom controls" }).getByRole("button", { name: "Fit", exact: true }).click();
-    expect(await viewTransform(page)).toBe(fitted);
+    expect(await canvasTransform(page)).toBe(fitted);
 
     // One live update renders only the edited screen again and keeps the view.
     const middle = Math.floor(screenCount / 2);
@@ -75,7 +73,7 @@ test(`lists, fits, and follows an edit in a folder of ${screenCount} screens`, a
     await writeFile(path.join(folder.designDir, middlePath), largeScreenHtml(middle, "Edited heading", middleRoot));
     await expect(page.getByRole("heading", { name: "Edited heading" })).toHaveCount(1);
     expect(await unmarkedScreens(page)).toBe(1);
-    expect(await viewTransform(page)).toBe(fitted);
+    expect(await canvasTransform(page)).toBe(fitted);
   } finally {
     await studio.stop();
     await folder.dispose();

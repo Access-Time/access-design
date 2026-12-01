@@ -63,8 +63,13 @@ export function focusView(frame: FrameBounds, viewport: ViewportSize, panelOpen:
   };
 }
 
+/**
+ * Fit can go below the minimum zoom on a large page. From there, zooming out
+ * keeps the zoom instead of jumping in to the minimum.
+ */
 export function zoomView(view: CanvasView, factor: number, viewport: ViewportSize): CanvasView {
-  const zoom = Math.max(zoomLimits.min, Math.min(zoomLimits.max, view.zoom * factor));
+  const min = Math.min(zoomLimits.min, view.zoom);
+  const zoom = Math.max(min, Math.min(zoomLimits.max, view.zoom * factor));
   const cx = viewport.width / 2;
   const cy = viewport.height / 2;
   return {
