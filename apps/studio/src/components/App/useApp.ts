@@ -4,6 +4,7 @@ import { useDesignChanges } from "../../hooks/useDesignChanges";
 import { studioReducer } from "./studioState";
 import { shownScreens, canvasMessage, startStudio } from "./appModel";
 import { escapeClearsFocus } from "./escapeKey";
+import { locationUpdate, readStudioLocation } from "./studioLocation";
 
 export function useApp() {
   const [start] = useState(() => startStudio(document));
@@ -15,6 +16,22 @@ export function useApp() {
 
   const { data, selectedPage, focusedScreen, viewRequest } = state;
   const screens = useMemo(() => shownScreens(state), [data, selectedPage]);
+
+  useEffect(() => {
+    const update = locationUpdate(window.location, state);
+    if (update?.method === "push") window.history.pushState(window.history.state, "", update.url);
+    if (update?.method === "replace") window.history.replaceState(window.history.state, "", update.url);
+  }, [state]);
+
+  useEffect(() => {
+    const onUrlChange = (): void => dispatch({ type: "openLocation", location: readStudioLocation(window.location.hash) });
+    window.addEventListener("popstate", onUrlChange);
+    window.addEventListener("hashchange", onUrlChange);
+    return () => {
+      window.removeEventListener("popstate", onUrlChange);
+      window.removeEventListener("hashchange", onUrlChange);
+    };
+  }, []);
 
   const selectPage = (page: string): void => dispatch({ type: "selectPage", page });
   const focusScreen = (screen: ScreenRecord): void => dispatch({ type: "focusScreen", screen });

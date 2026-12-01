@@ -286,6 +286,27 @@ test("navigates pages, focuses screens, pans, zooms, and fits without a local pr
   }
 });
 
+test("a shared link opens the same page and screen from a hosting sub-path, with spaces and Unicode in paths", async ({ page, context }) => {
+  const files = {
+    ...(await staticDesignFiles()),
+    "screens/café menu/plat du jour.html": screenHtml({ title: "Plat du jour", meta: [widthTag("390"), heightTag("600")] }),
+  };
+  const canvas = await openBuiltCanvas(page, files, "/team/designs/");
+  try {
+    await navigationButton(page, "Plat du jour").click();
+    await expect(page).toHaveURL(/\/team\/designs\/#page=caf%C3%A9%20menu&screen=screens\/caf%C3%A9%20menu\/plat%20du%20jour\.html$/);
+    const shared = await context.newPage();
+    await shared.goto(page.url());
+    await expect(navigationButton(shared, "Café menu, 1 screen")).toHaveAttribute("aria-current", "page");
+    await expect(screenFigure(shared, "Plat du jour")).toHaveAttribute("aria-current", "true");
+    await expect(screenFigure(shared, "Plat du jour")).toBeInViewport({ ratio: 0.99 });
+    await shared.close();
+    expect(canvas.failedResponses).toEqual([]);
+  } finally {
+    await closeBuiltCanvas(canvas);
+  }
+});
+
 test("a rebuild replaces the entry document and refreshes screens that were added, moved, removed, renamed, or resized", async ({ page }) => {
   const folder = await createDesignFolder({
     "screens/one/alpha.html": screenHtml({ title: "Alpha", meta: [widthTag("400"), heightTag("300")] }),
@@ -317,10 +338,10 @@ test("a rebuild replaces the entry document and refreshes screens that were adde
     expect({ ...rest, "index.html": before["index.html"] }).toEqual(before);
 
     await page.reload();
-    // The first page, One, is now empty.
-    await expect(navigationButton(page, "One, 0 screens")).toHaveAttribute("aria-current", "page");
+    // The reload keeps the page that the URL names.
+    await expect(navigationButton(page, "Uncategorized, 1 screen")).toHaveAttribute("aria-current", "page");
+    await navigationButton(page, "One, 0 screens").click();
     await expect(page.getByText("No screens on this page.")).toBeVisible();
-    await expect(navigationButton(page, "Uncategorized, 1 screen")).toBeVisible();
     await expect(screenFigure(page, "Alpha")).toHaveCount(0);
     await navigationButton(page, "Two, 2 screens").click();
     await expect(page.locator("[data-ad-screen]")).toHaveCount(2);

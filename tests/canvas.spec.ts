@@ -127,6 +127,7 @@ test("fits every screen clear of the Pages panel and the toolbar when Studio ope
 test("pans by dragging the background or a screen body; screens never move and no file changes", async ({ page, canvas }) => {
   const before = await figureBoxes(page);
   const sizesBefore = await frameSize(page, "Foundations");
+  const url = page.url();
 
   // The background below the screens.
   const background = { x: 900, y: 560 };
@@ -142,7 +143,7 @@ test("pans by dragging the background or a screen body; screens never move and n
   // Panning changes the view only: zoom, frame sizes, the URL, and the files stay the same.
   await expect(zoomLabel(page)).toHaveText("44%");
   expect(await frameSize(page, "Foundations")).toEqual(sizesBefore);
-  expect(page.url()).toBe(canvas.studio.url);
+  expect(page.url()).toBe(url);
   expect(await snapshotTree(canvas.folder.designDir)).toEqual(canvas.initialTree);
 });
 
@@ -294,7 +295,7 @@ test("internal elements stay targetable through the final frames after pan, zoom
   expect(await hitAt(page, await centreOf(heading))).toEqual({ tag: "H1", text: "Your deskis waiting.", inScreen: true });
   expect(await hitAt(page, await centreOf(button))).toEqual({ tag: "BUTTON", text: "Add to calendar", inScreen: true });
 
-  // A click without movement reaches the internal element and does not pan.
+  // A click without movement reaches the internal element and does not pan or navigate.
   const view = await figureBoxes(page);
   const clicked = page.evaluate(
     () =>
@@ -305,7 +306,9 @@ test("internal elements stay targetable through the final frames after pan, zoom
   await button.click();
   expect(await clicked).toBe("BUTTON");
   expect(await figureBoxes(page)).toEqual(view);
-  expect(page.url()).toBe(canvas.studio.url);
+  // The click clears the focused screen, so the URL names only the page.
+  await expect(page.locator('figure[aria-current="true"]')).toHaveCount(0);
+  expect(page.url()).toBe(`${canvas.studio.url}#page=sample`);
   expect(await snapshotTree(canvas.folder.designDir)).toEqual(canvas.initialTree);
 });
 

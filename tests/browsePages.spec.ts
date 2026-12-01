@@ -298,3 +298,45 @@ test("focuses a screen from navigation and switches to its page when it is filte
   await pageRow(page, "Booking, 3 screens").click();
   await expect(page.locator('figure[aria-current="true"]')).toHaveCount(0);
 });
+
+test("shares the shown page and focused screen through the URL, with Back, Forward, and edited links", async ({ page, context }) => {
+  // Studio names the first page in the URL as soon as it opens.
+  await expect(page).toHaveURL(/#page=booking$/);
+  await pageRow(page, "Library, 1 screen").click();
+  await expect(page).toHaveURL(/#page=library$/);
+  await pageRow(page, "Foundations").click();
+  await expect(page).toHaveURL(/#page=library&screen=screens\/library\/foundations\.html$/);
+
+  // A coworker who opens the link sees the same page and screen.
+  const shared = await context.newPage();
+  await shared.goto(page.url());
+  await expect(pageRow(shared, "Library, 1 screen")).toHaveAttribute("aria-current", "page");
+  await expect(screenFigure(shared, "Foundations")).toHaveAttribute("aria-current", "true");
+  await expect(screenFigure(shared, "Foundations")).toBeInViewport({ ratio: 0.99 });
+  await shared.close();
+
+  // Page and screen choices, and a cleared focus, are history entries.
+  await page.goBack();
+  await expect(page).toHaveURL(/#page=library$/);
+  await expect(page.locator('figure[aria-current="true"]')).toHaveCount(0);
+  await page.goBack();
+  await expect(pageRow(page, "Booking, 3 screens")).toHaveAttribute("aria-current", "page");
+  await page.goForward();
+  await page.goForward();
+  await expect(screenFigure(page, "Foundations")).toHaveAttribute("aria-current", "true");
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/#page=library$/);
+  await expect(page.locator('figure[aria-current="true"]')).toHaveCount(0);
+  // Back after Escape focuses the screen again, so no Back step is lost.
+  await page.goBack();
+  await expect(page).toHaveURL(/#page=library&screen=screens\/library\/foundations\.html$/);
+  await expect(screenFigure(page, "Foundations")).toHaveAttribute("aria-current", "true");
+
+  // An edited link shows what it names. A link that names nothing known shows the first page.
+  await page.evaluate(() => (window.location.hash = "#page=&screen=screens/about.html"));
+  await expect(pageRow(page, "Uncategorized, 2 screens")).toHaveAttribute("aria-current", "page");
+  await expect(screenFigure(page, "About")).toHaveAttribute("aria-current", "true");
+  await page.evaluate(() => (window.location.hash = "#page=missing&screen=%E0%A4%A"));
+  await expect(pageRow(page, "Booking, 3 screens")).toHaveAttribute("aria-current", "page");
+  await expect(page).toHaveURL(/#page=booking$/);
+});

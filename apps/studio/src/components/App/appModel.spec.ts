@@ -30,6 +30,13 @@ test("starts from the data of the entry document", () => {
   expect(start.state).toEqual({ ...initialStudioState, data: entryData, selectedPage: "booking" });
 });
 
+test("starts on the page and screen that the URL hash names", () => {
+  const path = "screens/booking/a #.html";
+  const start = startStudio(entryPage(JSON.stringify(entryData), "/", "#page=booking&screen=screens/booking/a%20%23.html"));
+  expect(start.state).toMatchObject({ selectedPage: "booking", focusedScreen: path, viewRequest: { kind: "focus", path } });
+  expect(startStudio(entryPage(JSON.stringify(entryData), "/", "#page=missing")).state.selectedPage).toBe("booking");
+});
+
 test("stores screen list choices per design folder: by folder ID when served live, by document URL when built", () => {
   const live = JSON.stringify({ ...entryData, designFolderId: "a1", live: { instanceId: "a", revision: 0 } });
   const other = JSON.stringify({ ...entryData, designFolderId: "b2", live: { instanceId: "b", revision: 0 } });
@@ -49,8 +56,9 @@ test("shows an error over an empty folder when the entry document has no valid d
 
 test("shows why the local process could not read the design folder", () => {
   const failed = { pages: [], screens: [], live: { instanceId: "a", revision: 0, readError: "Could not read the design folder: EACCES" } };
-  const start = startStudio(entryPage(JSON.stringify(failed)));
+  const start = startStudio(entryPage(JSON.stringify(failed), "/", "#page=booking"));
   expect(start.data).toEqual(failed);
   expect(start.state.data).toBeUndefined();
+  expect(start.state.pendingLocation).toEqual({ page: "booking", screen: null });
   expect(canvasMessage(start.state, [])).toEqual({ title: "Could not read the design folder: EACCES", alert: true });
 });

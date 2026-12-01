@@ -300,6 +300,7 @@ test("keeps the view and a surviving focus, clears a removed focus, and leaves a
   await expect(page.locator("[data-ad-screen]")).toHaveCount(2);
   await navigationButton(page, "Reserve a desk").click();
   await expect(screenFigure(page, "Reserve a desk")).toHaveAttribute("aria-current", "true");
+  await expect(page).toHaveURL(/#page=booking&screen=screens\/booking\/reserve\.html$/);
   await panBy(page, -30, 20);
   const view = await viewTransform(page);
 
@@ -317,6 +318,7 @@ test("keeps the view and a surviving focus, clears a removed focus, and leaves a
   await design.remove("screens/booking/reserve.html");
   await expect(page.getByRole("status")).toContainText("No screens on this page.");
   await expect(navigationButton(page, "Booking, 0 screens")).toHaveAttribute("aria-current", "page");
+  await expect(page).toHaveURL(/#page=booking$/);
   expect(await viewTransform(page)).toBe(view);
   // The focus does not come back with a screen at the same path.
   await design.write("screens/booking/reserve.html", mobileScreen("Reserve a desk"));
@@ -328,6 +330,7 @@ test("keeps the view and a surviving focus, clears a removed focus, and leaves a
   // A removed chosen page selects the first remaining page and fits.
   await design.remove("screens/booking");
   await expect(navigationButton(page, "Library, 1 screen")).toHaveAttribute("aria-current", "page");
+  await expect(page).toHaveURL(/#page=library$/);
   await expect(page.locator("[data-ad-screen]")).toHaveCount(1);
   await expect(screenFigure(page, "Foundations")).toBeVisible();
   await expect.poll(() => viewTransform(page)).not.toBe(view);
