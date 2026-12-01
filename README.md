@@ -199,11 +199,43 @@ The build replaces an `index.html` that an earlier build wrote. If `.design/inde
 
 - Each axis resolves separately: metadata, then a definite CSS `width` or `height` on `html` or `body`, then 1920 × 1080.
 - References to stylesheets, fonts, and images are relative to the file that contains them, and must stay inside the design folder.
-- Studio places screens automatically in one row, grouped by page and sorted by path. You cannot drag screens to new positions.
+- Studio groups screens by page and sorts them by path. Each page arranges its screens in rows and columns; see [Screen arrangement](#screen-arrangement). You cannot drag screens to new positions.
 
 The skill example `skills/access-design/example/.design/` is a complete small folder. Here is its **Sign in** page in Studio. The page includes its nested page **Reset password**, and each screen keeps its own size:
 
 ![The Sign in page chosen in the Pages panel. The canvas shows "Sign in · Desktop" at 1440 × 900, "Sign in · Mobile" at 390 × 844, and "Reset password · Mobile" from the nested page.](media/canvas-page.webp)
+
+### Screen arrangement
+
+Screen arrangement is the organization of a page's screens into rows and columns. Each screen can declare its cell with two optional tags in its `<head>`:
+
+```html
+<meta name="access-design-row" content="0">
+<meta name="access-design-column" content="1">
+```
+
+- Each value is a signed whole number, such as `0`, `3`, or `-1`. Leading zeros are accepted, so `01` is 1. A plus sign (`+1`), fractions (`1.5`), units (`1px`), exponents (`1e2`), and empty or missing `content` are invalid.
+- Lower rows appear above. Lower columns appear to the left. Zero is an ordinary index, not a fixed point on the canvas.
+- An omitted row is row 0.
+- An omitted column is assigned automatically. Studio first reserves every explicit cell of the page. Then each row gives its remaining screens the lowest free columns from 0 upward, in file-path order. A screen with only a column reserves that column in row 0.
+- Negative indices add rows above row 0 or columns to the left of column 0, so the other screens keep their indices.
+- Unused indices take no space. Rows 0 and 10 sit as close together as rows 0 and 1 when no row lies between them.
+- Each column is as wide as its widest screen. Each row is as tall as its tallest screen, including its frame label. Screens align to the top-left corner of their cells, with 90 canvas pixels between occupied rows and columns.
+- Each page has its own grid. Equal cells in different pages do not conflict. When Studio shows a page with its nested pages, each page keeps its own grid, and Studio places the page areas side by side without overlap.
+- The arrangement does not depend on the browser width. Resizing the window does not move screens.
+- A page without arrangement metadata keeps one row in file-path order.
+
+`access-design validate` reports arrangement errors, and each error fails validation:
+
+| Code | Cause |
+| --- | --- |
+| `invalid-arrangement-metadata` | A value that is not a signed whole number, or a tag without a `content` attribute. |
+| `duplicate-arrangement-metadata` | More than one tag for the same axis in one screen, even with the same value. |
+| `conflicting-arrangement-cell` | Two or more screens of one page declare the same row and column. Validation reports the error at each of these screens. |
+
+A screen with any of these errors ignores both its row and its column. Studio still shows the screen, in row 0 at an automatic column. In a conflict, every involved screen falls back this way, so no screen keeps the cell.
+
+In the skill example, `screens/sign-in/mobile.html` declares only `access-design-column` with the value `0`. Row 0 is the default, so the mobile screen takes the first cell, and `desktop.html` takes the next free column, 1.
 
 ## Develop from source
 
