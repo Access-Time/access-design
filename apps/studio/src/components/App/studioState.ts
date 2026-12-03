@@ -38,7 +38,7 @@ export interface StudioState {
 export type StudioAction =
   /** With `readError`, the local process could not read the folder, and `data` is not current. */
   | { type: "dataLoaded"; data: DesignFolderData; readError?: string }
-  | { type: "selectPage"; page: string }
+  | { type: "selectPage"; page: string | null }
   | { type: "focusScreen"; screen: ScreenRecord }
   | { type: "clearFocus" }
   /** Show what a URL names, such as a shared link or a Back or Forward step. */

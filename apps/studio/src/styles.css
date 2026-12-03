@@ -45,6 +45,10 @@
     background: #f3f4f6;
   }
 
+  .surface-embedded {
+    min-height: 0;
+  }
+
   .canvas {
     position: absolute;
     inset: 0;
@@ -61,6 +65,11 @@
     cursor: grabbing;
   }
 
+  .surface-embedded .canvas {
+    top: 56px;
+    bottom: 32px;
+  }
+
   .canvas-world {
     position: absolute;
     transform-origin: 0 0;
@@ -75,6 +84,21 @@
     box-shadow:
       0 4px 18px #24334b0b,
       0 1px 3px #24334b06;
+  }
+
+  .export-page-links {
+    top: 10px;
+    left: 12px;
+    display: flex;
+    gap: 2px;
+    max-width: calc(100% - 24px);
+    padding: 3px;
+    overflow-x: auto;
+  }
+
+  .export-page-links [aria-current="page"] {
+    color: #324a9a;
+    background: #eef1ff;
   }
 
   .page-panel {
@@ -235,6 +259,10 @@
     align-items: center;
     padding: 5px;
     gap: 3px;
+  }
+
+  .surface-embedded .toolbar {
+    bottom: 8px;
   }
 
   .toolbar .separator {

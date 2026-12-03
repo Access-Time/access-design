@@ -5,7 +5,7 @@ import {
   type ScreenAxis,
 } from "@access-design/shared/screenMetadata";
 import type { DesignChangeFeed } from "../../lib/designChangeFeed";
-import { designResourceUrl } from "../../lib/designResourceUrl";
+import { designResourceUrl, embeddedDesignUrl } from "../../lib/designResourceUrl";
 import { followRead } from "../../lib/followRead";
 import { ScreenLoadError, type PreparedScreen } from "../../rendering";
 import { loadScreen, type LoadScreen } from "./loadScreen";
@@ -137,9 +137,10 @@ export function watchScreenFrame(
   };
 
   onState(loadingFrame);
+  const { embeddedFiles } = changes;
   const read = followRead(changes, {
     watch: [path],
-    load: () => load(designResourceUrl(path), path, changes.versionOf, loads.signal),
+    load: () => load(designResourceUrl(path, embeddedFiles ? embeddedDesignUrl : undefined), path, changes.versionOf, loads.signal, embeddedFiles),
     loaded(screen, watched) {
       version = acceptVersion(version, screen);
       publish();

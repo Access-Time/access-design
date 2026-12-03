@@ -6,6 +6,7 @@ function setup(argv: readonly string[] = []) {
     serve: vi.fn<CommandHandlers["serve"]>().mockResolvedValue(undefined),
     validate: vi.fn<CommandHandlers["validate"]>().mockResolvedValue(undefined),
     build: vi.fn<CommandHandlers["build"]>().mockResolvedValue(undefined),
+    export: vi.fn<CommandHandlers["export"]>().mockResolvedValue(undefined),
   };
   const program = createProgram(handlers, argv);
   let stdout = "";
@@ -70,6 +71,24 @@ test.each([
   expect(handlers.validate).not.toHaveBeenCalled();
 });
 
+test("routes export with multiple screen selectors and an output file", async () => {
+  const argv = ["export", "Sign in · Mobile", "screens/sign-in/desktop.html", "--output", "sign-in.html"];
+  const { program, handlers } = setup(argv);
+  await program.parseAsync(argv, { from: "user" });
+  expect(handlers.export).toHaveBeenCalledExactlyOnceWith({
+    designDir: ".design",
+    selectors: ["Sign in · Mobile", "screens/sign-in/desktop.html"],
+    output: "sign-in.html",
+  });
+});
+
+test("exports one screen from a custom design folder", async () => {
+  const argv = ["export", "--design-folder", "designs", "-o", "review.html", "Home"];
+  const { program, handlers } = setup(argv);
+  await program.parseAsync(argv, { from: "user" });
+  expect(handlers.export).toHaveBeenCalledExactlyOnceWith({ designDir: "designs", selectors: ["Home"], output: "review.html" });
+});
+
 test.each([["--help"], ["-h"], ["validate", "--help"], ["validate", "-h"], ["run", "--help"], ["build", "--help"]])("generates help without running a command for %j", async (...argv: string[]) => {
   const result = setup(argv);
   await expect(result.program.parseAsync(argv, { from: "user" })).rejects.toMatchObject({ exitCode: 0 });
@@ -81,11 +100,12 @@ test.each([["--help"], ["-h"], ["validate", "--help"], ["validate", "-h"], ["run
   expect(result.handlers.build).not.toHaveBeenCalled();
 });
 
-test("lists the run, build, and validate commands in the main help", async () => {
+test("lists the run, build, export, and validate commands in the main help", async () => {
   const result = setup(["--help"]);
   await expect(result.program.parseAsync(["--help"], { from: "user" })).rejects.toMatchObject({ exitCode: 0 });
   expect(result.stdout()).toMatch(/\n\s+run \[options\] \[design-folder\]/);
   expect(result.stdout()).toMatch(/\n\s+build \[options\] \[design-folder\]/);
+  expect(result.stdout()).toMatch(/\n\s+export \[options\] <screen\.\.\.>/);
   expect(result.stdout()).toMatch(/\n\s+validate \[options\] \[design-folder\]/);
 });
 
@@ -114,6 +134,8 @@ test.each([
   { argv: ["run", "--port", "x"], exitCode: 1 },
   { argv: ["build", "--port", "0"], exitCode: 1 },
   { argv: ["build", "designs", "other"], exitCode: 1 },
+  { argv: ["export", "-o", "review.html"], exitCode: 1 },
+  { argv: ["export", "Home"], exitCode: 1 },
 ])("reports usage errors for $argv with code $exitCode", async ({ argv, exitCode }) => {
   const result = setup(argv);
   await expect(result.program.parseAsync(argv, { from: "user" })).rejects.toMatchObject({ exitCode });
@@ -121,6 +143,7 @@ test.each([
   expect(result.handlers.serve).not.toHaveBeenCalled();
   expect(result.handlers.validate).not.toHaveBeenCalled();
   expect(result.handlers.build).not.toHaveBeenCalled();
+  expect(result.handlers.export).not.toHaveBeenCalled();
 });
 
 test.each([

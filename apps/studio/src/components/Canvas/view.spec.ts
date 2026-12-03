@@ -31,6 +31,11 @@ test("focus reserves panel space and scales large frames to the available area",
   expect(focusView(frame, { width: 100, height: 100 }, true).zoom).toBe(0.15);
 });
 
+test("fit keeps the entire frame within a short embedded viewport", () => {
+  expect(fitView([{ x: 0, y: 35, width: 200, height: 332 }], { width: 200, height: 240 }, false))
+    .toEqual({ x: 70, y: 60, zoom: 0.3 });
+});
+
 test("pan applies signed viewport deltas without changing zoom or mutating the previous view", () => {
   const previous = { x: 10, y: -20, zoom: 0.65 };
   expect(panView(previous, 30, -40)).toEqual({ x: 40, y: -60, zoom: 0.65 });

@@ -1,5 +1,8 @@
 import { entryDocumentName } from "@access-design/shared/entryDocument";
 
+// A base for resolving portable files even when the page URL is about:srcdoc.
+export const embeddedDesignUrl = new URL("https://access-design.invalid/design/");
+
 /**
  * The URL of the design folder: the folder of the entry document, at any
  * hosting path. Some hosts serve the entry document at the folder URL without
@@ -17,13 +20,12 @@ function designFolderUrl(): URL {
   return new URL(".", page);
 }
 
-export function designResourceUrl(path: string): URL {
+export function designResourceUrl(path: string, base = designFolderUrl()): URL {
   const encoded = path.split("/").map(encodeURIComponent).join("/");
-  return new URL(encoded, designFolderUrl());
+  return new URL(encoded, base);
 }
 
-export function designPathOf(url: URL): string | undefined {
-  const base = designFolderUrl();
+export function designPathOf(url: URL, base = designFolderUrl()): string | undefined {
   if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname)) return undefined;
   try {
     return decodeURIComponent(url.pathname.slice(base.pathname.length));

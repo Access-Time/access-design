@@ -14,3 +14,10 @@ test("distinguishes root subjects from descendants and reads image-set resources
   expect(readCssFacts("width:20px", { context: "declarationList", onRoot: false }).rootSizes).toEqual([]);
   expect(readCssFacts("width:20px", { context: "declarationList", onRoot: true }).rootSizes).toMatchObject([{ property: "width", value: "20px" }]);
 });
+
+test("reads image references from custom properties in stylesheets and style attributes", () => {
+  expect(readCssFacts(':root { --paper: url("paper.svg"); }', { context: "stylesheet" }).urls)
+    .toMatchObject([{ url: "paper.svg", label: "url()" }]);
+  expect(readCssFacts('--paper: url(paper.svg); background: var(--paper)', { context: "declarationList" }).urls)
+    .toMatchObject([{ url: "paper.svg", label: "url()" }]);
+});

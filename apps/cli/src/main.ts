@@ -4,6 +4,7 @@ import { CommanderError } from "commander";
 import { createProgram } from "./commands/createProgram.js";
 import { reportCommandError, errorMessage } from "./commands/commandErrors.js";
 import { buildCommand } from "./commands/buildCommand.js";
+import { exportCommand } from "./commands/exportCommand.js";
 import { serveCommand } from "./commands/serveCommand.js";
 import { validateCommand } from "./commands/validateCommand.js";
 
@@ -18,6 +19,9 @@ const program = createProgram({
   },
   build: async (designDir) => {
     process.exitCode = await buildCommand({ designDir, studioDir });
+  },
+  export: async (options) => {
+    process.exitCode = await exportCommand({ ...options, studioDir });
   },
 }, argv);
 

@@ -1,4 +1,5 @@
 import { buildScreenStyleSheet, type ScreenCss } from "./screenStyles";
+import { installEmbeddedFonts } from "./embeddedFonts";
 
 /** Holds the keys of the shared stylesheets that apply to a screen element. */
 export const screenStylesAttribute = "data-ad-styles";
@@ -14,6 +15,8 @@ interface SharedSheet {
   text: string;
   sheet: CSSStyleSheet;
   users: number;
+  embedded: boolean;
+  releaseFonts?: () => void;
 }
 
 /** The adopted sheets of each source text, in document order. */
@@ -30,7 +33,7 @@ let nextKey = 0;
  * the sheet of a source comes too early, the screen uses a later copy of it,
  * or adds one. Later screens with the same order share that copy.
  */
-export function adoptScreenStyles(sources: readonly ScreenCss[]): AdoptedScreenStyles {
+export function adoptScreenStyles(sources: readonly ScreenCss[], embedded = false): AdoptedScreenStyles {
   const adopted = document.adoptedStyleSheets;
   const added: SharedSheet[] = [];
   const positionOf = (entry: SharedSheet): number => {
@@ -43,9 +46,9 @@ export function adoptScreenStyles(sources: readonly ScreenCss[]): AdoptedScreenS
     if (css.global.every(isEmpty) && css.scoped.every(isEmpty)) continue;
     const text = `${css.global.join("\n")}\n\0\n${css.scoped.join("\n")}`;
     const copies = sheetsByText.get(text) ?? [];
-    let entry = copies.find((copy) => positionOf(copy) > lastPosition);
+    let entry = copies.find((copy) => copy.embedded === embedded && positionOf(copy) > lastPosition);
     if (!entry) {
-      entry = createSheet(css, text);
+      entry = createSheet(css, text, embedded);
       added.push(entry);
     }
     lastPosition = positionOf(entry);
@@ -65,6 +68,7 @@ export function adoptScreenStyles(sources: readonly ScreenCss[]): AdoptedScreenS
       for (const entry of used) {
         entry.users -= 1;
         if (entry.users > 0) continue;
+        entry.releaseFonts?.();
         unused.add(entry.sheet);
         const remaining = (sheetsByText.get(entry.text) ?? []).filter((copy) => copy !== entry);
         if (remaining.length > 0) sheetsByText.set(entry.text, remaining);
@@ -75,11 +79,12 @@ export function adoptScreenStyles(sources: readonly ScreenCss[]): AdoptedScreenS
   };
 }
 
-function createSheet(css: ScreenCss, text: string): SharedSheet {
+function createSheet(css: ScreenCss, text: string, embedded: boolean): SharedSheet {
   const key = `s${(nextKey += 1)}`;
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(buildScreenStyleSheet(css, `[${screenStylesAttribute}~="${key}"]`));
-  return { key, text, sheet, users: 0 };
+  const releaseFonts = embedded ? installEmbeddedFonts(sheet) : undefined;
+  return { key, text, sheet, users: 0, embedded, releaseFonts };
 }
 
 function isEmpty(text: string): boolean {

@@ -2,28 +2,32 @@ import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import type { ScreenRecord } from "@access-design/shared/snapshot";
 import { useDesignChanges } from "../../hooks/useDesignChanges";
 import { studioReducer } from "./studioState";
-import { shownScreens, canvasMessage, startStudio } from "./appModel";
+import { shownScreens, canvasMessage, exportedPageLinks, startStudio } from "./appModel";
 import { escapeClearsFocus } from "./escapeKey";
 import { locationUpdate, readStudioLocation } from "./studioLocation";
 
 export function useApp() {
   const [start] = useState(() => startStudio(document));
   const [state, dispatch] = useReducer(studioReducer, start.state);
+  const embedded = start.data.embeddedFiles !== undefined;
   const [panelOpen, setPanelOpen] = useState(true);
   const feed = useDesignChanges(start.data);
 
   useEffect(() => feed.subscribe(() => dispatch({ type: "dataLoaded", data: feed.data(), readError: feed.readError() })), [feed]);
 
   const { data, selectedPage, focusedScreen, viewRequest } = state;
-  const screens = useMemo(() => shownScreens(state), [data, selectedPage]);
+  const screens = useMemo(() => shownScreens({ data, selectedPage }, embedded), [data, selectedPage, embedded]);
+  const pageLinks = useMemo(() => embedded ? exportedPageLinks(start.data.screens) : [], [embedded, start]);
 
   useEffect(() => {
+    if (embedded) return;
     const update = locationUpdate(window.location, state);
     if (update?.method === "push") window.history.pushState(window.history.state, "", update.url);
     if (update?.method === "replace") window.history.replaceState(window.history.state, "", update.url);
-  }, [state]);
+  }, [state, embedded]);
 
   useEffect(() => {
+    if (embedded) return;
     const onUrlChange = (): void => dispatch({ type: "openLocation", location: readStudioLocation(window.location.hash) });
     window.addEventListener("popstate", onUrlChange);
     window.addEventListener("hashchange", onUrlChange);
@@ -31,9 +35,9 @@ export function useApp() {
       window.removeEventListener("popstate", onUrlChange);
       window.removeEventListener("hashchange", onUrlChange);
     };
-  }, []);
+  }, [embedded]);
 
-  const selectPage = (page: string): void => dispatch({ type: "selectPage", page });
+  const selectPage = (page: string | null): void => dispatch({ type: "selectPage", page });
   const focusScreen = (screen: ScreenRecord): void => dispatch({ type: "focusScreen", screen });
   const clearFocus = useCallback(() => dispatch({ type: "clearFocus" }), []);
 
@@ -49,10 +53,12 @@ export function useApp() {
 
   return {
     data,
+    embedded,
+    pageLinks,
     selectedPage,
     focusedScreen,
     viewRequest,
-    panelOpen,
+    panelOpen: panelOpen && !embedded,
     screenListsKey: start.screenListsKey,
     feed,
     screens,

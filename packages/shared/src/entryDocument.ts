@@ -3,8 +3,8 @@ import type { DesignFolderData, LiveRevision } from "./snapshot.js";
 /**
  * The data in an entry document. `access-design build` writes the document to
  * the design folder. `access-design run` makes the same document in memory for
- * each request. A static server cannot list folders or parse screens, so the
- * document carries the list of pages and screens, with the name of each screen.
+ * each request. `access-design export` includes the selected screens and their
+ * resources. The data gives Studio the screen names and paths in each case.
  */
 export interface EntryDocumentData extends DesignFolderData {
   /**
@@ -20,6 +20,15 @@ export interface EntryDocumentData extends DesignFolderData {
    * folder apart from another. A built document has none.
    */
   designFolderId?: string;
+  /** Present only in a self-contained export. */
+  embeddedFiles?: EmbeddedFiles;
+}
+
+export interface EmbeddedFiles {
+  /** Screen HTML and stylesheets, by path relative to the design folder. */
+  text: Record<string, string>;
+  /** Other local resources, stored as data URLs by the same kind of path. */
+  assets: Record<string, string>;
 }
 
 /** The ID of the `<script type="application/json">` element that holds the `EntryDocumentData`. */

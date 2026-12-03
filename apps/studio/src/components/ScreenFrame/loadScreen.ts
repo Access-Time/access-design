@@ -1,3 +1,4 @@
+import type { EmbeddedFiles } from "@access-design/shared/entryDocument";
 import { createLoadQueue } from "../../lib/loadQueue";
 import { shareRequests } from "../../lib/shareRequests";
 import { fetchText, prepareScreen, type PreparedScreen } from "../../rendering";
@@ -11,6 +12,7 @@ export type LoadScreen = (
   screenPath: string,
   versionOf: (path: string) => number,
   signal: AbortSignal,
+  embeddedFiles?: EmbeddedFiles,
 ) => Promise<PreparedScreen>;
 
 /**
@@ -23,5 +25,5 @@ const screenLoads = createLoadQueue(maxScreenLoads);
 const readStyleSheet = shareRequests(fetchText);
 
 /** Loads at most `maxScreenLoads` screens at a time. Screens share each version of a stylesheet. */
-export const loadScreen: LoadScreen = (sourceUrl, screenPath, versionOf, signal) =>
-  screenLoads.run(() => prepareScreen(sourceUrl, screenPath, versionOf, readStyleSheet), signal);
+export const loadScreen: LoadScreen = (sourceUrl, screenPath, versionOf, signal, embeddedFiles) =>
+  screenLoads.run(() => prepareScreen(sourceUrl, screenPath, versionOf, readStyleSheet, embeddedFiles), signal);

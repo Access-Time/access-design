@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test as base } from "vitest";
 import { createEntryDocument } from "./entryDocument.js";
-import { EntryDocumentConflictError, writeEntryDocument } from "./writeEntryDocument.js";
+import { EntryDocumentConflictError, writeEntryDocument, writeExportDocument } from "./writeEntryDocument.js";
 
 const test = base.extend<{ designDir: string }>({
   designDir: async ({}, use) => {
@@ -51,4 +51,15 @@ test("refuses a folder or a link at the entry document path", async ({ designDir
   await symlink(elsewhere, target);
   await expect(writeEntryDocument(designDir, generated("Build"))).rejects.toBeInstanceOf(EntryDocumentConflictError);
   expect(await readFile(elsewhere, "utf8")).toContain("<title>Elsewhere</title>");
+});
+
+test("concurrent exports to the same path publish one complete file", async ({ designDir }) => {
+  const output = path.join(designDir, "review.html");
+  const sources = ["<p>First export</p>", "<p>Second export</p>"];
+  const results = await Promise.allSettled(sources.map((source) => writeExportDocument(output, source)));
+  expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+  expect(results.filter((result) => result.status === "rejected"))
+    .toEqual([{ status: "rejected", reason: expect.objectContaining({ message: expect.stringContaining("already exists") }) }]);
+  expect(await readFile(output, "utf8")).toBe(sources[results.findIndex((result) => result.status === "fulfilled")]);
+  expect(await readdir(designDir)).toEqual(["review.html"]);
 });

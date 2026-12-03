@@ -5,6 +5,8 @@ import { useApp } from "./useApp";
 export function App() {
   const {
     data,
+    embedded,
+    pageLinks,
     selectedPage,
     focusedScreen,
     viewRequest,
@@ -19,8 +21,22 @@ export function App() {
     message,
   } = useApp();
   return (
-    <div className="surface">
-      {data && (
+    <div className={embedded ? "surface surface-embedded" : "surface"}>
+      {embedded && (
+        <nav className="floating export-page-links" aria-label="Exported pages">
+          {pageLinks.map(({ path, title }) => (
+            <button
+              key={path === null ? "all" : `page:${path}`}
+              type="button"
+              aria-current={selectedPage === path ? "page" : undefined}
+              onClick={() => selectPage(path)}
+            >
+              {title}
+            </button>
+          ))}
+        </nav>
+      )}
+      {data && !embedded && (
         <PagesPanel
           data={data}
           selectedPage={selectedPage}

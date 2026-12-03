@@ -9,10 +9,17 @@ export interface ServeArguments {
   portGiven: boolean;
 }
 
+export interface ExportArguments {
+  designDir: string;
+  selectors: string[];
+  output: string;
+}
+
 export interface CommandHandlers {
   serve(options: ServeArguments): Promise<void>;
   validate(designDir: string): Promise<void>;
   build(designDir: string): Promise<void>;
+  export(options: ExportArguments): Promise<void>;
 }
 
 /**
@@ -61,7 +68,18 @@ export function createProgram(handlers: CommandHandlers, argv: readonly string[]
     });
 
   // Later occurrences name a folder, including after -- or a server option.
-  const commands = [run, build, validation];
+  const exportCanvas = new Command("export")
+    .description("Export selected screens to one interactive HTML file.")
+    .argument("<screen...>", "screen names or paths relative to the design folder")
+    .option("--design-folder <path>", "design folder to read", ".design")
+    .requiredOption("-o, --output <file>", "HTML file to create")
+    .showHelpAfterError()
+    .exitOverride()
+    .action(async (selectors: string[], options: { designFolder: string; output: string }) => {
+      await handlers.export({ designDir: options.designFolder, selectors, output: options.output });
+    });
+
+  const commands = [run, build, exportCanvas, validation];
   const named = commands.find((command) => command.name() === argv[0]);
   if (named) program.addCommand(named);
   program.configureHelp({ visibleCommands: () => commands });
