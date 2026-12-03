@@ -45,9 +45,19 @@ for (const target of ["file", "sandbox"] as const) {
         }, html);
       }
 
-      await expect(surface.getByRole("navigation", { name: "Folder pages" })).toHaveCount(0);
-      const pageLinks = surface.getByRole("navigation", { name: "Exported pages" });
-      await expect(pageLinks.getByRole("button", { name: "All screens" })).toHaveAttribute("aria-current", "page");
+      const pagesPanel = surface.getByRole("complementary", { name: "Page navigation" });
+      await expect(pagesPanel.getByText("Pages", { exact: true })).toBeVisible();
+      const pageLinks = pagesPanel.getByRole("navigation", { name: "Folder pages" });
+      const allScreens = pageLinks.getByRole("button", { name: "All screens" });
+      await expect(allScreens).toHaveAttribute("aria-current", "page");
+      await expect(allScreens).toHaveCSS("background-color", "rgb(238, 242, 255)");
+      await expect(allScreens.locator("svg")).toBeVisible();
+      const booking = pageLinks.getByRole("button", { name: "Booking, 1 screen", exact: true });
+      await expect.poll(async () => {
+        const all = await allScreens.boundingBox();
+        const row = await booking.boundingBox();
+        return all !== null && row !== null && row.y >= all.y + all.height;
+      }).toBe(true);
       await expect(surface.locator("[data-ad-screen]")).toHaveCount(selectors.length);
       await expect(surface.getByText("390 × 844")).toBeVisible();
       if (target === "sandbox") {
@@ -91,14 +101,18 @@ for (const target of ["file", "sandbox"] as const) {
       await surface.getByRole("button", { name: "Fit", exact: true }).click();
       await expect.poll(transform).toBe(fitted);
       if (target === "sandbox") {
-        await pageLinks.getByRole("button", { name: "Booking", exact: true }).click();
+        await booking.click();
         await expect(surface.locator("[data-ad-screen]")).toHaveCount(1);
         await expect(heading).toBeVisible();
-        await pageLinks.getByRole("button", { name: "Uncategorized" }).click();
+        await pageLinks.getByRole("button", { name: "Uncategorized, 1 screen", exact: true }).click();
         await expect(surface.locator("[data-ad-screen]")).toHaveCount(1);
         await expect(surface.getByRole("figure", { name: "Details" })).toBeVisible();
-        await pageLinks.getByRole("button", { name: "All screens" }).click();
+        await allScreens.click();
         await expect(surface.locator("[data-ad-screen]")).toHaveCount(2);
+        await pagesPanel.getByRole("button", { name: "Collapse pages panel" }).click();
+        await expect(pageLinks).toBeHidden();
+        await pagesPanel.getByRole("button", { name: "Expand pages panel" }).click();
+        await expect(pageLinks).toBeVisible();
       }
     } finally {
       await folder.dispose();

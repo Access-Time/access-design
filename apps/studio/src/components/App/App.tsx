@@ -6,7 +6,6 @@ export function App() {
   const {
     data,
     embedded,
-    pageLinks,
     selectedPage,
     focusedScreen,
     viewRequest,
@@ -15,6 +14,7 @@ export function App() {
     feed,
     screens,
     selectPage,
+    showAllScreens,
     focusScreen,
     clearFocus,
     togglePanel,
@@ -22,21 +22,7 @@ export function App() {
   } = useApp();
   return (
     <div className={embedded ? "surface surface-embedded" : "surface"}>
-      {embedded && (
-        <nav className="floating export-page-links" aria-label="Exported pages">
-          {pageLinks.map(({ path, title }) => (
-            <button
-              key={path === null ? "all" : `page:${path}`}
-              type="button"
-              aria-current={selectedPage === path ? "page" : undefined}
-              onClick={() => selectPage(path)}
-            >
-              {title}
-            </button>
-          ))}
-        </nav>
-      )}
-      {data && !embedded && (
+      {data && (
         <PagesPanel
           data={data}
           selectedPage={selectedPage}
@@ -45,6 +31,7 @@ export function App() {
           screenListsKey={screenListsKey}
           onToggle={togglePanel}
           onSelectPage={selectPage}
+          onShowAllScreens={embedded ? showAllScreens : undefined}
           onFocusScreen={focusScreen}
         />
       )}
@@ -53,7 +40,7 @@ export function App() {
         changes={feed}
         focusedScreen={focusedScreen}
         viewRequest={viewRequest}
-        panelOpen={panelOpen}
+        panelOpen={panelOpen && !embedded}
         onClearFocus={clearFocus}
         message={message}
       />

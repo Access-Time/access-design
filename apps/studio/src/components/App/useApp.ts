@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import type { ScreenRecord } from "@access-design/shared/snapshot";
 import { useDesignChanges } from "../../hooks/useDesignChanges";
 import { studioReducer } from "./studioState";
-import { shownScreens, canvasMessage, exportedPageLinks, startStudio } from "./appModel";
+import { shownScreens, canvasMessage, startStudio } from "./appModel";
 import { escapeClearsFocus } from "./escapeKey";
 import { locationUpdate, readStudioLocation } from "./studioLocation";
 
@@ -17,7 +17,6 @@ export function useApp() {
 
   const { data, selectedPage, focusedScreen, viewRequest } = state;
   const screens = useMemo(() => shownScreens({ data, selectedPage }, embedded), [data, selectedPage, embedded]);
-  const pageLinks = useMemo(() => embedded ? exportedPageLinks(start.data.screens) : [], [embedded, start]);
 
   useEffect(() => {
     if (embedded) return;
@@ -54,15 +53,15 @@ export function useApp() {
   return {
     data,
     embedded,
-    pageLinks,
     selectedPage,
     focusedScreen,
     viewRequest,
-    panelOpen: panelOpen && !embedded,
+    panelOpen,
     screenListsKey: start.screenListsKey,
     feed,
     screens,
     selectPage,
+    showAllScreens: () => selectPage(null),
     focusScreen,
     clearFocus,
     togglePanel: () => setPanelOpen((open) => !open),

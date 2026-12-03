@@ -188,7 +188,7 @@ The build replaces an `index.html` that an earlier build wrote. If `.design/inde
    The command reads `.design/` by default. Use `--design-folder <path>` to choose another design folder. If more than one screen has the same name, use the path shown in the error. Choose a new `.html` output path for each export.
 
 2. In your Notion spec, type `/html` to add an HTML block. Upload the generated file to that block. [Notion's HTML block documentation](https://developers.notion.com/reference/block#html-blocks)
-3. Select **Interact** if Notion shows it. Choose a page from the links in the top-left corner, or choose **All screens**. Use the canvas controls to zoom or fit the screens. Drag the canvas or use the arrow keys to pan.
+3. Select **Interact** if Notion shows it. Choose a page in the **Pages** panel at the top left, or choose **All screens**. Use the canvas controls to zoom or fit the screens. Drag the canvas or use the arrow keys to pan.
 
 You can also open the HTML file directly in a browser. It contains the selected screens, their local stylesheets, fonts, and images, and the canvas controls. The controls work offline. Screen links, forms, and scripts stay inactive as they do in Studio.
 

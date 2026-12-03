@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { canvasMessage, exportedPageLinks, shownScreens, startStudio } from "./appModel";
+import { canvasMessage, shownScreens, startStudio } from "./appModel";
 import { initialStudioState } from "./studioState";
 import { entryData, entryPage } from "../../test/entryDocument";
 
@@ -18,12 +18,6 @@ test("shows the selected page with its descendants, without matching sibling pre
 test("an export can show all selected screens or filter them by page", () => {
   expect(shownScreens({ ...initialStudioState, data }, true)).toEqual(data.screens);
   expect(shownScreens({ ...initialStudioState, data, selectedPage: "booking" }, true)).toEqual(data.screens.slice(0, 2));
-  expect(exportedPageLinks([...data.screens, { path: "screens/booking/another.html", page: "booking" }])).toEqual([
-    { path: null, title: "All screens" },
-    { path: "booking", title: "Booking" },
-    { path: "booking/mobile", title: "Booking / Mobile" },
-    { path: "booking-flow", title: "Booking flow" },
-  ]);
 });
 
 test("distinguishes loading, initial failure, empty design folder, and empty page", () => {
@@ -48,11 +42,15 @@ test("starts on the page and screen that the URL hash names", () => {
   expect(startStudio(entryPage(JSON.stringify(entryData), "/", "#page=missing")).state.selectedPage).toBe("booking");
 });
 
-test("starts an export in Fit even if its URL names an individual screen", () => {
-  const exported = { ...entryData, embeddedFiles: { text: {}, assets: {} } };
+test("starts an export in Fit with only the pages of exported screens", () => {
+  const screens = [...data.screens, { path: "screens/booking/another.html", page: "booking", name: "Another" },
+    { path: "screens/home.html", page: "", name: "Home" }];
+  const exported = { ...entryData, screens, embeddedFiles: { text: {}, assets: {} } };
   const start = startStudio(entryPage(JSON.stringify(exported), "/", "#screen=screens/booking/a%20%23.html"));
-  expect(start.data).toEqual(exported);
-  expect(start.state).toEqual({ ...initialStudioState, data: exported });
+  const expected = { ...exported, pages: [{ path: "booking" }, { path: "booking/mobile" }, { path: "booking-flow" }] };
+  expect(start.data).toEqual(expected);
+  expect(start.state).toEqual({ ...initialStudioState, data: expected });
+  expect(start.screenListsKey).toBeUndefined();
 });
 
 test("stores screen list choices per design folder: by folder ID when served live, by document URL when built", () => {

@@ -2,6 +2,7 @@ import { pageRows, type PageEntry } from "./pagesPanelModel";
 import type { DesignFolderData, ScreenRecord } from "@access-design/shared/snapshot";
 import { LucideIcon } from "../LucideIcon";
 import { useScreenLists } from "./useScreenLists";
+import { PageButton } from "./PageButton";
 
 interface PagesPanelProps {
   data: DesignFolderData;
@@ -10,9 +11,10 @@ interface PagesPanelProps {
   focusedScreen: string | null;
   open: boolean;
   /** Where the collapsed screen lists of this design folder are stored. */
-  screenListsKey: string;
+  screenListsKey?: string;
   onToggle(): void;
   onSelectPage(page: string): void;
+  onShowAllScreens?(): void;
   onFocusScreen(screen: ScreenRecord): void;
 }
 
@@ -24,6 +26,7 @@ export function PagesPanel({
   screenListsKey,
   onToggle,
   onSelectPage,
+  onShowAllScreens,
   onFocusScreen,
 }: PagesPanelProps) {
   const { collapsedPages, allPages, toggleScreenList, toggleAllPages, selectPage } = useScreenLists(screenListsKey, data, onSelectPage);
@@ -46,22 +49,15 @@ export function PagesPanel({
             <LucideIcon name={screenList.expanded ? "chevron-down" : "chevron-right"} />
           </button>
         )}
-        <button
-          type="button"
-          className="folder-row"
-          aria-label={ariaLabel}
-          aria-current={selectedPage === page ? "page" : undefined}
+        <PageButton
+          label={label}
+          current={selectedPage === page}
+          accessibleName={ariaLabel}
+          count={count}
           title={title}
-          style={{ paddingLeft }}
-          onClick={() => selectPage(page)}
-        >
-          <span className="tree-slot" />
-          <span className="folder-icon">
-            <LucideIcon name="folder" />
-          </span>
-          <span className="row-name">{label}</span>
-          <span className="count">{count}</span>
-        </button>
+          paddingLeft={paddingLeft}
+          onSelect={() => selectPage(page)}
+        />
       </div>
     );
   };
@@ -85,6 +81,9 @@ export function PagesPanel({
         )}
       </div>
       <nav className="page-list" aria-label="Folder pages">
+        {onShowAllScreens && (
+          <PageButton label="All screens" current={selectedPage === null} onSelect={onShowAllScreens} />
+        )}
         {entries.map((entry) => (
           <div key={entry.row.page} className="page-entry">
             {pageRow(entry.row)}
