@@ -62,6 +62,16 @@ test("preserves embedded source text and prevents a static build from replacing 
   expect(isGeneratedEntryDocument(html)).toBe(false);
 });
 
+test("keeps the existing UTF-8 declaration before the embedded data", () => {
+  const charset = '<meta charset="utf-8" />';
+  const source = template.replace("<head>", `<head>\n    ${charset}`);
+  const exported = { ...data, embeddedFiles: { text: {}, assets: {} } };
+  const html = createEntryDocument(source, exported);
+  expect(html.match(/<meta charset="utf-8"\s*\/?>/gi)).toEqual([charset]);
+  expect(html.indexOf(charset)).toBeLessThan(html.indexOf('type="application/json"'));
+  expect(JSON.parse(dataElementText(html))).toEqual(exported);
+});
+
 test("rejects a template without a head start tag", () => {
   expect(() => createEntryDocument("<html><body></body></html>", data)).toThrow("<head>");
 });

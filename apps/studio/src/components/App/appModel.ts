@@ -39,8 +39,14 @@ export function startStudio(page: Document): StudioStart {
   try {
     const data = readEntryDocumentData(page);
     if (data.embeddedFiles) {
-      const paths = new Set(data.screens.map((screen) => screen.page));
-      paths.delete(rootPagePath);
+      const paths = new Set<string>();
+      for (const screen of data.screens) {
+        let path = screen.page;
+        while (path !== rootPagePath && !paths.has(path)) {
+          paths.add(path);
+          path = path.slice(0, Math.max(0, path.lastIndexOf("/")));
+        }
+      }
       const pages = [...paths].sort(comparePaths).map((path) => ({ path }));
       const exported = { ...data, pages };
       return { data: exported, state: { ...initialStudioState, data: exported } };

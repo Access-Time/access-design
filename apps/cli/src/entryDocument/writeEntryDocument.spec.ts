@@ -63,3 +63,10 @@ test("concurrent exports to the same path publish one complete file", async ({ d
   expect(await readFile(output, "utf8")).toBe(sources[results.findIndex((result) => result.status === "fulfilled")]);
   expect(await readdir(designDir)).toEqual(["review.html"]);
 });
+
+test("reports the output folder when it is missing", async ({ designDir }) => {
+  const folder = path.join(designDir, "missing");
+  await expect(writeExportDocument(path.join(folder, "review.html"), "<p>Export</p>"))
+    .rejects.toThrow(`Export output folder is missing or is not a directory: ${folder}. Choose an existing folder.`);
+  expect(await readdir(designDir)).toEqual([]);
+});

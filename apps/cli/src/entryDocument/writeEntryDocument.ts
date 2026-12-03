@@ -38,6 +38,9 @@ export async function writeExportDocument(target: string, html: string): Promise
     if (error instanceof Error && "code" in error && error.code === "EEXIST") {
       throw new Error(`Export output already exists: ${target}. Choose a new output path.`, { cause: error });
     }
+    if (isMissingPath(error)) {
+      throw new Error(`Export output folder is missing or is not a directory: ${path.dirname(target)}. Choose an existing folder.`, { cause: error });
+    }
     throw error;
   }
 }

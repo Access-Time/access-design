@@ -53,6 +53,19 @@ test("starts an export in Fit with only the pages of exported screens", () => {
   expect(start.screenListsKey).toBeUndefined();
 });
 
+test("keeps every ancestor of an exported screen even when only the nested screen is selected", () => {
+  const screens = [
+    { path: "screens/library/components.html", page: "library", name: "Components" },
+    { path: "screens/sign-in/reset-password/mobile/step.html", page: "sign-in/reset-password/mobile", name: "Step" },
+  ];
+  const exported = { ...entryData, screens, embeddedFiles: { text: {}, assets: {} } };
+  const start = startStudio(entryPage(JSON.stringify(exported)));
+  expect(start.data.pages.map(({ path }) => path)).toEqual([
+    "library", "sign-in", "sign-in/reset-password", "sign-in/reset-password/mobile",
+  ]);
+  expect(shownScreens({ data: start.data, selectedPage: "sign-in" }, true)).toEqual([screens[1]]);
+});
+
 test("stores screen list choices per design folder: by folder ID when served live, by document URL when built", () => {
   const live = JSON.stringify({ ...entryData, designFolderId: "a1", live: { instanceId: "a", revision: 0 } });
   const other = JSON.stringify({ ...entryData, designFolderId: "b2", live: { instanceId: "b", revision: 0 } });

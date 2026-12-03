@@ -29,11 +29,14 @@ export interface ViewportSize {
 
 function availableArea(viewport: ViewportSize, panelOpen: boolean) {
   const inset = panelOpen ? Math.min(260, viewport.width * 0.32) : 50;
+  // A short embed can be smaller than Studio's minimum canvas size.
+  const left = Math.min(inset, viewport.width / 3);
+  const top = Math.min(90, viewport.height / 4);
   return {
-    left: inset,
-    top: 90,
-    width: Math.max(150, viewport.width - inset - 50),
-    height: Math.max(200, viewport.height - 180),
+    left,
+    top,
+    width: Math.min(Math.max(150, viewport.width - inset - 50), Math.max(1, viewport.width - left - Math.min(50, viewport.width / 4))),
+    height: Math.min(Math.max(200, viewport.height - 180), Math.max(1, viewport.height - 2 * top)),
   };
 }
 
@@ -44,15 +47,10 @@ export function fitView(frames: readonly FrameBounds[], viewport: ViewportSize, 
   const right = Math.max(...frames.map((frame) => frame.x + frame.width));
   const bottom = Math.max(...frames.map((frame) => frame.y + frame.height + frameHeadHeight));
   const area = availableArea(viewport, panelOpen);
-  // A short embed can be smaller than Studio's minimum canvas size.
-  const insetX = Math.min(area.left, viewport.width / 3);
-  const insetY = Math.min(area.top, viewport.height / 4);
-  const width = Math.min(area.width, Math.max(1, viewport.width - insetX - Math.min(50, viewport.width / 4)));
-  const height = Math.min(area.height, Math.max(1, viewport.height - 2 * insetY));
-  const zoom = Math.min(width / (right - left), height / (bottom - top), 1);
+  const zoom = Math.min(area.width / (right - left), area.height / (bottom - top), 1);
   return {
-    x: insetX + (width - (right - left) * zoom) / 2 - left * zoom,
-    y: insetY + (height - (bottom - top) * zoom) / 2 - top * zoom,
+    x: area.left + (area.width - (right - left) * zoom) / 2 - left * zoom,
+    y: area.top + (area.height - (bottom - top) * zoom) / 2 - top * zoom,
     zoom,
   };
 }

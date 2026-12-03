@@ -28,7 +28,11 @@ test("focus reserves panel space and scales large frames to the available area",
   const frame = { x: 0, y: 0, width: 1000, height: 467 };
   expect(focusView(frame, viewport, true)).toEqual({ x: 260, y: 227.5, zoom: 0.69 });
   expect(focusView(frame, viewport, false)).toEqual({ x: 50, y: 175, zoom: 0.9 });
-  expect(focusView(frame, { width: 100, height: 100 }, true).zoom).toBe(0.15);
+});
+
+test("focus keeps the screen and its label in a short embedded viewport", () => {
+  const frame = { x: 60, y: 100, width: 210, height: 567 };
+  expect(focusView(frame, { width: 200, height: 240 }, false)).toEqual({ x: 67, y: 40, zoom: 0.2 });
 });
 
 test("fit keeps the entire frame within a short embedded viewport", () => {
