@@ -224,7 +224,7 @@ Validation does not check layout, overflow, typography, font or image content, r
 
 Use the browser tool that your environment has, such as Playwright or a built-in browser preview. If no browser can start, for example in a sandbox, say that you did not inspect the screens, and give the URL to the user. Validation alone cannot find clipped or overlapping content.
 
-1. Open the Studio URL. The Pages panel lists each page with its screen count, and the screen rows. Studio opens on the first page; click a page row to show another page. If a page row shows no screen rows or nested pages below it, its list is collapsed; click the page row, or the arrow at the left of the row ("Screens in <page>"), to expand it. "Expand all pages" in the panel header expands every list.
+1. Open the Studio URL. The Pages panel lists each page with its screen count, and the screen rows. Studio opens on the first page; click a page row to show another page. If a page row shows no screen rows or nested pages below it, its list is collapsed; click the page row, or the arrow at the left of the row ("Screens in <page>"), to expand it. "Expand all pages" in the panel header expands every list. To find a page or screen by name, type in the "Search pages and screens" field of the panel.
 2. Click a screen row to focus that screen. The row tooltip is the file path. Focus centres the screen at up to 100%; the toolbar shows the zoom. For 100%, use a window larger than the screen, for example 1800 × 1200 for a 1440 × 900 screen.
 3. Check the label above the frame. It shows the screen name and the resolved size, such as `390 × 844`.
 4. Check the font (not a fallback font), clipped or overflowing content at the bottom and right edges, images, and the requested change.

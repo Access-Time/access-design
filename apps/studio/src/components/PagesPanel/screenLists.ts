@@ -74,6 +74,14 @@ export function expandPage(collapsed: ReadonlySet<string>, page: string): Readon
 }
 
 /**
+ * The choices after a page is selected. During a search they stay as stored,
+ * so that clearing the search shows the tree as before.
+ */
+export function collapsedAfterSelect(collapsed: ReadonlySet<string>, page: string, searching: boolean): ReadonlySet<string> {
+  return searching ? collapsed : expandPage(collapsed, page);
+}
+
+/**
  * Stores the collapsed pages that still exist. Returns `false` when the
  * storage is unavailable; the choices then last only for this visit.
  */

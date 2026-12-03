@@ -144,8 +144,57 @@
 
   .collapsed .panel-heading strong,
   .collapsed .panel-heading .collapse-all,
+  .collapsed .page-search,
   .collapsed .page-list {
     display: none;
+  }
+
+  .page-search {
+    position: relative;
+    flex-shrink: 0;
+    padding: 7px 7px 0;
+  }
+
+  .page-search svg {
+    position: absolute;
+    left: 16px;
+    /* Centre the icon on the field, below the 7px top padding of .page-search. */
+    top: calc(50% + 3.5px);
+    width: 13px;
+    height: 13px;
+    transform: translateY(-50%);
+    color: #a0a9b8;
+    pointer-events: none;
+  }
+
+  .page-search input {
+    width: 100%;
+    height: 30px;
+    padding: 0 8px 0 27px;
+    font: inherit;
+    font-size: 11px;
+    color: inherit;
+    background: #f7f8fa;
+    border: 1px solid #e1e5eb;
+    border-radius: 6px;
+    outline: 0;
+  }
+
+  .page-search input::placeholder {
+    color: #a0a9b8;
+  }
+
+  .page-search input:focus-visible {
+    border-color: #4565d8;
+    background: white;
+    box-shadow: 0 0 0 1px #4565d8;
+  }
+
+  .page-search-empty {
+    margin: 0;
+    padding: 9px 8px;
+    font-size: 11px;
+    color: #87909e;
   }
 
   .page-list {

@@ -2,17 +2,23 @@ import { useState } from "react";
 import type { DesignFolderData } from "@access-design/shared/snapshot";
 import { navigationPages } from "../../lib/navigationPages";
 import { collapseAllControl, collapsiblePages } from "./pagesPanelModel";
-import { expandPage, readCollapsedPages, saveCollapsedPages, setPagesCollapsed, toggleCollapsedPage, toggleWithNestedPages } from "./screenLists";
+import { collapsedAfterSelect, readCollapsedPages, saveCollapsedPages, setPagesCollapsed, toggleCollapsedPage, toggleWithNestedPages } from "./screenLists";
 
 const openLocalStorage = () => window.localStorage;
 
 /**
  * Connects the collapsed screen lists to browser storage under `storageKey`.
  * The choices stay in memory when the storage fails, so the controls keep
- * working for this visit. Selecting a page also expands its list. With
- * `withNestedPages`, as for an Alt-click, a toggle also sets every nested page.
+ * working for this visit. Selecting a page also expands its list, except
+ * while `searching`. With `withNestedPages`, as for an Alt-click, a toggle
+ * also sets every nested page.
  */
-export function useScreenLists(storageKey: string | undefined, data: DesignFolderData, onSelectPage: (page: string) => void) {
+export function useScreenLists(
+  storageKey: string | undefined,
+  data: DesignFolderData,
+  searching: boolean,
+  onSelectPage: (page: string) => void,
+) {
   const [collapsedPages, setCollapsedPages] = useState<ReadonlySet<string>>(
     () => storageKey === undefined ? new Set() : readCollapsedPages(openLocalStorage, storageKey),
   );
@@ -30,7 +36,7 @@ export function useScreenLists(storageKey: string | undefined, data: DesignFolde
     if (allPages) apply(setPagesCollapsed(collapsedPages, allPages.pages, allPages.collapse));
   };
   const selectPage = (page: string): void => {
-    apply(expandPage(collapsedPages, page));
+    apply(collapsedAfterSelect(collapsedPages, page, searching));
     onSelectPage(page);
   };
 
