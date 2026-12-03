@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import type { ArrangementMetadataDiagnostic, PartialScreenSize } from "@access-design/shared/screenMetadata";
 import type { PreparedScreen } from "../../rendering";
+import { embeddedDesignUrl } from "../../lib/designResourceUrl";
 import { changeFeed, deferred } from "../../test/async";
 import { serveDesignFiles, type DesignFile } from "../../test/designFiles";
 import { prepared } from "../../test/preparedScreen";
@@ -58,6 +59,24 @@ function version(log: () => string[], name: string, size: PartialScreenSize = {}
 }
 
 const settle = async () => { await Promise.resolve(); await Promise.resolve(); };
+
+test("loads an exported screen relative to the embedded base with its embedded files", async () => {
+  const changes = changeFeed();
+  const path = "screens/a.html";
+  const files = { text: { [path]: "<title>Exported</title>" }, assets: {} };
+  changes.feed.embeddedFiles = files;
+  const load = vi.fn<Load>().mockResolvedValue(prepared());
+  const frame = watch(load, changes);
+  try {
+    await settle();
+    expect(load).toHaveBeenCalledExactlyOnceWith(
+      new URL(path, embeddedDesignUrl), path, changes.feed.versionOf, expect.any(AbortSignal), files,
+    );
+    expect(frame.state().status).toBe("ready");
+  } finally {
+    frame.stop();
+  }
+});
 
 test("frame size takes each axis from metadata, then authored CSS, then the fallback size", () => {
   expect(resolveFrameSize({ width: 390, height: 844 }, { width: 800, height: 600 })).toEqual({ width: 390, height: 844 });

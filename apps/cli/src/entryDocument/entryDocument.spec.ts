@@ -52,6 +52,26 @@ test("recognizes its own documents and not authored ones", () => {
   expect(isGeneratedEntryDocument('<meta name="generator" content="static-canvas">')).toBe(false);
 });
 
+test("preserves embedded source text and prevents a static build from replacing the export", () => {
+  const files = { text: { "screens/a.html": "<script>globalThis.ran = true;</script>" }, assets: {} };
+  const exported = { ...data, embeddedFiles: files };
+  const html = createEntryDocument(template, exported);
+  expect(JSON.parse(dataElementText(html))).toEqual(exported);
+  expect(html.indexOf('<meta charset="utf-8">')).toBeLessThan(html.indexOf('type="application/json"'));
+  expect(html).not.toContain("<script>globalThis.ran");
+  expect(isGeneratedEntryDocument(html)).toBe(false);
+});
+
+test("keeps the existing UTF-8 declaration before the embedded data", () => {
+  const charset = '<meta charset="utf-8" />';
+  const source = template.replace("<head>", `<head>\n    ${charset}`);
+  const exported = { ...data, embeddedFiles: { text: {}, assets: {} } };
+  const html = createEntryDocument(source, exported);
+  expect(html.match(/<meta charset="utf-8"\s*\/?>/gi)).toEqual([charset]);
+  expect(html.indexOf(charset)).toBeLessThan(html.indexOf('type="application/json"'));
+  expect(JSON.parse(dataElementText(html))).toEqual(exported);
+});
+
 test("rejects a template without a head start tag", () => {
   expect(() => createEntryDocument("<html><body></body></html>", data)).toThrow("<head>");
 });

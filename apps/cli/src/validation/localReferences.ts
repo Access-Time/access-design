@@ -9,6 +9,7 @@ export interface ResolvedFile {
   ok: true;
   /** Path relative to the design folder, with forward slashes. */
   path: string;
+  /** Resolved path on disk, without links. */
   absolutePath: string;
 }
 
@@ -105,7 +106,7 @@ export class LocalReferences {
       );
     }
     if (!info.isFile()) return missing(`${subject} resolves to ${relativePath}, which is a folder, not a file.`);
-    return { ok: true, path: relativePath, absolutePath: directory };
+    return { ok: true, path: relativePath, absolutePath: real };
   }
 
   private list(directory: string): Promise<string[] | undefined> {

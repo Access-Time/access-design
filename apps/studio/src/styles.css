@@ -45,6 +45,10 @@
     background: #f3f4f6;
   }
 
+  .surface-embedded {
+    min-height: 0;
+  }
+
   .canvas {
     position: absolute;
     inset: 0;
@@ -59,6 +63,23 @@
 
   .canvas:active {
     cursor: grabbing;
+  }
+
+  .surface-embedded .canvas {
+    left: 72px;
+    bottom: 32px;
+  }
+
+  .surface-embedded .page-panel {
+    max-height: calc(100dvh - 40px);
+  }
+
+  .surface-embedded .page-panel:not(.collapsed) {
+    width: min(216px, calc(48% - 28px));
+  }
+
+  .surface-embedded:has(> .page-panel:not(.collapsed)) :is(.canvas, .toolbar) {
+    left: min(252px, 48%);
   }
 
   .canvas-world {
@@ -235,6 +256,15 @@
     align-items: center;
     padding: 5px;
     gap: 3px;
+  }
+
+  .surface-embedded .toolbar {
+    left: 72px;
+    right: 0;
+    bottom: 8px;
+    width: max-content;
+    margin-inline: auto;
+    transform: none;
   }
 
   .toolbar .separator {

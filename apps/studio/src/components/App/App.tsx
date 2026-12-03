@@ -5,6 +5,7 @@ import { useApp } from "./useApp";
 export function App() {
   const {
     data,
+    embedded,
     selectedPage,
     focusedScreen,
     viewRequest,
@@ -13,13 +14,14 @@ export function App() {
     feed,
     screens,
     selectPage,
+    showAllScreens,
     focusScreen,
     clearFocus,
     togglePanel,
     message,
   } = useApp();
   return (
-    <div className="surface">
+    <div className={embedded ? "surface surface-embedded" : "surface"}>
       {data && (
         <PagesPanel
           data={data}
@@ -29,6 +31,7 @@ export function App() {
           screenListsKey={screenListsKey}
           onToggle={togglePanel}
           onSelectPage={selectPage}
+          onShowAllScreens={embedded ? showAllScreens : undefined}
           onFocusScreen={focusScreen}
         />
       )}
@@ -37,7 +40,7 @@ export function App() {
         changes={feed}
         focusedScreen={focusedScreen}
         viewRequest={viewRequest}
-        panelOpen={panelOpen}
+        panelOpen={panelOpen && !embedded}
         onClearFocus={clearFocus}
         message={message}
       />

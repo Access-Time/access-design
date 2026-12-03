@@ -29,11 +29,14 @@ export interface ViewportSize {
 
 function availableArea(viewport: ViewportSize, panelOpen: boolean) {
   const inset = panelOpen ? Math.min(260, viewport.width * 0.32) : 50;
+  // A short embed can be smaller than Studio's minimum canvas size.
+  const left = Math.min(inset, viewport.width / 3);
+  const top = Math.min(90, viewport.height / 4);
   return {
-    left: inset,
-    top: 90,
-    width: Math.max(150, viewport.width - inset - 50),
-    height: Math.max(200, viewport.height - 180),
+    left,
+    top,
+    width: Math.min(Math.max(150, viewport.width - inset - 50), Math.max(1, viewport.width - left - Math.min(50, viewport.width / 4))),
+    height: Math.min(Math.max(200, viewport.height - 180), Math.max(1, viewport.height - 2 * top)),
   };
 }
 

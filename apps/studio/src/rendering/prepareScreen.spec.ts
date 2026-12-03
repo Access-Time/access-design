@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { designResourceUrl } from "../lib/designResourceUrl";
+import { designResourceUrl, embeddedDesignUrl } from "../lib/designResourceUrl";
 import { serveDesignFiles, type DesignFile } from "../test/designFiles";
 import { prepareScreen, ScreenLoadError } from "./prepareScreen";
 
@@ -13,6 +13,32 @@ afterEach(() => {
 });
 
 const href = (path: string) => designResourceUrl(path).href;
+
+test("loads embedded screen HTML, stylesheets, and images without fetching design files", async () => {
+  const files = serveDesignFiles({});
+  const path = "screens/home.html";
+  const image = "data:image/svg+xml;base64,PHN2Zy8+";
+  const prepared = await prepareScreen(designResourceUrl(path, embeddedDesignUrl), path, undefined, undefined, {
+    text: {
+      [path]: '<link rel="stylesheet" href="../theme.css"><p>Home</p><img src="../mark.svg?v=1#logo">',
+      "theme.css": '@import "tokens.css"; p { color: var(--color); }',
+      "tokens.css": ":root { --color: rgb(10, 20, 30); }",
+    },
+    assets: { "mark.svg": image },
+  });
+  const host = document.createElement("div");
+  document.body.append(host);
+  mountedScreens.push(prepared.mount(host));
+  expect(getComputedStyle(find(host, "p")).color).toBe("rgb(10, 20, 30)");
+  expect(find(host, "img").getAttribute("src")).toBe(`${image}#logo`);
+  expect(files.requested()).toEqual([]);
+});
+
+test("reports a screen whose source is missing from the exported files", async () => {
+  const path = "screens/home.html";
+  await expect(prepareScreen(designResourceUrl(path, embeddedDesignUrl), path, undefined, undefined, { text: {}, assets: {} }))
+    .rejects.toThrow("The export does not contain screens/home.html.");
+});
 
 function find(root: ParentNode, selector: string): Element {
   const element = root.querySelector(selector);

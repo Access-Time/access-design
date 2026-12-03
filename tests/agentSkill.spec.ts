@@ -71,9 +71,13 @@ test("documents only the delivered command forms, and each one works on the exam
   const commands = documentedCommands(await readSkill());
   const validateCommands = commands.filter((command) => command.startsWith(`${commandPrefix} validate`));
   const buildCommands = commands.filter((command) => command.startsWith(`${commandPrefix} build`));
-  const serveCommands = commands.filter((command) => !validateCommands.includes(command) && !buildCommands.includes(command));
+  const exportCommands = commands.filter((command) => command.startsWith(`${commandPrefix} export`));
+  const serveCommands = commands.filter((command) =>
+    !validateCommands.includes(command) && !buildCommands.includes(command) && !exportCommands.includes(command),
+  );
   expect(validateCommands.length).toBeGreaterThan(0);
   expect(buildCommands.length).toBeGreaterThan(0);
+  expect(exportCommands.length).toBeGreaterThan(0);
   expect(serveCommands.length).toBeGreaterThan(0);
 
   for (const command of commands) {
@@ -118,6 +122,26 @@ test("documents only the delivered command forms, and each one works on the exam
       const { "index.html": entry, ...rest } = await snapshotTree(copy.designDir);
       expect(entry).toBeDefined();
       expect(rest).toEqual(copied);
+    } finally {
+      await copy.dispose();
+    }
+  }
+
+  for (const command of exportCommands) {
+    const args = (command.slice(commandPrefix.length).match(/"[^"]*"|[^\s"]+/g) ?? [])
+      .map((arg) => arg.replace(/^"|"$/g, ""));
+    const outputFlag = args.indexOf("--output");
+    expect(outputFlag).toBeGreaterThan(0);
+    const output = args[outputFlag + 1] ?? "";
+    expect(output).toMatch(/^[\w-]+\.html$/);
+    const copy = await createDesignFolder({});
+    try {
+      await cp(exampleDesignDir, copy.designDir, { recursive: true });
+      const copied = await snapshotTree(copy.designDir);
+      const result = await runCli(args, copy.projectDir);
+      expect(result.exitCode, `${command}\n${result.stdout}${result.stderr}`).toBe(0);
+      expect(await readFile(path.join(copy.projectDir, output), "utf8")).toContain('"embeddedFiles"');
+      expect(await snapshotTree(copy.designDir)).toEqual(copied);
     } finally {
       await copy.dispose();
     }

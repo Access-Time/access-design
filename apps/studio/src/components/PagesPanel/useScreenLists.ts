@@ -12,13 +12,15 @@ const openLocalStorage = () => window.localStorage;
  * working for this visit. Selecting a page also expands its list. With
  * `withNestedPages`, as for an Alt-click, a toggle also sets every nested page.
  */
-export function useScreenLists(storageKey: string, data: DesignFolderData, onSelectPage: (page: string) => void) {
-  const [collapsedPages, setCollapsedPages] = useState(() => readCollapsedPages(openLocalStorage, storageKey));
+export function useScreenLists(storageKey: string | undefined, data: DesignFolderData, onSelectPage: (page: string) => void) {
+  const [collapsedPages, setCollapsedPages] = useState<ReadonlySet<string>>(
+    () => storageKey === undefined ? new Set() : readCollapsedPages(openLocalStorage, storageKey),
+  );
 
   const apply = (next: ReadonlySet<string>): void => {
     if (next === collapsedPages) return;
     setCollapsedPages(next);
-    saveCollapsedPages(openLocalStorage, storageKey, next, navigationPages(data));
+    if (storageKey !== undefined) saveCollapsedPages(openLocalStorage, storageKey, next, navigationPages(data));
   };
 
   const toggleScreenList = (page: string, withNestedPages: boolean): void =>

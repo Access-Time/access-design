@@ -1,3 +1,4 @@
+import fixtureFont from "../../../../skills/access-design/example/.design/shared/fonts/pacifico-latin-400-normal.woff2?inline";
 import { afterEach, expect, test } from "vitest";
 import type { ScreenCss } from "./screenStyles";
 import { adoptScreenStyles, screenStylesAttribute, type AdoptedScreenStyles } from "./screenStyleSheets";
@@ -14,8 +15,8 @@ const blue = css("rgb(0, 0, 255)");
 const green = css("rgb(0, 128, 0)");
 
 /** Adopts the styles of a screen and gives the colour of a paragraph in it. */
-function screen(sheets: ScreenCss[]): { styles: AdoptedScreenStyles; color: () => string } {
-  const styles = adoptScreenStyles(sheets);
+function screen(sheets: ScreenCss[], embedded = false): { styles: AdoptedScreenStyles; color: () => string } {
+  const styles = adoptScreenStyles(sheets, embedded);
   adopted.push(styles);
   const element = document.createElement("div");
   element.setAttribute(screenStylesAttribute, styles.keys);
@@ -76,4 +77,26 @@ test("puts document-wide rules once for each shared sheet", () => {
   screen([withFont]);
   const faces = document.adoptedStyleSheets.flatMap((sheet) => Array.from(sheet.cssRules)).filter((rule) => rule instanceof CSSFontFaceRule);
   expect(faces).toHaveLength(1);
+});
+
+test("registers one embedded font until the last screen using it is released", () => {
+  const faceName = "SharedExportFont";
+  const withFont = css("rgb(1, 2, 3)", [`@font-face { font-family: ${faceName}; src: url("${fixtureFont}"); }`]);
+  const registeredFonts = () => [...document.fonts].filter((font) => font.family === faceName);
+  const first = screen([withFont], true);
+  expect(registeredFonts()).toEqual([expect.objectContaining({ status: "loaded" })]);
+  const second = screen([withFont], true);
+  expect(second.styles.keys).toBe(first.styles.keys);
+  expect(registeredFonts()).toHaveLength(1);
+  first.styles.release();
+  expect(registeredFonts()).toHaveLength(1);
+  second.styles.release();
+  expect(registeredFonts()).toHaveLength(0);
+});
+
+test("an embedded screen does not share an ordinary stylesheet with identical CSS", () => {
+  const ordinary = screen([red]);
+  const embedded = screen([red], true);
+  expect(embedded.styles.keys).not.toBe(ordinary.styles.keys);
+  expect(embedded.color()).toBe(ordinary.color());
 });

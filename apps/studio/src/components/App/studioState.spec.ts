@@ -25,6 +25,15 @@ test("page choices request fit, screen choices request focus, and clear preserve
   expect(studioReducer({ ...page, selectedPage: null }, { type: "focusScreen", screen }).selectedPage).toBe(screen.page);
 });
 
+test("choosing All screens clears page selection and screen focus, then requests Fit", () => {
+  const focused = studioReducer(loaded, { type: "focusScreen", screen });
+  expect(studioReducer(focused, { type: "selectPage", page: null })).toMatchObject({
+    selectedPage: null,
+    focusedScreen: null,
+    viewRequest: { id: 2, kind: "fit" },
+  });
+});
+
 test("selects the first page in navigation order on the first load", () => {
   expect(initialStudioState.selectedPage).toBeNull();
   expect(loaded.selectedPage).toBe("booking");

@@ -1,5 +1,4 @@
-import { randomBytes } from "node:crypto";
-import { lstat, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { link, lstat, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { isMissingPath } from "../designFolder/readDesignFolder.js";
 import { entryDocumentName } from "@access-design/shared/entryDocument";
@@ -22,20 +21,39 @@ export class EntryDocumentConflictError extends Error {
  * it, so the entry document is never partly written. The ownership check and
  * the rename are separate steps: a file that another process writes at the
  * path between them is replaced. A failed write removes the temporary file,
- * but a build that is killed during the write can leave `.index.html.*.tmp`.
+ * but a build that is killed during the write can leave an `.access-design-*` temporary directory.
  */
 export async function writeEntryDocument(designDir: string, html: string): Promise<string> {
   const target = path.join(designDir, entryDocumentName);
   await checkReplaceable(target);
-  const temporary = path.join(designDir, `.${entryDocumentName}.${randomBytes(6).toString("hex")}.tmp`);
+  await publishDocument(target, html, rename);
+  return target;
+}
+
+/** Publishes a new export atomically, without replacing any existing file. */
+export async function writeExportDocument(target: string, html: string): Promise<void> {
   try {
-    await writeFile(temporary, html, { flag: "wx" });
-    await rename(temporary, target);
+    await publishDocument(target, html, link);
   } catch (error) {
-    await rm(temporary, { force: true });
+    if (error instanceof Error && "code" in error && error.code === "EEXIST") {
+      throw new Error(`Export output already exists: ${target}. Choose a new output path.`, { cause: error });
+    }
+    if (isMissingPath(error)) {
+      throw new Error(`Export output folder is missing or is not a directory: ${path.dirname(target)}. Choose an existing folder.`, { cause: error });
+    }
     throw error;
   }
-  return target;
+}
+
+async function publishDocument(target: string, html: string, publish: (temporary: string, target: string) => Promise<void>): Promise<void> {
+  const temporaryDir = await mkdtemp(path.join(path.dirname(target), ".access-design-"));
+  const temporary = path.join(temporaryDir, "entry.tmp");
+  try {
+    await writeFile(temporary, html, { flag: "wx" });
+    await publish(temporary, target);
+  } finally {
+    await rm(temporaryDir, { recursive: true, force: true });
+  }
 }
 
 async function checkReplaceable(target: string): Promise<void> {

@@ -129,6 +129,7 @@ Run commands from your project's root folder.
 | `access-design` | Same as `access-design run`. The folder and `--port` options work the same way. |
 | `access-design build` | Write `.design/index.html` for static hosting, then exit. See [Share a static canvas](#share-a-static-canvas). |
 | `access-design build path/to/design` | Build another design folder. |
+| `access-design export "Sign in · Mobile" -o review.html` | Export selected screens as a standalone HTML canvas. See [Export screens for Notion](#export-screens-for-notion). |
 | `access-design validate` | Check `.design/` for authoring errors. |
 | `access-design validate path/to/design` | Check another design folder. |
 | `access-design --help` | Show commands and options. |
@@ -175,6 +176,25 @@ Studio in the static entry document has the same pages, screen navigation, pan, 
 While `access-design run` is active, it answers `/` and `/index.html` with an entry document made from the current folder. It does not serve a `.design/index.html` file at those paths, in any letter case, whether a build wrote it or not. It also answers `/api/events` with its live event stream, so it does not serve a `.design/api/events` file at that path.
 
 The build replaces an `index.html` that an earlier build wrote. If `.design/index.html` exists and the build did not write it, the build stops with an error and leaves the file unchanged. Move or rename that file, then build again. The entry document is outside `screens/`, so it is never listed as a screen.
+
+## Export screens for Notion
+
+1. Select one or more screens by their exact names or by their paths relative to the design folder. Quote names with spaces.
+
+   ```sh
+   access-design export "Sign in · Mobile" screens/sign-in/desktop.html --output sign-in.html
+   ```
+
+   The command reads `.design/` by default. Use `--design-folder <path>` to choose another design folder. If more than one screen has the same name, use the path shown in the error. Choose a new `.html` output path for each export.
+
+2. In your Notion spec, type `/html` to add an HTML block. Upload the generated file to that block. [Notion's HTML block documentation](https://developers.notion.com/reference/block#html-blocks)
+3. Select **Interact** if Notion shows it. Choose a page in the **Pages** panel at the top left, or choose **All screens**. Use the canvas controls to zoom or fit the screens. Drag the canvas or use the arrow keys to pan.
+
+You can also open the HTML file directly in a browser. It contains the selected screens, their local stylesheets, fonts, and images, and the canvas controls. The controls work offline. Screen links, forms, and scripts stay inactive as they do in Studio.
+
+Export stops if a screen loads a missing file, a file outside the design folder, or a remote asset. Copy remote assets into the design folder and update their references before you export. If an SVG `<use>` element references a separate sprite file, inline its symbol in the screen and use a `#fragment` reference.
+
+To share changes, export to a new file and upload it to the block.
 
 ## Design folder format
 

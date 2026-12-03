@@ -36,6 +36,7 @@ export function readCssFacts(text: string, options: CssSourceOptions): CssFacts 
   const facts: CssFacts = { imports: [], urls: [], rootSizes: [] };
   const ast = parse(text, {
     context: options.context,
+    parseCustomProperty: true,
     positions: true,
     line: options.start?.line ?? 1,
     column: options.start?.column ?? 1,

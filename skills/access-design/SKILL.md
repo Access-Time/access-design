@@ -1,6 +1,6 @@
 ---
 name: access-design
-description: Use when creating, editing, or reviewing HTML/CSS design screens in an Access Design `.design/` folder, including mobile or desktop screens, pages, shared styles, fonts, and images, when applying design feedback to those files, or when `access-design validate` reports errors. Not for developing Access Design Studio itself.
+description: Use when creating, editing, or reviewing HTML/CSS design screens in an Access Design `.design/` folder, applying design feedback, exporting selected screens as standalone HTML for Notion or offline review, or fixing `access-design validate` errors. Not for developing Access Design Studio itself.
 ---
 
 # Access Design
@@ -29,6 +29,18 @@ npx --no access-design build .design          # write .design/index.html for sta
 - Studio runs until it gets Ctrl+C or SIGTERM. Start it as a background process. Read the URL from its line `Open http://127.0.0.1:<port>/`.
 - Without `--port`, a busy port 4317 moves to the next free port. A busy port given with `--port` stops the command with a `--port` hint; then use `--port 0`. Always read the URL from the `Open` line. Do not assume port 4317.
 - Stop each Studio process that you started before you finish.
+
+## Export selected screens
+
+Use `export` when the user wants selected screens as a standalone HTML file or in a Notion HTML block.
+
+```sh
+npx --no access-design export "Sign in · Mobile" screens/sign-in/desktop.html --output sign-in.html
+```
+
+1. Select one or more screens by exact title or by path relative to the design folder. Quote titles with spaces. If a title is ambiguous, use a path listed in the error. Use `--design-folder <path>` when the folder is outside the default `.design/` location.
+2. Choose a new `.html` path in an existing folder. The export includes the selected screens, their local stylesheets, fonts, and images, and the interactive Studio canvas. Open the file directly to check it offline. If an asset is remote, copy it into the design folder and update the reference. For an SVG sprite referenced by `<use>`, inline the symbol in the screen and reference it with `#fragment`.
+3. Give the user the generated path. To add it to Notion, upload the file to a `/html` block and select **Interact** if shown. Use the **Pages** panel to choose a page and **Fit** to return to the fitted view.
 
 ## Folder format
 

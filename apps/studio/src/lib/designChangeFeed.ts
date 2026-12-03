@@ -1,4 +1,4 @@
-import type { EntryDocumentData } from "@access-design/shared/entryDocument";
+import type { EmbeddedFiles, EntryDocumentData } from "@access-design/shared/entryDocument";
 import { designEventsPath, type DesignChange, type DesignFolderData, type LiveRevision } from "@access-design/shared/snapshot";
 import type { DesignChangeSet } from "./designChanges";
 import { isDesignFolderData, isLiveRevision } from "./designFolderData";
@@ -8,6 +8,8 @@ export type ChangeListener = (changes: DesignChangeSet) => void;
 
 /** The design folder data and its changes. */
 export interface DesignChangeFeed {
+  /** Files carried in the entry document for an exported canvas. */
+  embeddedFiles?: EmbeddedFiles;
   subscribe(listener: ChangeListener): () => void;
   /** Counts the changes to `path`, so resource URLs change when the file changes. */
   versionOf(path: string): number;
@@ -32,6 +34,7 @@ export function createDesignChangeFeed(start: EntryDocumentData) {
   let known: LiveRevision | undefined = start.live;
   let readError = start.live?.readError;
   const feed: DesignChangeFeed = {
+    ...(start.embeddedFiles && { embeddedFiles: start.embeddedFiles }),
     subscribe(listener) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };

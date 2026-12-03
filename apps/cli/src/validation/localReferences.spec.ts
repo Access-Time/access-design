@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "vitest";
@@ -12,9 +12,15 @@ test("resolves local resources while rejecting missing, mis-cased, malformed, an
   await writeFile(path.join(design, "assets/A B.png"), "image");
   await writeFile(path.join(dir, "outside.png"), "private");
   await symlink(path.join(dir, "outside.png"), path.join(design, "assets/link.png"));
+  await symlink("A B.png", path.join(design, "assets/mark.png"));
   const references = new LocalReferences(design);
   const resolve = (url: string) => references.resolve(url, "screens/a.html", "<img src>");
   expect(await resolve("../assets/A%20B.png?v=1#icon")).toMatchObject({ ok: true, path: "assets/A B.png" });
+  expect(await resolve("../assets/mark.png")).toEqual({
+    ok: true,
+    path: "assets/mark.png",
+    absolutePath: await realpath(path.join(design, "assets/A B.png")),
+  });
   for (const url of ["", "#icon", "data:image/png;base64,AA", "https://example.com/a", "//cdn/a"]) expect(await resolve(url)).toBeUndefined();
   for (const [url, code] of [
     ["../assets/a%20b.png", "resource-case-mismatch"], ["missing.png", "missing-resource"],

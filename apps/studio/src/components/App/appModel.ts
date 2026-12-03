@@ -1,5 +1,5 @@
 import type { EntryDocumentData } from "@access-design/shared/entryDocument";
-import { isInPage } from "@access-design/shared/pages";
+import { comparePaths, isInPage, rootPagePath } from "@access-design/shared/pages";
 import type { ScreenRecord } from "@access-design/shared/snapshot";
 import { readEntryDocumentData } from "../../lib/entryDocumentData";
 import type { CanvasMessage } from "../Canvas";
@@ -7,9 +7,10 @@ import { screenListsKey } from "../PagesPanel";
 import { readStudioLocation } from "./studioLocation";
 import { initialStudioState, studioReducer, type StudioState } from "./studioState";
 
-export function shownScreens(state: StudioState): ScreenRecord[] {
+export function shownScreens(state: Pick<StudioState, "data" | "selectedPage">, showAll = false): ScreenRecord[] {
   const { data, selectedPage } = state;
-  if (!data || selectedPage === null) return [];
+  if (!data) return [];
+  if (selectedPage === null) return showAll ? data.screens : [];
   return data.screens.filter((screen) => isInPage(screen.page, selectedPage));
 }
 
@@ -26,7 +27,7 @@ export interface StudioStart {
   data: EntryDocumentData;
   state: StudioState;
   /** Where the Pages panel stores collapsed screen lists for this design folder. */
-  screenListsKey: string;
+  screenListsKey?: string;
 }
 
 /**
@@ -37,6 +38,19 @@ export interface StudioStart {
 export function startStudio(page: Document): StudioStart {
   try {
     const data = readEntryDocumentData(page);
+    if (data.embeddedFiles) {
+      const paths = new Set<string>();
+      for (const screen of data.screens) {
+        let path = screen.page;
+        while (path !== rootPagePath && !paths.has(path)) {
+          paths.add(path);
+          path = path.slice(0, Math.max(0, path.lastIndexOf("/")));
+        }
+      }
+      const pages = [...paths].sort(comparePaths).map((path) => ({ path }));
+      const exported = { ...data, pages };
+      return { data: exported, state: { ...initialStudioState, data: exported } };
+    }
     const loaded = { type: "dataLoaded", data: { pages: data.pages, screens: data.screens }, readError: data.live?.readError } as const;
     const location = { type: "openLocation", location: readStudioLocation(page.location.hash) } as const;
     return {

@@ -42,9 +42,9 @@ const skillsCliVersion = "1.9.1";
 /** Named imports from node:fs that only read. Anything else could write to a design folder. */
 const readOnlyFsImports = new Set(["open", "readFile", "readdir", "realpath", "stat", "lstat", "lstatSync", "readdirSync", "watch", "type FSWatcher"]);
 
-/** The one bundled module that writes: it writes the static entry document for `access-design build`. */
+/** Only the entry document writer may publish a build or export. */
 const entryDocumentWriter = "cli/writeEntryDocument.js";
-const entryDocumentWriterFsImports = new Set([...readOnlyFsImports, "writeFile", "rename", "rm"]);
+const entryDocumentWriterFsImports = new Set([...readOnlyFsImports, "writeFile", "rename", "rm", "link", "mkdtemp"]);
 
 let workDir: string;
 let consumerDir: string;
