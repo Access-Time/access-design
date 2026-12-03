@@ -195,7 +195,7 @@ Studio arranges the screens of each page in a grid of rows and columns. Lower ro
 2. Edit the HTML and CSS files. Write each file completely in one save. Writing to a temporary file and renaming it is best. Keep unrelated screens, source comments, and resources.
 3. Validate the folder. Correct each `error` line, then validate again until the exit code is 0.
 4. Inspect the changed screens in Studio.
-5. Report the changed files, the validation result, and what you saw in Studio.
+5. Report the changed files, the validation result, and what you saw in Studio. Give a [link](#links) to each changed screen.
 
 ## Validation output
 
@@ -235,6 +235,28 @@ For scripted checks, each screen is a `figure` whose accessible name is the scre
 - Saved changes appear in about a second. Do not reload the page. A new empty file shows "... is empty. It may still be being written." until it has content.
 - In the rendered DOM, `html` and `body` are `ad-html` and `ad-body`, and resource URLs look like `/shared/images/logo.svg?ad-v=0`. Write the original relative paths in the source files.
 - In a large folder, choose one page in the Pages panel. Fit on hundreds of screens makes them too small to read.
+
+## Links
+
+A Studio URL can name a page and a focused screen in its hash. Give the user such a link to each screen that you created or changed.
+
+```text
+<Studio URL>#page=<page path>&screen=<screen path>
+```
+
+- The page path is the folder path below `screens/`, without `screens/`: `sign-in` or `sign-in/reset-password`. The page of root-level screens has an empty path: `#page=`.
+- The screen path is the file path from the design folder, with `screens/`: `screens/sign-in/mobile.html`.
+- Both parts are optional. `screen` without `page`, or with a page that does not hold the screen, shows the screen on its own page.
+- Encode each value with `encodeURIComponent`, then put back each `/` (`%2F`). A space is `%20`, and `&` is `%26`.
+- For `run`, the Studio URL is the URL from the `Open` line, for example `http://127.0.0.1:4317/`. For a static build, it is the URL of the served design folder, for example `https://example.com/design/`.
+- If the screen does not exist, Studio shows the named page. If the page does not exist either, Studio shows the first page.
+- After you click a page or screen row, the browser URL shows the hash for that view.
+
+A link to `screens/sign-in/reset-password/mobile.html` in `example/.design/`, from `run` on port 4317:
+
+```text
+http://127.0.0.1:4317/#page=sign-in/reset-password&screen=screens/sign-in/reset-password/mobile.html
+```
 
 ## Apply feedback
 

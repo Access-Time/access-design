@@ -214,6 +214,25 @@ test.describe("the example folder in Studio", () => {
       await studio.stop();
     }
   });
+
+  test("opens the documented example link on its page and screen", async ({ page }) => {
+    const links = /^## Links\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(await readSkill())?.[1] ?? "";
+    const link = /http:\/\/127\.0\.0\.1:4317\/(#page=[^\s`]+)/.exec(links);
+    expect(link, "the Links section shows a run link for the example folder").not.toBeNull();
+    const hash = link?.[1] ?? "";
+    expect(hash).toBe("#page=sign-in/reset-password&screen=screens/sign-in/reset-password/mobile.html");
+
+    const studio = await startStudio(exampleDesignDir, ["--port", "0"]);
+    try {
+      await page.goto(`${studio.url}${hash}`);
+      const frame = page.getByRole("figure", { name: "Reset password · Mobile", exact: true });
+      await expect(frame.locator('[data-ad-screen="screens/sign-in/reset-password/mobile.html"]')).toBeVisible();
+      // Studio rewrites a link that names something it cannot show, so an unchanged URL proves the link works.
+      await expect(page).toHaveURL(`${studio.url}${hash}`);
+    } finally {
+      await studio.stop();
+    }
+  });
 });
 
 test("ships the skill and its example folder in the package", async () => {
