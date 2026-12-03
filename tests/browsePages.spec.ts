@@ -303,6 +303,58 @@ test("selecting a collapsed page expands its screen list and keeps it expanded a
   await expect(pageRow(page, "Screens in Library")).toHaveAttribute("aria-expanded", "true");
 });
 
+test("searches pages and screens by name, and clearing the search shows the tree as before", async ({ page }) => {
+  const search = page.getByRole("searchbox", { name: "Search pages and screens" });
+  await pageRow(page, "Screens in Library").click();
+  await expect(pageRow(page, "Foundations")).toHaveCount(0);
+
+  await search.click();
+  await page.keyboard.type("FOUND");
+  // A matching screen shows with its page row, although that page is collapsed. Search rows have no arrows.
+  await expect(pagesNavigation(page)).toMatchAriaSnapshot(`
+    - navigation "Folder pages":
+      - button "Library, 1 screen"
+      - button "Foundations"
+  `);
+  await expect(pagesNavigation(page).getByRole("button")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Collapse all pages" })).toHaveCount(0);
+
+  // Results keep their actions: a page row selects the page, and a screen row focuses the screen.
+  await pageRow(page, "Library, 1 screen").click();
+  await expect(pageRow(page, "Library, 1 screen")).toHaveAttribute("aria-current", "page");
+  await pageRow(page, "Foundations").click();
+  await expect(screenFigure(page, "Foundations")).toHaveAttribute("aria-current", "true");
+
+  // A page that matches by name shows all its own screens, under the rows of its ancestors.
+  await search.fill("mobile");
+  await expect(pagesNavigation(page)).toMatchAriaSnapshot(`
+    - navigation "Folder pages":
+      - button "Booking, 3 screens"
+      - button "Mobile, 1 screen"
+      - button "A start"
+  `);
+  await search.fill("no such name");
+  await expect(pagesNavigation(page).getByRole("button")).toHaveCount(0);
+  await expect(pagesNavigation(page).getByRole("status")).toHaveText("No pages or screens match.");
+
+  // Escape clears the field, and the collapsed screen lists are as before the search.
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
+  await expect(search).toBeFocused();
+  await expect(pageRow(page, "Screens in Library")).toHaveAttribute("aria-expanded", "false");
+  await expect(pageRow(page, "Foundations")).toHaveCount(0);
+  await expect(pageRow(page, "Screens in Booking")).toHaveAttribute("aria-expanded", "true");
+  await expect(pagesNavigation(page).getByRole("button")).toHaveCount(20);
+  // Escape in the empty field leaves it, and keeps the focused screen. The next Escape clears that.
+  await search.press("Escape");
+  await expect(search).not.toBeFocused();
+  await expect(screenFigure(page, "Foundations")).toHaveAttribute("aria-current", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.locator('figure[aria-current="true"]')).toHaveCount(0);
+  await page.reload();
+  await expect(pageRow(page, "Screens in Library")).toHaveAttribute("aria-expanded", "false");
+});
+
 test("keeps screen lists usable for the visit when browser storage is blocked", async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, "localStorage", { get: () => { throw new DOMException("Blocked", "SecurityError"); } });

@@ -2,6 +2,7 @@ import { pageRows, type PageEntry } from "./pagesPanelModel";
 import type { DesignFolderData, ScreenRecord } from "@access-design/shared/snapshot";
 import { LucideIcon } from "../LucideIcon";
 import { useScreenLists } from "./useScreenLists";
+import { usePagesSearch } from "./usePagesSearch";
 import { PageButton } from "./PageButton";
 
 interface PagesPanelProps {
@@ -29,8 +30,9 @@ export function PagesPanel({
   onShowAllScreens,
   onFocusScreen,
 }: PagesPanelProps) {
-  const { collapsedPages, allPages, toggleScreenList, toggleAllPages, selectPage } = useScreenLists(screenListsKey, data, onSelectPage);
-  const entries = pageRows(data, collapsedPages);
+  const { query, searching, changeQuery, onFieldKeyDown } = usePagesSearch();
+  const { collapsedPages, allPages, toggleScreenList, toggleAllPages, selectPage } = useScreenLists(screenListsKey, data, searching, onSelectPage);
+  const entries = pageRows(data, collapsedPages, query);
 
   const pageRow = (row: PageEntry["row"]) => {
     const { label, page, count, ariaLabel, title, paddingLeft, screenList } = row;
@@ -74,14 +76,28 @@ export function PagesPanel({
           <LucideIcon name="panel-left" />
         </button>
         <strong>Pages</strong>
-        {allPages && (
+        {allPages && !searching && (
           <button type="button" className="collapse-all" aria-label={allPages.label} title={allPages.label} onClick={toggleAllPages}>
             <LucideIcon name={allPages.icon} />
           </button>
         )}
       </div>
+      <div className="page-search">
+        <LucideIcon name="search" />
+        <input
+          type="search"
+          placeholder="Search"
+          aria-label="Search pages and screens"
+          autoComplete="off"
+          spellCheck={false}
+          value={query}
+          onChange={changeQuery}
+          onKeyDown={onFieldKeyDown}
+        />
+      </div>
       <nav className="page-list" aria-label="Folder pages">
-        {onShowAllScreens && (
+        {searching && entries.length === 0 && <p className="page-search-empty" role="status">No pages or screens match.</p>}
+        {onShowAllScreens && !searching && (
           <PageButton label="All screens" current={selectedPage === null} onSelect={onShowAllScreens} />
         )}
         {entries.map((entry) => (

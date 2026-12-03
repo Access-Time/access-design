@@ -76,3 +76,62 @@ test("the header control collapses all pages while any page is expanded, and exp
   // With nothing to collapse there is no control.
   expect(collapseAllControl({ pages: [{ path: "drafts" }], screens: [] }, new Set())).toBeUndefined();
 });
+
+const searchData = {
+  pages: [{ path: "booking" }, { path: "booking/mobile" }, { path: "booking-flow" }, { path: "checkout" }, { path: "checkout/mobile" }, { path: "drafts" }],
+  screens: [
+    { path: "screens/booking/choose.html", page: "booking", name: "Choose a space" },
+    { path: "screens/booking/reserve.html", page: "booking", name: "Reserve a desk" },
+    { path: "screens/booking/mobile/sign-in.html", page: "booking/mobile", name: "Sign in" },
+    { path: "screens/booking-flow/overview.html", page: "booking-flow", name: "Flow overview" },
+    { path: "screens/checkout/pay.html", page: "checkout", name: "Pay" },
+    { path: "screens/checkout/mobile/pay.html", page: "checkout/mobile", name: "Pay on mobile" },
+    { path: "screens/about.html", page: "", name: "About" },
+  ],
+};
+
+const listed = (rows: ReturnType<typeof pageRows>) => rows.map((entry) => [entry.row.page, entry.screens.map((screen) => screen.name)]);
+
+test("a search lists a page that matches by name with all its screens, also those of nested pages, case-insensitive", () => {
+  expect(listed(pageRows(searchData, new Set(), "DRAFTS"))).toEqual([["drafts", []]]);
+  // Booking includes the screens of Booking / Mobile, but not those of the sibling Booking flow.
+  expect(listed(pageRows(searchData, new Set(["booking", "booking/mobile"]), "bookinG"))).toEqual([
+    ["booking", ["Choose a space", "Reserve a desk"]],
+    ["booking/mobile", ["Sign in"]],
+    ["booking-flow", ["Flow overview"]],
+  ]);
+  expect(listed(pageRows(searchData, new Set(), "flow"))).toEqual([["booking-flow", ["Flow overview"]]]);
+  // Uncategorized is the label of the root page, so it matches too.
+  expect(listed(pageRows(searchData, new Set(), "uncat"))).toEqual([["", ["About"]]]);
+});
+
+test("a search lists a matching screen under its page row, also when the page is collapsed", () => {
+  const collapsed = new Set(["booking", "checkout"]);
+  // Only the matching screens of the page show, and a match can be anywhere in the name.
+  expect(listed(pageRows(searchData, collapsed, "a desk"))).toEqual([["booking", ["Reserve a desk"]]]);
+  expect(listed(pageRows(searchData, collapsed, "PAY"))).toEqual([["checkout", ["Pay"]], ["checkout/mobile", ["Pay on mobile"]]]);
+});
+
+test("a search keeps the ancestor rows of a nested match, without their screens", () => {
+  expect(listed(pageRows(searchData, new Set(), "sign"))).toEqual([["booking", []], ["booking/mobile", ["Sign in"]]]);
+  // Two nested pages with the same name stay apart under their own parents.
+  expect(listed(pageRows(searchData, new Set(["booking"]), "mobile"))).toEqual([
+    ["booking", []],
+    ["booking/mobile", ["Sign in"]],
+    ["checkout", []],
+    ["checkout/mobile", ["Pay on mobile"]],
+  ]);
+  // A sibling with a similar prefix is not an ancestor.
+  expect(listed(pageRows(searchData, new Set(), "overview"))).toEqual([["booking-flow", ["Flow overview"]]]);
+});
+
+test("search rows have no screen list arrows, and an empty or blank query shows the tree", () => {
+  const collapsed = new Set(["booking"]);
+  expect(pageRows(searchData, collapsed, "sign").map((entry) => entry.row.screenList)).toEqual([undefined, undefined]);
+  // The page count stays the number of screens in the page, not the number of matches.
+  expect(pageRows(searchData, collapsed, "desk")[0]?.row).toMatchObject({ count: 3, ariaLabel: "Booking, 3 screens" });
+  expect(pageRows(searchData, collapsed, "zzz")).toEqual([]);
+  expect(pageRows(searchData, collapsed, "  ")).toEqual(pageRows(searchData, collapsed));
+  expect(pageRows(searchData, collapsed, "")).toEqual(pageRows(searchData, collapsed));
+  expect(pageRows(searchData, collapsed).map((entry) => entry.row.page)).toEqual(["booking", "booking-flow", "checkout", "checkout/mobile", "drafts", ""]);
+});

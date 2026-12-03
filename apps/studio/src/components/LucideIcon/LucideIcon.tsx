@@ -5,7 +5,8 @@ import type { ReactNode } from "react";
  * vendored SVG files (https://github.com/lucide-icons/lucide). The license is
  * in `LICENSE` next to this file. The shapes are kept here, not loaded from a
  * package, so they cannot drift from the approved reference. The two
- * `chevrons-*` icons for the Pages panel header come from Lucide directly.
+ * `chevrons-*` icons for the Pages panel header and the `search` icon for its
+ * search field come from Lucide directly.
  */
 const iconShapes = {
   "panel-left": (
@@ -38,6 +39,12 @@ const iconShapes = {
     <>
       <path d="m7 15 5 5 5-5" />
       <path d="m7 9 5-5 5 5" />
+    </>
+  ),
+  search: (
+    <>
+      <path d="m21 21-4.34-4.34" />
+      <circle cx="11" cy="11" r="8" />
     </>
   ),
   minus: <path d="M5 12h14" />,

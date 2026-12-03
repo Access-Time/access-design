@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { expandPage, readCollapsedPages, saveCollapsedPages, screenListsKey, setPagesCollapsed, toggleCollapsedPage, toggleWithNestedPages, type PreferenceStorage } from "./screenLists";
+import { collapsedAfterSelect, expandPage, readCollapsedPages, saveCollapsedPages, screenListsKey, setPagesCollapsed, toggleCollapsedPage, toggleWithNestedPages, type PreferenceStorage } from "./screenLists";
 
 function memoryStorage(initial: Record<string, string> = {}): PreferenceStorage & { items: Map<string, string> } {
   const items = new Map(Object.entries(initial));
@@ -53,6 +53,13 @@ test("selecting a page expands its list and leaves other choices alone", () => {
   // An expanded page returns the same set, which tells the caller that nothing changed.
   expect(expandPage(collapsed, "booking-flow")).toBe(collapsed);
   expect(expandPage(collapsed, "booking/mobile")).toBe(collapsed);
+});
+
+test("selecting a page expands its list, except during a search, which keeps the stored choices", () => {
+  const collapsed = new Set(["booking", "library"]);
+  expect([...collapsedAfterSelect(collapsed, "booking", false)]).toEqual(["library"]);
+  expect(collapsedAfterSelect(collapsed, "booking", true)).toBe(collapsed);
+  expect(collapsedAfterSelect(collapsed, "checkout", false)).toBe(collapsed);
 });
 
 test("saved choices load again under the same key, including the Uncategorized page", () => {
