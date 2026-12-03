@@ -30,7 +30,7 @@ export function PagesPanel({
   onShowAllScreens,
   onFocusScreen,
 }: PagesPanelProps) {
-  const { query, searching, fieldRef, changeQuery, onFieldKeyDown } = usePagesSearch(open, onToggle);
+  const { query, searching, changeQuery, onFieldKeyDown } = usePagesSearch();
   const { collapsedPages, allPages, toggleScreenList, toggleAllPages, selectPage } = useScreenLists(screenListsKey, data, searching, onSelectPage);
   const entries = pageRows(data, collapsedPages, query);
 
@@ -85,12 +85,9 @@ export function PagesPanel({
       <div className="page-search">
         <LucideIcon name="search" />
         <input
-          ref={fieldRef}
           type="search"
           placeholder="Search"
           aria-label="Search pages and screens"
-          aria-keyshortcuts="/"
-          title="Search pages and screens (/)"
           autoComplete="off"
           spellCheck={false}
           value={query}

@@ -308,9 +308,7 @@ test("searches pages and screens by name, and clearing the search shows the tree
   await pageRow(page, "Screens in Library").click();
   await expect(pageRow(page, "Foundations")).toHaveCount(0);
 
-  // / focuses the field from anywhere outside a text control.
-  await page.keyboard.press("/");
-  await expect(search).toBeFocused();
+  await search.click();
   await page.keyboard.type("FOUND");
   // A matching screen shows with its page row, although that page is collapsed. Search rows have no arrows.
   await expect(pagesNavigation(page)).toMatchAriaSnapshot(`
@@ -355,14 +353,6 @@ test("searches pages and screens by name, and clearing the search shows the tree
   await expect(page.locator('figure[aria-current="true"]')).toHaveCount(0);
   await page.reload();
   await expect(pageRow(page, "Screens in Library")).toHaveAttribute("aria-expanded", "false");
-});
-
-test("/ opens a collapsed Pages panel to focus its search field", async ({ page }) => {
-  await page.getByRole("button", { name: "Collapse pages panel" }).click();
-  await page.keyboard.press("/");
-  await expect(page.getByRole("button", { name: "Collapse pages panel" })).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByRole("searchbox", { name: "Search pages and screens" })).toBeFocused();
-  await expect(page.getByRole("searchbox", { name: "Search pages and screens" })).toHaveValue("");
 });
 
 test("keeps screen lists usable for the visit when browser storage is blocked", async ({ page }) => {
