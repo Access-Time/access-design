@@ -79,7 +79,7 @@ export function useCanvas({ screens, viewRequest, panelOpen, onClearFocus }: Can
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  const { worldRef, onMove } = useWorldTransform(`translate(${view.x}px, ${view.y}px) scale(${view.zoom})`);
+  const { worldRef, onMove } = useWorldTransform(`translate(${view.x}px, ${view.y}px) scale(${view.zoom})`, view.zoom);
 
   const zoomBy = (factor: number): void => {
     onMove();
