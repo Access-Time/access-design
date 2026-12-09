@@ -370,6 +370,8 @@
   }
 
   .screen-host {
+    /* Skips style, layout, and paint of off-screen screens, and so their animations. */
+    content-visibility: auto;
     overflow: hidden;
     background: white;
     box-shadow: 0 3px 16px #23324a0b;
