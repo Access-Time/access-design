@@ -1,7 +1,25 @@
 import { afterEach, expect, test } from "vitest";
-import { pauseAnimationsBelowZoom, pauseChange, pauseWorldAnimations } from "./worldAnimationPause";
+import {
+  pauseAnimationsBelowZoom,
+  pauseChange,
+  pauseWorldAnimations as startPause,
+  type WorldAnimationPause,
+} from "./worldAnimationPause";
 
-afterEach(() => document.body.replaceChildren());
+const started: WorldAnimationPause[] = [];
+
+/** Starts a pause that `afterEach` stops, so no test leaves its stylesheet adopted. */
+function pauseWorldAnimations(world: HTMLElement, zoom: number): WorldAnimationPause {
+  const pause = startPause(world, zoom);
+  started.push(pause);
+  return pause;
+}
+
+afterEach(() => {
+  for (const pause of started.splice(0)) pause.stop();
+  expect(document.adoptedStyleSheets).toHaveLength(0);
+  document.body.replaceChildren();
+});
 
 /** A world with one screen element that animates `width` without end. */
 function animatedWorld(): { world: HTMLElement; screen: HTMLElement } {
