@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { canvasMessage, shownScreens, startStudio } from "./appModel";
+import { showScreenLinksKey } from "../ZoomToolbar";
 import { initialStudioState } from "./studioState";
 import { entryData, entryPage } from "../../test/entryDocument";
 
@@ -51,6 +52,7 @@ test("starts an export in Fit with only the pages of exported screens", () => {
   expect(start.data).toEqual(expected);
   expect(start.state).toEqual({ ...initialStudioState, data: expected });
   expect(start.screenListsKey).toBeUndefined();
+  expect(start.showScreenLinksKey).toBeUndefined();
 });
 
 test("keeps every ancestor of an exported screen even when only the nested screen is selected", () => {
@@ -66,7 +68,7 @@ test("keeps every ancestor of an exported screen even when only the nested scree
   expect(shownScreens({ data: start.data, selectedPage: "sign-in" }, true)).toEqual([screens[1]]);
 });
 
-test("stores screen list choices per design folder: by folder ID when served live, by document URL when built", () => {
+test("stores screen list and Show links choices per design folder: by folder ID when served live, by document URL when built", () => {
   const live = JSON.stringify({ ...entryData, designFolderId: "a1", live: { instanceId: "a", revision: 0 } });
   const other = JSON.stringify({ ...entryData, designFolderId: "b2", live: { instanceId: "b", revision: 0 } });
   expect(startStudio(entryPage(live, "/")).screenListsKey).not.toBe(startStudio(entryPage(other, "/")).screenListsKey);
@@ -75,6 +77,9 @@ test("stores screen list choices per design folder: by folder ID when served liv
   expect(startStudio(entryPage(undefined, "/one/.design/")).screenListsKey).toBe(built);
   expect(startStudio(entryPage(undefined, "/two/.design/index.html")).screenListsKey).not.toBe(built);
   expect(startStudio(entryPage(null, "/one/.design/")).screenListsKey).toBe(built);
+
+  expect(startStudio(entryPage(live, "/")).showScreenLinksKey).toBe(showScreenLinksKey("a1", "/"));
+  expect(startStudio(entryPage(undefined, "/one/.design/")).showScreenLinksKey).toBe(showScreenLinksKey(undefined, "/one/.design/"));
 });
 
 test("shows an error over an empty folder when the entry document has no valid data", () => {

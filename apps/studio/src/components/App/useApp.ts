@@ -60,6 +60,7 @@ export function useApp() {
     viewRequest,
     panelOpen,
     screenListsKey: start.screenListsKey,
+    showScreenLinksKey: start.showScreenLinksKey,
     feed,
     screens,
     selectPage,

@@ -127,6 +127,32 @@ test("a drag that starts on a screen link pans and does not follow it", async ({
   await expect(page).toHaveURL(/#page=booking$/);
 });
 
+test("Show links is off by default, marks all screen links, and stays on after a reload", async ({ page }) => {
+  const showLinks = page.getByRole("toolbar", { name: "Canvas zoom controls" }).getByRole("button", { name: "Show links" });
+  const link = screenLink(page, "Start", "Go to choose");
+  const outline = (): Promise<string> => link.evaluate((element) => getComputedStyle(element).outlineStyle);
+  await expect(showLinks).toHaveAttribute("aria-pressed", "false");
+  await expect(link).toBeVisible();
+  expect(await outline()).toBe("none");
+
+  await showLinks.click();
+  await expect(showLinks).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(outline).toBe("solid");
+  // The toggle does not move the view or focus a screen.
+  await expect(focusedFigure(page)).toHaveCount(0);
+
+  await page.reload();
+  await expect(showLinks).toHaveAttribute("aria-pressed", "true");
+  await expect(link).toBeVisible();
+  await expect.poll(outline).toBe("solid");
+
+  await showLinks.click();
+  await expect(showLinks).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(outline).toBe("none");
+  await page.reload();
+  await expect(showLinks).toHaveAttribute("aria-pressed", "false");
+});
+
 test("a target removed during a live update makes the link unavailable, and following it keeps the view", async ({ page, folder }) => {
   const link = screenLink(page, "Start", "Go to choose");
   await expect(link).not.toHaveAttribute("data-ad-screen-link-unavailable");
