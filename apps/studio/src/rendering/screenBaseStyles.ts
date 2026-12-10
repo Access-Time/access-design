@@ -1,6 +1,6 @@
 export const screenAttribute = "data-ad-screen";
 /** Set by Studio on each element that it prepared as a screen link. */
-export const screenLinkAttribute = "data-ad-screen-link";
+export const studioScreenLinkAttribute = "data-ad-screen-link";
 /** Set by Studio on a screen link whose target is not available. */
 export const unavailableScreenLinkAttribute = "data-ad-screen-link-unavailable";
 /** Set by Studio on an ancestor of the screens, such as the canvas world, to mark all screen links. */
@@ -34,23 +34,23 @@ const baseCss = `
   contain: layout paint;
   background-color: white;
 }
-[${screenAttribute}] [${screenLinkAttribute}] {
+[${screenAttribute}] [${studioScreenLinkAttribute}] {
   cursor: pointer !important;
 }
-[${screenAttribute}] [${screenLinkAttribute}]:is(:hover, :focus-visible) {
+[${screenAttribute}] [${studioScreenLinkAttribute}]:is(:hover, :focus-visible) {
   outline: 2px solid #4565d8 !important;
   outline-offset: 2px !important;
 }
-[${showScreenLinksAttribute}] [${screenAttribute}] [${screenLinkAttribute}] {
+[${showScreenLinksAttribute}] [${screenAttribute}] [${studioScreenLinkAttribute}] {
   outline: 2px solid #4565d8b3 !important;
   outline-offset: 2px !important;
   background-color: #4565d81f !important;
 }
-[${screenAttribute}] [${screenLinkAttribute}][${unavailableScreenLinkAttribute}] {
+[${screenAttribute}] [${studioScreenLinkAttribute}][${unavailableScreenLinkAttribute}] {
   cursor: not-allowed !important;
 }
-[${screenAttribute}] [${screenLinkAttribute}][${unavailableScreenLinkAttribute}]:is(:hover, :focus-visible),
-[${showScreenLinksAttribute}] [${screenAttribute}] [${screenLinkAttribute}][${unavailableScreenLinkAttribute}] {
+[${screenAttribute}] [${studioScreenLinkAttribute}][${unavailableScreenLinkAttribute}]:is(:hover, :focus-visible),
+[${showScreenLinksAttribute}] [${screenAttribute}] [${studioScreenLinkAttribute}][${unavailableScreenLinkAttribute}] {
   outline: 2px dashed #c2410c !important;
   outline-offset: 2px !important;
 }

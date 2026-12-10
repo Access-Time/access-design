@@ -4,11 +4,12 @@ import { createPanGesture, type PanPointerEvent } from "./panGesture";
 test("primary drags pan incrementally and capture only after the threshold", () => {
   const press = vi.fn(), pan = vi.fn(), capture = vi.fn();
   const gesture = createPanGesture(press, pan);
-  const event: PanPointerEvent = { button: 0, isPrimary: true, pointerId: 1, clientX: 10, clientY: 20, currentTarget: { setPointerCapture: capture } };
+  const event: PanPointerEvent = { button: 0, isPrimary: true, pointerId: 1, clientX: 10, clientY: 20, target: null, currentTarget: { setPointerCapture: capture } };
   gesture.onPointerDown({ ...event, button: 1 });
   gesture.onPointerDown({ ...event, isPrimary: false });
   expect(press).not.toHaveBeenCalled();
   gesture.onPointerDown(event);
+  expect(press).toHaveBeenCalledExactlyOnceWith(event);
   gesture.onPointerMove({ ...event, pointerId: 2, clientX: 100 });
   expect(pan).not.toHaveBeenCalled();
   gesture.onPointerMove({ ...event, clientX: 13 });

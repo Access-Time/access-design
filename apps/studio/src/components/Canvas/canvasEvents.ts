@@ -1,3 +1,4 @@
+import type { ScreenLinkTarget } from "../../rendering";
 import { keyboardMovement } from "./canvasModel";
 import { wheelZoomStep } from "./view";
 
@@ -6,17 +7,50 @@ interface CanvasActions {
   zoomBy(factor: number): void;
 }
 
+interface ScreenLinkActions {
+  /** The screen link that holds the event target, if any. */
+  screenLinkAt(target: unknown): ScreenLinkTarget | undefined;
+  followScreenLink(link: ScreenLinkTarget): void;
+}
+
 export function canvasWheel(event: Pick<WheelEvent, "preventDefault" | "ctrlKey" | "metaKey" | "deltaX" | "deltaY">, actions: CanvasActions): void {
   event.preventDefault();
   if (event.ctrlKey || event.metaKey) actions.zoomBy(event.deltaY < 0 ? wheelZoomStep : 1 / wheelZoomStep);
   else actions.panBy(-event.deltaX, -event.deltaY);
 }
 
-export function canvasKey(event: { target: unknown; currentTarget: unknown; key: string; preventDefault(): void }, actions: CanvasActions): void {
+/**
+ * Enter follows a focused screen link. Cancelling the key stops a button or an
+ * `<a href>` from also making a click, which would follow the link again.
+ * Arrow keys pan only while the canvas itself has focus.
+ */
+export function canvasKey(
+  event: { target: unknown; currentTarget: unknown; key: string; preventDefault(): void },
+  actions: CanvasActions & ScreenLinkActions,
+): void {
+  if (event.key === "Enter") {
+    const link = actions.screenLinkAt(event.target);
+    if (link) {
+      event.preventDefault();
+      actions.followScreenLink(link);
+    }
+    return;
+  }
   if (event.target !== event.currentTarget) return;
   const movement = keyboardMovement(event.key);
   if (movement) {
     event.preventDefault();
     actions.panBy(movement[0], movement[1]);
   }
+}
+
+/** A click without pointer movement follows a screen link. A drag pans and makes no click on the link. */
+export function canvasClick(event: { target: unknown }, actions: ScreenLinkActions): void {
+  const link = actions.screenLinkAt(event.target);
+  if (link) actions.followScreenLink(link);
+}
+
+/** A press clears the focus, except on a screen link, where the click decides what is focused. */
+export function canvasPress(event: { target: unknown }, actions: Pick<ScreenLinkActions, "screenLinkAt"> & { clearFocus(): void }): void {
+  if (!actions.screenLinkAt(event.target)) actions.clearFocus();
 }

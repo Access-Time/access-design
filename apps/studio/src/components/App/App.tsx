@@ -17,6 +17,7 @@ export function App() {
     showAllScreens,
     focusScreen,
     clearFocus,
+    followScreenLink,
     togglePanel,
     message,
   } = useApp();
@@ -42,6 +43,7 @@ export function App() {
         viewRequest={viewRequest}
         panelOpen={panelOpen && !embedded}
         onClearFocus={clearFocus}
+        onFollowScreenLink={followScreenLink}
         message={message}
       />
     </div>

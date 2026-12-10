@@ -16,6 +16,7 @@ export function shownScreens(state: Pick<StudioState, "data" | "selectedPage">, 
 
 export function canvasMessage(state: StudioState, shownScreens: readonly ScreenRecord[]): CanvasMessage | undefined {
   if (!state.data) return state.loadError === undefined ? undefined : { title: state.loadError, alert: true };
+  if (state.screenLinkMessage !== undefined) return { title: state.screenLinkMessage };
   if (shownScreens.length > 0) return undefined;
   if (state.data.screens.length === 0) {
     return { title: "No HTML screens found.", detail: "Add an HTML file to the screens folder to see it here." };
