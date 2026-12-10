@@ -22,15 +22,15 @@ function flashCss(run: string): string {
 }
 @keyframes ad-screen-link-flash-${run} {
   0% {
-    outline: 1px var(--ad-screen-link-flash-style) transparent;
+    outline: 2px var(--ad-screen-link-flash-style) transparent;
     outline-offset: 2px;
   }
   ${flashShownFrom}%, ${flashShownUntil}% {
-    outline: 1px var(--ad-screen-link-flash-style) var(--ad-screen-link-flash-color);
+    outline: 2px var(--ad-screen-link-flash-style) var(--ad-screen-link-flash-color);
     outline-offset: 2px;
   }
   100% {
-    outline: 1px var(--ad-screen-link-flash-style) transparent;
+    outline: 2px var(--ad-screen-link-flash-style) transparent;
     outline-offset: 2px;
   }
 }`;
@@ -73,7 +73,7 @@ const baseCss = `
 [${screenAttribute}] [${studioScreenLinkAttribute}] {
   cursor: pointer !important;
   --ad-screen-link-flash-style: solid !important;
-  --ad-screen-link-flash-color: rgb(69 101 216 / 0.5) !important;
+  --ad-screen-link-flash-color: rgb(69 101 216 / 0.85) !important;
 }
 [${screenAttribute}] [${studioScreenLinkAttribute}]:is(:hover, :focus-visible) {
   outline: 2px solid #4565d8 !important;
@@ -82,7 +82,7 @@ const baseCss = `
 [${screenAttribute}] [${studioScreenLinkAttribute}][${unavailableScreenLinkAttribute}] {
   cursor: not-allowed !important;
   --ad-screen-link-flash-style: dashed !important;
-  --ad-screen-link-flash-color: rgb(194 65 12 / 0.6) !important;
+  --ad-screen-link-flash-color: rgb(194 65 12 / 0.85) !important;
 }
 [${screenAttribute}] [${studioScreenLinkAttribute}][${unavailableScreenLinkAttribute}]:is(:hover, :focus-visible) {
   outline: 2px dashed #c2410c !important;
