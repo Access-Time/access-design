@@ -9,16 +9,18 @@ export const unavailableScreenLinkAttribute = "data-ad-screen-link-unavailable";
  */
 export const flashScreenLinksAttribute = "data-ad-flash-screen-links";
 /** How long, in milliseconds, a flash rises, pulses like a wave (full, 80%, full), and falls. */
-export const screenLinkFlashDuration = 1200;
+export const screenLinkFlashDuration = 1600;
 /** The parts of the flash, as progress from 0 to 1: the rise ends and the fall starts here. */
-const flashRiseEnd = 0.25;
-const flashFallStart = 0.75;
+const flashRiseEnd = 0.3;
+const flashFallStart = 0.6;
 /** The lowest strength of the wave between the two full-strength peaks. */
 const flashWaveLow = 0.8;
 /** How many equal steps the keyframes sample. Enough steps make linear timing follow the curve smoothly. */
 const flashSteps = 40;
 
 const smoothStep = (x: number): number => (1 - Math.cos(Math.PI * x)) / 2;
+/** A thin outline looks strong at low alpha, so the fades stay faint longer to look gradual. */
+const fade = (x: number): number => smoothStep(x) ** 2;
 
 /**
  * The strength of the flash marks, from 0 to 1, at `progress` from 0 to 1. It is one smooth
@@ -27,8 +29,8 @@ const smoothStep = (x: number): number => (1 - Math.cos(Math.PI * x)) / 2;
  */
 export function screenLinkFlashStrength(progress: number): number {
   const t = Math.min(Math.max(progress, 0), 1);
-  if (t <= flashRiseEnd) return smoothStep(t / flashRiseEnd);
-  if (t >= flashFallStart) return smoothStep((1 - t) / (1 - flashFallStart));
+  if (t <= flashRiseEnd) return fade(t / flashRiseEnd);
+  if (t >= flashFallStart) return fade((1 - t) / (1 - flashFallStart));
   const wave = Math.sin((Math.PI * (t - flashRiseEnd)) / (flashFallStart - flashRiseEnd));
   return 1 - (1 - flashWaveLow) * wave * wave;
 }
