@@ -1,5 +1,48 @@
 import { expect, test, vi } from "vitest";
-import { canvasKey, canvasWheel } from "./canvasEvents";
+import { canvasClick, canvasKey, canvasPress, canvasWheel } from "./canvasEvents";
+
+const link = { source: "screens/a.html", value: "b.html" };
+const linkElement = {};
+
+function linkActions() {
+  return {
+    panBy: vi.fn(),
+    zoomBy: vi.fn(),
+    clearFocus: vi.fn(),
+    followScreenLink: vi.fn(),
+    screenLinkAt: (target: unknown) => (target === linkElement ? link : undefined),
+  };
+}
+
+test("a click on a screen link follows it, and a click elsewhere does nothing", () => {
+  const actions = linkActions();
+  canvasClick({ target: {} }, actions);
+  expect(actions.followScreenLink).not.toHaveBeenCalled();
+  canvasClick({ target: linkElement }, actions);
+  expect(actions.followScreenLink).toHaveBeenCalledExactlyOnceWith(link);
+});
+
+test("a press clears the focus except on a screen link", () => {
+  const actions = linkActions();
+  canvasPress({ target: linkElement }, actions);
+  expect(actions.clearFocus).not.toHaveBeenCalled();
+  canvasPress({ target: {} }, actions);
+  expect(actions.clearFocus).toHaveBeenCalledOnce();
+});
+
+test("Enter on a focused screen link follows it once and cancels the key, so no click follows it again", () => {
+  const canvas = {}, actions = linkActions();
+  const event = { target: linkElement, currentTarget: canvas, key: "Enter", preventDefault: vi.fn() };
+  canvasKey(event, actions);
+  expect(actions.followScreenLink).toHaveBeenCalledExactlyOnceWith(link);
+  expect(event.preventDefault).toHaveBeenCalledOnce();
+  canvasKey({ ...event, key: "ArrowLeft" }, actions);
+  canvasKey({ ...event, target: {} }, actions);
+  canvasKey({ ...event, target: canvas }, actions);
+  expect(actions.followScreenLink).toHaveBeenCalledOnce();
+  expect(actions.panBy).not.toHaveBeenCalled();
+  expect(event.preventDefault).toHaveBeenCalledOnce();
+});
 
 test("wheel pans by default and modifier wheel zooms in either direction", () => {
   const actions = { panBy: vi.fn(), zoomBy: vi.fn() };
@@ -14,7 +57,7 @@ test("wheel pans by default and modifier wheel zooms in either direction", () =>
 });
 
 test("arrow keys pan only while the canvas itself has focus, and other keys do nothing", () => {
-  const target = {}, actions = { panBy: vi.fn(), zoomBy: vi.fn() };
+  const target = {}, actions = linkActions();
   const event = { target, currentTarget: target, key: "ArrowLeft", preventDefault: vi.fn() };
   canvasKey({ ...event, target: {} }, actions);
   expect(actions.panBy).not.toHaveBeenCalled();

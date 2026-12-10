@@ -1,7 +1,13 @@
 import { isInPage } from "@access-design/shared/pages";
+import { resolveScreenLink } from "@access-design/shared/screenLinks";
 import type { DesignFolderData, ScreenRecord } from "@access-design/shared/snapshot";
 import type { ViewRequest } from "../Canvas";
+import { knownScreenPaths } from "../../lib/knownScreenPaths";
 import { navigationPages } from "../../lib/navigationPages";
+
+/** The canvas message after a reviewer follows a screen link whose target is not available. */
+export const unavailableScreenLinkMessage = "The linked screen is not available.";
+
 /**
  * The page and screen that a Studio URL names. `null` means the URL does not name one.
  */
@@ -33,6 +39,8 @@ export interface StudioState {
   historyEntry: "push" | "replace";
   /** A location opened before there was data. The first data shows it. */
   pendingLocation?: StudioLocation;
+  /** Set when a followed screen link was not available. The next navigation clears it. */
+  screenLinkMessage?: string;
 }
 
 export type StudioAction =
@@ -41,6 +49,8 @@ export type StudioAction =
   | { type: "selectPage"; page: string | null }
   | { type: "focusScreen"; screen: ScreenRecord }
   | { type: "clearFocus" }
+  /** Follow the screen link with the raw `value` in the screen at the `source` path. */
+  | { type: "followScreenLink"; source: string; value: string }
   /** Show what a URL names, such as a shared link or a Back or Forward step. */
   | { type: "openLocation"; location: StudioLocation };
 
@@ -58,14 +68,35 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
       // Keep the data that is shown. The error shows only while there is none.
       return state.data ? state : { ...state, loadError: action.readError, historyEntry: "replace" };
     case "selectPage":
-      return { ...state, selectedPage: action.page, focusedScreen: null, viewRequest: fitRequest(state), historyEntry: "push" };
+      return { ...withoutMessage(state), selectedPage: action.page, focusedScreen: null, viewRequest: fitRequest(state), historyEntry: "push" };
     case "focusScreen":
-      return { ...showScreen(state, action.screen, state.selectedPage), historyEntry: "push" };
+      return { ...showScreen(withoutMessage(state), action.screen, state.selectedPage), historyEntry: "push" };
+    case "followScreenLink":
+      return followScreenLink(state, action.source, action.value);
     case "clearFocus":
-      return state.focusedScreen === null ? state : { ...state, focusedScreen: null, historyEntry: "push" };
+      if (state.focusedScreen === null) return withoutMessage(state);
+      return { ...withoutMessage(state), focusedScreen: null, historyEntry: "push" };
     case "openLocation":
-      return openLocation(state, action.location);
+      return openLocation(withoutMessage(state), action.location);
   }
+}
+
+/**
+ * An available target shows as a screen choice does. An unavailable one keeps
+ * the view, the focus, and the history, and sets the message.
+ */
+function followScreenLink(state: StudioState, source: string, value: string): StudioState {
+  if (!state.data) return state;
+  const target = resolveScreenLink(source, value, knownScreenPaths(state.data));
+  const screen = target.kind === "screen" ? state.data.screens.find((candidate) => candidate.path === target.path) : undefined;
+  if (!screen) return { ...state, historyEntry: "replace", screenLinkMessage: unavailableScreenLinkMessage };
+  return { ...showScreen(withoutMessage(state), screen, state.selectedPage), historyEntry: "push" };
+}
+
+function withoutMessage(state: StudioState): StudioState {
+  if (state.screenLinkMessage === undefined) return state;
+  const { screenLinkMessage: _cleared, ...rest } = state;
+  return rest;
 }
 
 /** A screen shows with the preferred page when that page holds it, otherwise with its own page. */
@@ -113,6 +144,8 @@ function applyData(state: StudioState, loaded: DesignFolderData): StudioState {
     // The first data keeps the initial request, which fits once the screens are sized.
     viewRequest: pageChanged && state.data ? fitRequest(state) : state.viewRequest,
     historyEntry: "replace",
+    // A page that Studio changes is a navigation, so it clears the message.
+    ...(!pageChanged && state.screenLinkMessage !== undefined && { screenLinkMessage: state.screenLinkMessage }),
   };
   return state.pendingLocation ? openLocation(applied, state.pendingLocation) : applied;
 }

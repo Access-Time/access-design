@@ -1,6 +1,7 @@
-import { canvasKey, canvasWheel } from "./canvasEvents";
+import { canvasClick, canvasKey, canvasPress, canvasWheel } from "./canvasEvents";
 import { updateFrameSizes, collectFrameBounds, createViewRequests } from "./canvasModel";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { findScreenLink } from "../../rendering";
 import { resolveFrameSize, type FrameSize } from "../ScreenFrame";
 import type { ArrangementMetadata } from "@access-design/shared/screenMetadata";
 import { arrangeScreens, recordArrangementMetadata } from "./arrangement";
@@ -20,7 +21,7 @@ import {
 
 import type { CanvasProps } from "./canvas.types";
 
-export function useCanvas({ screens, viewRequest, panelOpen, onClearFocus }: CanvasProps) {
+export function useCanvas({ screens, viewRequest, panelOpen, onClearFocus, onFollowScreenLink }: CanvasProps) {
   const [sizes, setSizes] = useState<ReadonlyMap<string, FrameSize>>(new Map());
   const [arrangementMetadata, setArrangementMetadata] = useState<ReadonlyMap<string, ArrangementMetadata>>(new Map());
   const [view, setView] = useState<CanvasView>(initialView);
@@ -90,7 +91,9 @@ export function useCanvas({ screens, viewRequest, panelOpen, onClearFocus }: Can
     setView((previous) => panView(previous, dx, dy));
   };
 
-  const pan = usePanGesture(onClearFocus, panBy);
+  const linkActions = { screenLinkAt: findScreenLink, followScreenLink: onFollowScreenLink };
+  const pan = usePanGesture((event) => canvasPress(event, { ...linkActions, clearFocus: onClearFocus }), panBy);
+  const onClick = (event: MouseEvent<HTMLElement>): void => canvasClick(event, linkActions);
 
   // Wheel pans, and Ctrl or Cmd with the wheel zooms. React wheel listeners are
   // passive, so this one is added directly to cancel page scrolling and browser zoom.
@@ -105,11 +108,12 @@ export function useCanvas({ screens, viewRequest, panelOpen, onClearFocus }: Can
   }, []);
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>): void =>
-    canvasKey(event, { panBy, zoomBy });
+    canvasKey(event, { panBy, zoomBy, ...linkActions });
 
   return {
     canvasRef,
     onKeyDown,
+    onClick,
     pan,
     worldRef,
     groups,

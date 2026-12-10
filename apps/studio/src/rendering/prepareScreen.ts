@@ -1,12 +1,13 @@
 import type { EmbeddedFiles } from "@access-design/shared/entryDocument";
-import { authoredScreenLinkAttribute, focusableSelector, hasInteractiveRole, makeInteractionsInert } from "./inertInteractions";
+import { screenLinkAttribute } from "@access-design/shared/screenLinks";
+import { focusableSelector, hasInteractiveRole, makeInteractionsInert } from "./inertInteractions";
 import { designPathOf, embeddedDesignUrl } from "../lib/designResourceUrl";
 import { fetchWithRetry } from "../lib/fetchWithRetry";
 import { resolveInlineStyleUrls, resolveReference, resolveSrcset, type LinkResource } from "./resourceUrls";
 import {
   installScreenBaseStyles,
   screenAttribute,
-  screenLinkAttribute,
+  studioScreenLinkAttribute,
   unavailableScreenLinkAttribute,
 } from "./screenBaseStyles";
 import {
@@ -213,8 +214,8 @@ function sanitizeAndResolve(source: Document, sourceUrl: URL, link: LinkResource
  */
 function prepareScreenLink(element: Element): void {
   element.removeAttribute(unavailableScreenLinkAttribute);
-  const isScreenLink = element.hasAttribute(authoredScreenLinkAttribute);
-  element.toggleAttribute(screenLinkAttribute, isScreenLink);
+  const isScreenLink = element.hasAttribute(screenLinkAttribute);
+  element.toggleAttribute(studioScreenLinkAttribute, isScreenLink);
   if (!isScreenLink) return;
   element.setAttribute("tabindex", "0");
   if (!hasInteractiveRole(element)) element.setAttribute("role", "link");
