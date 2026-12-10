@@ -4,6 +4,7 @@ import type { ScreenRecord } from "@access-design/shared/snapshot";
 import { readEntryDocumentData } from "../../lib/entryDocumentData";
 import type { CanvasMessage } from "../Canvas";
 import { screenListsKey } from "../PagesPanel";
+import { showScreenLinksKey } from "../ZoomToolbar";
 import { readStudioLocation } from "./studioLocation";
 import { initialStudioState, studioReducer, type StudioState } from "./studioState";
 
@@ -29,6 +30,8 @@ export interface StudioStart {
   state: StudioState;
   /** Where the Pages panel stores collapsed screen lists for this design folder. */
   screenListsKey?: string;
+  /** Where the zoom toolbar stores the "Show links" choice for this design folder. */
+  showScreenLinksKey?: string;
 }
 
 /**
@@ -58,6 +61,7 @@ export function startStudio(page: Document): StudioStart {
       data,
       state: studioReducer(studioReducer(initialStudioState, loaded), location),
       screenListsKey: screenListsKey(data.designFolderId, page.location.pathname),
+      showScreenLinksKey: showScreenLinksKey(data.designFolderId, page.location.pathname),
     };
   } catch (error) {
     const loadError = error instanceof Error ? error.message : String(error);
@@ -65,6 +69,7 @@ export function startStudio(page: Document): StudioStart {
       data: { pages: [], screens: [] },
       state: { ...initialStudioState, loadError },
       screenListsKey: screenListsKey(undefined, page.location.pathname),
+      showScreenLinksKey: showScreenLinksKey(undefined, page.location.pathname),
     };
   }
 }

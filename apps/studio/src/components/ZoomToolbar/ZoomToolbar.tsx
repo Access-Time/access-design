@@ -2,12 +2,14 @@ import { LucideIcon } from "../LucideIcon";
 
 interface ZoomToolbarProps {
   percentage: string;
+  showScreenLinks: boolean;
   onZoomOut(): void;
   onZoomIn(): void;
   onFit(): void;
+  onToggleShowScreenLinks(): void;
 }
 
-export function ZoomToolbar({ percentage, onZoomOut, onZoomIn, onFit }: ZoomToolbarProps) {
+export function ZoomToolbar({ percentage, showScreenLinks, onZoomOut, onZoomIn, onFit, onToggleShowScreenLinks }: ZoomToolbarProps) {
   return (
     <div className="floating toolbar" role="toolbar" aria-label="Canvas zoom controls">
       <button type="button" aria-label="Zoom out" onClick={onZoomOut}>
@@ -20,6 +22,10 @@ export function ZoomToolbar({ percentage, onZoomOut, onZoomIn, onFit }: ZoomTool
       <div className="separator" />
       <button type="button" onClick={onFit}>
         Fit
+      </button>
+      <div className="separator show-links-separator" />
+      <button type="button" className="show-links-toggle" aria-pressed={showScreenLinks} onClick={onToggleShowScreenLinks}>
+        Show links
       </button>
     </div>
   );
