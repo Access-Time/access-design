@@ -96,7 +96,7 @@ export function useCanvas({ screens, viewRequest, panelOpen, onClearFocus, onFol
   const flashScreenLinks = useScreenLinkFlash(worldRef);
   const { pressMoved, ...pan } = usePanGesture((event) => canvasPress(event, { ...linkActions, clearFocus: onClearFocus }), panBy);
   const onClick = (event: MouseEvent<HTMLElement>): void =>
-    canvasClick({ target: event.target, moved: pressMoved() }, { ...linkActions, flashScreenLinks });
+    canvasClick({ target: event.target, detail: event.detail, moved: pressMoved() }, { ...linkActions, flashScreenLinks });
 
   // Wheel pans, and Ctrl or Cmd with the wheel zooms. React wheel listeners are
   // passive, so this one is added directly to cancel page scrolling and browser zoom.

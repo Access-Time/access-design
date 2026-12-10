@@ -17,23 +17,31 @@ function linkActions() {
 
 test("a click on a screen link follows it and does not flash the screen links", () => {
   const actions = linkActions();
-  canvasClick({ target: linkElement, moved: false }, actions);
+  canvasClick({ target: linkElement, detail: 1, moved: false }, actions);
   expect(actions.followScreenLink).toHaveBeenCalledExactlyOnceWith(link);
   expect(actions.flashScreenLinks).not.toHaveBeenCalled();
 });
 
 test("a click on a screen link after a drag neither follows it nor flashes the screen links", () => {
   const actions = linkActions();
-  canvasClick({ target: linkElement, moved: true }, actions);
+  canvasClick({ target: linkElement, detail: 1, moved: true }, actions);
   expect(actions.followScreenLink).not.toHaveBeenCalled();
   expect(actions.flashScreenLinks).not.toHaveBeenCalled();
 });
 
+test("a click without a pointer follows a screen link or flashes even after a drag", () => {
+  const actions = linkActions();
+  canvasClick({ target: linkElement, detail: 0, moved: true }, actions);
+  expect(actions.followScreenLink).toHaveBeenCalledExactlyOnceWith(link);
+  canvasClick({ target: {}, detail: 0, moved: true }, actions);
+  expect(actions.flashScreenLinks).toHaveBeenCalledOnce();
+});
+
 test("a click that misses a screen link flashes all screen links, and a drag does not", () => {
   const actions = linkActions();
-  canvasClick({ target: {}, moved: true }, actions);
+  canvasClick({ target: {}, detail: 1, moved: true }, actions);
   expect(actions.flashScreenLinks).not.toHaveBeenCalled();
-  canvasClick({ target: {}, moved: false }, actions);
+  canvasClick({ target: {}, detail: 1, moved: false }, actions);
   expect(actions.flashScreenLinks).toHaveBeenCalledOnce();
   expect(actions.followScreenLink).not.toHaveBeenCalled();
 });

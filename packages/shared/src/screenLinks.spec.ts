@@ -28,6 +28,13 @@ test("removes a fragment and a query before it resolves the path", () => {
   expect(resolveScreenLink(source, "confirm.html?step=2#summary", screens)).toStrictEqual({ kind: "screen", path: "screens/booking/confirm.html" });
 });
 
+test("an encoded separator does not split the path, so it matches no screen", () => {
+  expect(resolveScreenLink(source, "mobile%2Fstart.html", screens)).toStrictEqual({ kind: "unavailable", reason: "missing" });
+  expect(resolveScreenLink(source, "mobile%2fstart.html", screens)).toStrictEqual({ kind: "unavailable", reason: "missing" });
+  expect(resolveScreenLink(source, "mobile%5Cstart.html", screens)).toStrictEqual({ kind: "unavailable", reason: "missing" });
+  expect(resolveScreenLink(source, "mobile/start.html", screens)).toStrictEqual({ kind: "screen", path: "screens/booking/mobile/start.html" });
+});
+
 test("decodes percent-encoded paths and ignores surrounding whitespace", () => {
   expect(resolveScreenLink(source, "../my%20plans/caf%C3%A9.html", screens)).toStrictEqual({ kind: "screen", path: "screens/my plans/café.html" });
   expect(resolveScreenLink(source, "  ../my plans/café.html\n", screens)).toStrictEqual({ kind: "screen", path: "screens/my plans/café.html" });

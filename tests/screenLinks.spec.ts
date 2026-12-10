@@ -135,6 +135,9 @@ test("a drag that starts on a screen link pans and does not follow it", async ({
   await page.mouse.up();
   // A retrying assertion would pass after the flash ends, so count once.
   expect(await page.locator("[data-ad-flash-screen-links]").count()).toBe(0);
+  // A click without a pointer, as assistive technology sends, still follows a link after a drag.
+  await link.evaluate((element) => (element as HTMLElement).click());
+  await expect(screenFigure(page, "Choose a space")).toHaveAttribute("aria-current", "true");
 });
 
 test("a click that misses a screen link marks all screen links, and the marks are gone after the flash ends", async ({ page }) => {
