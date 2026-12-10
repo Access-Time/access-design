@@ -161,16 +161,21 @@ test("screen link styles show a pointer and outline without design selectors, an
   screen.parentElement!.setAttribute("data-ad-flash-screen-links", "2");
   expect(animation(link)).not.toBe(first);
   expect(outline(link)).toBe("solid");
-  // The marks fade in, hold briefly, then fade out.
+  // The marks fade in, pulse, then fade out.
   const [flash] = link.getAnimations();
   const outlineColor = () => getComputedStyle(link).outlineColor;
   flash!.currentTime = 0;
   expect(outlineColor()).toMatch(/^rgba\(69, 101, 216, 0(\.0\d*)?\)$|^rgba\(0, 0, 0, 0\)$/);
-  flash!.currentTime = 300;
-  expect(outlineColor()).toBe("rgba(69, 101, 216, 0.85)");
+  flash!.currentTime = 180;
+  expect(outlineColor()).toBe("rgb(69, 101, 216)");
+  // Between the two peaks, the marks dip slowly to 80% like a wave, not a flat hold.
+  flash!.currentTime = 540;
+  expect(outlineColor()).toBe("rgba(69, 101, 216, 0.8)");
+  flash!.currentTime = 840;
+  expect(outlineColor()).toBe("rgb(69, 101, 216)");
   // The flash keeps the author background, so a dark button does not turn see-through.
   expect(getComputedStyle(link).backgroundColor).toBe("rgb(10, 20, 30)");
-  flash!.currentTime = 799;
+  flash!.currentTime = 1199;
   expect(outlineColor()).toMatch(/^rgba\(69, 101, 216, 0(\.0\d*)?\)$/);
   screen.parentElement!.removeAttribute("data-ad-flash-screen-links");
   expect(outline(link)).toBe("none");
