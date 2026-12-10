@@ -8,13 +8,21 @@ import {
   type ArrangementMetadata,
   type ScreenMetadata,
 } from "@access-design/shared/screenMetadata";
+import { resolveScreenLink, type ScreenLinkUnavailableReason } from "@access-design/shared/screenLinks";
 import type { ScreenRecord } from "@access-design/shared/snapshot";
 import { locateScreensFolder, readDesignFolder } from "../designFolder/readDesignFolder.js";
 import { readCssFacts, type CssFacts, type CssReference } from "./cssFacts.js";
 import type { Diagnostic, ValidationReport } from "./diagnostics.js";
 import { LocalReferences } from "./localReferences.js";
 import { checkRootSize } from "./rootSize.js";
-import { readScreenDocument, type LocatedMetaTag, type ResourceReference, type ScreenDocument, type SourcePosition } from "./screenDocument.js";
+import {
+  readScreenDocument,
+  type LocatedMetaTag,
+  type LocatedScreenLink,
+  type ResourceReference,
+  type ScreenDocument,
+  type SourcePosition,
+} from "./screenDocument.js";
 
 const screensFolder = "screens";
 
@@ -43,7 +51,8 @@ class ValidationRun {
     } catch (error) {
       this.reportUnreadable(screensFolder, error, "folder");
     }
-    for (const screen of screens) await this.checkScreen(screen);
+    const screenPaths = new Set(screens.map((screen) => screen.path));
+    for (const screen of screens) await this.checkScreen(screen, screenPaths);
     this.checkArrangementConflicts();
     for (let next = this.pendingStylesheets.shift(); next !== undefined; next = this.pendingStylesheets.shift()) {
       await this.checkStylesheet(next);
@@ -73,7 +82,7 @@ class ValidationRun {
     }
   }
 
-  private async checkScreen({ path: screenPath, page }: ScreenRecord): Promise<void> {
+  private async checkScreen({ path: screenPath, page }: ScreenRecord, screenPaths: ReadonlySet<string>): Promise<void> {
     const source = await this.readText(screenPath);
     if (source === undefined) return;
     const document = readScreenDocument(source);
@@ -91,6 +100,7 @@ class ValidationRun {
       });
     }
     for (const link of document.stylesheetLinks) await this.checkReference(link, screenPath, true);
+    for (const link of document.screenLinks) this.checkScreenLink(link, screenPath, screenPaths);
     for (const reference of document.references) await this.checkReference(reference, screenPath, false);
     for (const css of document.embeddedCss) {
       if (css.kind === "style element") {
@@ -140,6 +150,18 @@ class ValidationRun {
       this.stylesheets.add(result.path);
       this.pendingStylesheets.push(result.path);
     }
+  }
+
+  private checkScreenLink({ value, position }: LocatedScreenLink, screenPath: string, screenPaths: ReadonlySet<string>): void {
+    const result = resolveScreenLink(screenPath, value, screenPaths);
+    if (result.kind === "screen") return;
+    this.diagnostics.push({
+      severity: "error",
+      code: "invalid-screen-link",
+      path: screenPath,
+      ...position,
+      message: screenLinkMessage(value, result.reason),
+    });
   }
 
   /** Report the dimension and arrangement metadata errors of one screen. */
@@ -224,6 +246,19 @@ interface LocatedArrangement extends ArrangementScreen {
 
 function findMetaTag(document: ScreenDocument, metadataName: string): LocatedMetaTag | undefined {
   return document.head.meta.find((meta) => normalizeMetaName(meta.name) === metadataName);
+}
+
+function screenLinkMessage(value: string, reason: ScreenLinkUnavailableReason): string {
+  switch (reason) {
+    case "empty":
+      return "The screen link is empty. Write the path of a screen file, relative to this screen.";
+    case "external":
+      return `The screen link "${value}" is external. Write a relative path to a screen file, not a URL or an absolute path.`;
+    case "not-a-screen":
+      return `The screen link "${value}" is not a screen. Write a path to an HTML file inside ${screensFolder}/.`;
+    case "missing":
+      return `The screen link "${value}" is missing: no screen has that path. Correct the path, relative to this screen, or add the screen.`;
+  }
 }
 
 function sortDiagnostics(diagnostics: Diagnostic[]): Diagnostic[] {

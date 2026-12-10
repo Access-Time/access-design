@@ -49,3 +49,20 @@ test("writes the selected screen and leaves an existing export intact", async ({
   await expect(exportCommand(options)).rejects.toThrow("Export output already exists");
   expect(await readFile(output, "utf8")).toBe(original);
 });
+
+test("does not report a screen link to a screen that the export leaves out", async ({ root, onTestFinished }) => {
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const report = vi.spyOn(console, "error").mockImplementation(() => {});
+  onTestFinished(() => { log.mockRestore(); warn.mockRestore(); report.mockRestore(); });
+  await mkdir(path.join(root, "screens"));
+  await writeFile(path.join(root, "entry-document.html"), "<!doctype html><html><head></head><body></body></html>");
+  await writeFile(path.join(root, "screens/home.html"), '<title>Home</title><a data-access-design-link="next.html">Next</a>');
+  await writeFile(path.join(root, "screens/next.html"), "<title>Next</title>");
+  const output = path.join(root, "review.html");
+  expect(await exportCommand({ designDir: root, studioDir: root, output, selectors: ["Home"] })).toBe(0);
+  expect(log.mock.calls).toEqual([[`Exported 1 screen to ${output}.`]]);
+  expect(warn).not.toHaveBeenCalled();
+  expect(report).not.toHaveBeenCalled();
+  expect(await readFile(output, "utf8")).not.toContain('"screens/next.html"');
+});
