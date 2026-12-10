@@ -11,6 +11,7 @@ export function App() {
     viewRequest,
     panelOpen,
     screenListsKey,
+    showScreenLinksKey,
     feed,
     screens,
     selectPage,
@@ -42,6 +43,7 @@ export function App() {
         focusedScreen={focusedScreen}
         viewRequest={viewRequest}
         panelOpen={panelOpen && !embedded}
+        showScreenLinksKey={showScreenLinksKey}
         onClearFocus={clearFocus}
         onFollowScreenLink={followScreenLink}
         message={message}

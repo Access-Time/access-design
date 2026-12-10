@@ -330,6 +330,11 @@
     justify-content: center;
   }
 
+  .toolbar button[aria-pressed="true"] {
+    color: #4565d8;
+    background: #e8edfb;
+  }
+
   .toolbar svg {
     display: block;
   }
