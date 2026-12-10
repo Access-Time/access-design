@@ -151,7 +151,6 @@ test("screen link styles show a pointer and outline without design selectors, an
   // The flash marks all screen links, and only screen links, until it ends.
   screen.parentElement!.setAttribute("data-ad-flash-screen-links", "1");
   expect(outline(link)).toBe("solid");
-  expect(getComputedStyle(link).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
   expect(outline(missing)).toBe("dashed");
   expect(outline(other)).toBe("none");
   const animation = (element: Element) => getComputedStyle(element).animationName;
@@ -161,12 +160,15 @@ test("screen link styles show a pointer and outline without design selectors, an
   screen.parentElement!.setAttribute("data-ad-flash-screen-links", "2");
   expect(animation(link)).not.toBe(first);
   expect(outline(link)).toBe("solid");
-  // The marks hold briefly, then fade out.
+  // The marks fade in, hold briefly, then fade out.
   const [flash] = link.getAnimations();
   const outlineColor = () => getComputedStyle(link).outlineColor;
-  flash!.currentTime = 100;
+  flash!.currentTime = 0;
+  expect(outlineColor()).toMatch(/^rgba\(69, 101, 216, 0(\.0\d*)?\)$|^rgba\(0, 0, 0, 0\)$/);
+  flash!.currentTime = 170;
   expect(outlineColor()).toBe("rgba(69, 101, 216, 0.5)");
-  flash!.currentTime = 599;
+  expect(getComputedStyle(link).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+  flash!.currentTime = 399;
   expect(outlineColor()).toMatch(/^rgba\(69, 101, 216, 0(\.0\d*)?\)$/);
   screen.parentElement!.removeAttribute("data-ad-flash-screen-links");
   expect(outline(link)).toBe("none");
