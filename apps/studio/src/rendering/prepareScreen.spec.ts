@@ -167,7 +167,7 @@ test("screen link styles show a pointer and outline without design selectors, an
   flash!.currentTime = 0;
   expect(outlineColor()).toMatch(/^rgba\(69, 101, 216, 0(\.0\d*)?\)$|^rgba\(0, 0, 0, 0\)$/);
   flash!.currentTime = 300;
-  expect(outlineColor()).toBe("rgba(69, 101, 216, 0.5)");
+  expect(outlineColor()).toBe("rgba(69, 101, 216, 0.85)");
   // The flash keeps the author background, so a dark button does not turn see-through.
   expect(getComputedStyle(link).backgroundColor).toBe("rgb(10, 20, 30)");
   flash!.currentTime = 799;
