@@ -186,7 +186,8 @@ describe("following a screen link", () => {
     expect(studioReducer(failed, { type: "openLocation", location: { page: "booking", screen: start.path } }).screenLinkMessage).toBeUndefined();
     const unfocused = studioReducer(failed, { type: "clearFocus" });
     expect(unfocused.screenLinkMessage).toBeUndefined();
-    expect(studioReducer(follow(unfocused, "missing.html"), { type: "clearFocus" })).toEqual({ ...unfocused, historyEntry: "replace" });
+    const failedUnfocused = follow(unfocused, "missing.html");
+    expect(studioReducer(failedUnfocused, { type: "clearFocus" })).toBe(failedUnfocused);
     expect(studioReducer(unfocused, { type: "clearFocus" })).toBe(unfocused);
     expect(studioReducer(failed, { type: "dataLoaded", data: { ...linked, screens: [start, choose] } }).screenLinkMessage).toBe(message);
     const pageRemoved = { pages: [{ path: "library" }], screens: [library] };

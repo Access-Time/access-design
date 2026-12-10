@@ -7,8 +7,8 @@ export interface ScreenLinkFlash {
 }
 
 /**
- * Flashes the screen links below `world`. The screen base styles show the
- * marks and fade them out while `flashScreenLinksAttribute` is set. Each flash
+ * Flashes the screen links below `world`. While `flashScreenLinksAttribute` is set,
+ * the screen base styles animate the outline of each screen link. Each flash
  * sets another value, so the CSS animation starts again on a new click. The
  * attribute is removed when the animation ends.
  */

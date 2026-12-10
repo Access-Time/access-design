@@ -15,6 +15,14 @@ test("shows the selected page with its descendants, without matching sibling pre
   expect(shownScreens({ ...initialStudioState, data, selectedPage: "booking" })).toEqual(data.screens.slice(0, 2));
 });
 
+test("the screen link message shows while screens are on the canvas, and before the empty page and empty folder messages", () => {
+  const title = "The linked screen is not available.";
+  const withMessage = { ...initialStudioState, data, screenLinkMessage: title };
+  expect(canvasMessage(withMessage, data.screens)).toEqual({ title });
+  expect(canvasMessage(withMessage, [])).toEqual({ title });
+  expect(canvasMessage({ ...withMessage, data: { pages: [], screens: [] } }, [])).toEqual({ title });
+});
+
 test("an export can show all selected screens or filter them by page", () => {
   expect(shownScreens({ ...initialStudioState, data }, true)).toEqual(data.screens);
   expect(shownScreens({ ...initialStudioState, data, selectedPage: "booking" }, true)).toEqual(data.screens.slice(0, 2));

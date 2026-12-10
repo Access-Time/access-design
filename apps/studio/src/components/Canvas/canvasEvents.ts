@@ -54,9 +54,10 @@ export function canvasClick(
   event: { target: unknown; moved: boolean },
   actions: ScreenLinkActions & { flashScreenLinks(): void },
 ): void {
+  if (event.moved) return;
   const link = actions.screenLinkAt(event.target);
   if (link) actions.followScreenLink(link);
-  else if (!event.moved) actions.flashScreenLinks();
+  else actions.flashScreenLinks();
 }
 
 /** A press clears the focus, except on a screen link, where the click decides what is focused. */
