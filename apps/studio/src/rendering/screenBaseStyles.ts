@@ -1,4 +1,10 @@
 export const screenAttribute = "data-ad-screen";
+/** Set by Studio on each element that it prepared as a screen link. */
+export const screenLinkAttribute = "data-ad-screen-link";
+/** Set by Studio on a screen link whose target is not available. */
+export const unavailableScreenLinkAttribute = "data-ad-screen-link-unavailable";
+/** Set by Studio on an ancestor of the screens, such as the canvas world, to mark all screen links. */
+export const showScreenLinksAttribute = "data-ad-show-screen-links";
 
 /**
  * Renderer-owned CSS shared by all screens.
@@ -10,6 +16,8 @@ export const screenAttribute = "data-ad-screen";
  * - A real root element always starts a block formatting context, so body margins stay inside it.
  *   `display: flow-root` gives `ad-html` the same behaviour. An author `html { display: block }`
  *   would undo it; other author display values (flex, grid) also contain the margins.
+ * - Screen link rules select only Studio attributes. They are `!important` so that
+ *   author rules such as `a { outline: none }` cannot hide them.
  */
 const baseCss = `
 @layer access-design-defaults {
@@ -25,6 +33,26 @@ const baseCss = `
   overflow: clip;
   contain: layout paint;
   background-color: white;
+}
+[${screenAttribute}] [${screenLinkAttribute}] {
+  cursor: pointer !important;
+}
+[${screenAttribute}] [${screenLinkAttribute}]:is(:hover, :focus-visible) {
+  outline: 2px solid #4565d8 !important;
+  outline-offset: 2px !important;
+}
+[${showScreenLinksAttribute}] [${screenAttribute}] [${screenLinkAttribute}] {
+  outline: 2px solid #4565d8b3 !important;
+  outline-offset: 2px !important;
+  background-color: #4565d81f !important;
+}
+[${screenAttribute}] [${screenLinkAttribute}][${unavailableScreenLinkAttribute}] {
+  cursor: not-allowed !important;
+}
+[${screenAttribute}] [${screenLinkAttribute}][${unavailableScreenLinkAttribute}]:is(:hover, :focus-visible),
+[${showScreenLinksAttribute}] [${screenAttribute}] [${screenLinkAttribute}][${unavailableScreenLinkAttribute}] {
+  outline: 2px dashed #c2410c !important;
+  outline-offset: 2px !important;
 }
 `;
 
