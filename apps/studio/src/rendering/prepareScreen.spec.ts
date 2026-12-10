@@ -85,6 +85,76 @@ test("takes design controls out of keyboard focus", async () => {
   expect(tabIndexes).toEqual(["a:-1", "a:null", "button:-1", "input:-1", "div:-1", "p:null"]);
 });
 
+test("makes screen links keyboard focusable and gives each one a link role unless it has an interactive role", async () => {
+  const { screen } = await mountScreen({ "screens/home.html": `
+    <div id="card" data-access-design-link="next.html">Card</div>
+    <button id="button" data-access-design-link="next.html">Go</button>
+    <a id="anchor" href="next.html" data-access-design-link="next.html">Next</a>
+    <a id="bare" data-access-design-link="next.html">Bare</a>
+    <span id="tab" role="tab" data-access-design-link="next.html">Tab</span>
+    <img id="image" role="img" alt="" data-access-design-link="next.html">
+    <div id="ranked" tabindex="3" data-access-design-link="">Ranked</div>
+    <a id="plain" href="next.html">Plain</a><button id="control">Control</button>
+    <div id="forged" data-ad-screen-link data-ad-screen-link-unavailable>Forged</div>` });
+  const state = (id: string) => {
+    const element = find(screen, `#${id}`);
+    return [element.hasAttribute("data-ad-screen-link"), element.getAttribute("tabindex"), element.getAttribute("role")];
+  };
+  expect(state("card")).toEqual([true, "0", "link"]);
+  expect(state("button")).toEqual([true, "0", null]);
+  expect(state("anchor")).toEqual([true, "0", null]);
+  expect(state("bare")).toEqual([true, "0", "link"]);
+  expect(state("tab")).toEqual([true, "0", "tab"]);
+  expect(state("image")).toEqual([true, "0", "link"]);
+  expect(state("ranked")).toEqual([true, "0", "link"]);
+  expect(state("plain")).toEqual([false, "-1", null]);
+  expect(state("control")).toEqual([false, "-1", null]);
+  expect(state("forged")).toEqual([false, null, null]);
+  expect(find(screen, "#forged").hasAttribute("data-ad-screen-link-unavailable")).toBe(false);
+  expect(find(screen, "#card").getAttribute("data-access-design-link")).toBe("next.html");
+});
+
+test("a click on a screen link with an href does not navigate the document", async () => {
+  const { screen } = await mountScreen({ "screens/home.html": '<a href="next.html" data-access-design-link="next.html">Next</a>' });
+  const link = find(screen, "a") as HTMLElement;
+  const before = location.href;
+  expect(link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))).toBe(false);
+  link.click();
+  expect(location.href).toBe(before);
+});
+
+test("screen link styles show a pointer and outline without design selectors, and mark the show-links and unavailable states", async () => {
+  const { screen } = await mountScreen({ "screens/home.html": `<style>
+      a, div { cursor: text; outline: none; }
+    </style>
+    <div id="link" data-access-design-link="next.html">Link</div>
+    <div id="missing" data-access-design-link="missing.html">Missing</div>
+    <div id="other">Other</div>` });
+  const link = find(screen, "#link") as HTMLElement;
+  const missing = find(screen, "#missing") as HTMLElement;
+  const other = find(screen, "#other") as HTMLElement;
+  const outline = (element: Element) => getComputedStyle(element).outlineStyle;
+
+  expect(getComputedStyle(link).cursor).toBe("pointer");
+  expect(getComputedStyle(other).cursor).toBe("text");
+  expect(outline(link)).toBe("none");
+
+  link.focus({ focusVisible: true } as FocusOptions);
+  expect(document.activeElement).toBe(link);
+  expect(outline(link)).toBe("solid");
+  link.blur();
+
+  screen.parentElement!.setAttribute("data-ad-show-screen-links", "");
+  expect(outline(link)).not.toBe("none");
+  expect(outline(other)).toBe("none");
+
+  missing.setAttribute("data-ad-screen-link-unavailable", "");
+  expect(getComputedStyle(missing).cursor).toBe("not-allowed");
+  expect(outline(missing)).toBe("dashed");
+  screen.parentElement!.removeAttribute("data-ad-show-screen-links");
+  expect(outline(missing)).toBe("none");
+});
+
 test("tracks every loaded design file, versions its URL, and leaves navigation and external URLs alone", async () => {
   const versions: Record<string, number> = { "shared/theme.css": 4, "assets/logo.png": 7 };
   const { served, prepared, screen } = await mountScreen({
