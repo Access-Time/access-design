@@ -8,19 +8,24 @@ export const unavailableScreenLinkAttribute = "data-ad-screen-link-unavailable";
  * Its value is "1" or "2". A changed value starts the flash again.
  */
 export const flashScreenLinksAttribute = "data-ad-flash-screen-links";
-/** How long, in milliseconds, a flash shows the screen links and then fades them out. */
-export const screenLinkFlashDuration = 600;
-/** The part of the flash that shows the marks before they fade, as a keyframe offset. */
-const flashHoldPercent = 25;
+/** How long, in milliseconds, a flash fades the screen link marks in, holds them, and fades them out. */
+export const screenLinkFlashDuration = 400;
+/** The keyframe offsets where the marks are fully shown, between the fade in and the fade out. */
+const flashShownFrom = 35;
+const flashShownUntil = 50;
 
 /** The flash keyframes for one value of `flashScreenLinksAttribute`. Each value needs its own name to restart. */
 function flashCss(run: string): string {
   return `
 [${flashScreenLinksAttribute}="${run}"] [${screenAttribute}] [${studioScreenLinkAttribute}] {
-  animation: ad-screen-link-flash-${run} ${screenLinkFlashDuration}ms ease-out !important;
+  animation: ad-screen-link-flash-${run} ${screenLinkFlashDuration}ms ease-in-out !important;
 }
 @keyframes ad-screen-link-flash-${run} {
-  0%, ${flashHoldPercent}% {
+  0% {
+    outline: 1px var(--ad-screen-link-flash-style) transparent;
+    outline-offset: 2px;
+  }
+  ${flashShownFrom}%, ${flashShownUntil}% {
     outline: 1px var(--ad-screen-link-flash-style) var(--ad-screen-link-flash-color);
     outline-offset: 2px;
     background-color: rgb(69 101 216 / 0.06);
@@ -46,9 +51,9 @@ function flashCss(run: string): string {
  *   author rules such as `a { outline: none }` cannot hide them.
  * - The flash sets its marks in keyframes, because `!important` declarations would stop
  *   the fade. Animated values still override normal author rules. During the flash, the
- *   flash animation replaces any author animation of a screen link. Without a 100% value
- *   for the background, the tint fades to the author background. With reduced motion,
- *   `step-end` holds the marks and then removes them with no fade.
+ *   flash animation replaces any author animation of a screen link. Without 0% and 100%
+ *   values for the background, the tint fades from and to the author background. With
+ *   reduced motion, `step-end` shows the marks and then removes them with no fade.
  */
 const baseCss = `
 @layer access-design-defaults {
