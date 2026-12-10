@@ -166,12 +166,12 @@ test("screen link styles show a pointer and outline without design selectors, an
   const outlineColor = () => getComputedStyle(link).outlineColor;
   flash!.currentTime = 0;
   expect(outlineColor()).toMatch(/^rgba\(69, 101, 216, 0(\.0\d*)?\)$|^rgba\(0, 0, 0, 0\)$/);
-  flash!.currentTime = 180;
+  flash!.currentTime = 300;
   expect(outlineColor()).toBe("rgb(69, 101, 216)");
   // Between the two peaks, the marks dip slowly to 80% like a wave, not a flat hold.
-  flash!.currentTime = 540;
+  flash!.currentTime = 600;
   expect(outlineColor()).toBe("rgba(69, 101, 216, 0.8)");
-  flash!.currentTime = 840;
+  flash!.currentTime = 900;
   expect(outlineColor()).toBe("rgb(69, 101, 216)");
   // The flash keeps the author background, so a dark button does not turn see-through.
   expect(getComputedStyle(link).backgroundColor).toBe("rgb(10, 20, 30)");
