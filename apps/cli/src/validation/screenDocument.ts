@@ -2,6 +2,7 @@ import { srcsetReferences } from "@access-design/shared/srcset";
 import { html as htmlSpec, parse, type DefaultTreeAdapterMap } from "parse5";
 import { removedElementNames } from "@access-design/shared/removedElements";
 import { attributeAction, isStylesheetLink } from "@access-design/shared/resourceRules";
+import { screenLinkAttribute } from "@access-design/shared/screenLinks";
 import type { MetaTag } from "@access-design/shared/screenMetadata";
 
 type Element = DefaultTreeAdapterMap["element"];
@@ -33,6 +34,12 @@ export interface EmbeddedCss {
   element?: string;
 }
 
+export interface LocatedScreenLink {
+  /** The raw `data-access-design-link` value. */
+  value: string;
+  position: SourcePosition | undefined;
+}
+
 export interface ScreenDocument {
   head: { title: string; meta: LocatedMetaTag[] };
   /** `<link rel="stylesheet">` references, in document order. */
@@ -41,6 +48,8 @@ export interface ScreenDocument {
   embeddedCss: EmbeddedCss[];
   /** URLs in HTML attributes of rendered elements, other than stylesheet links. */
   references: ResourceReference[];
+  /** Screen links of rendered elements, in document order. */
+  screenLinks: LocatedScreenLink[];
   /** True when the source has no standards-mode doctype. Studio always renders in standards mode. */
   quirksMode: boolean;
 }
@@ -55,6 +64,7 @@ export function readScreenDocument(source: string): ScreenDocument {
     stylesheetLinks: [],
     embeddedCss: [],
     references: [],
+    screenLinks: [],
     quirksMode: document.mode !== htmlSpec.DOCUMENT_MODE.NO_QUIRKS,
   };
   let title: string | undefined;
@@ -111,6 +121,7 @@ function readRenderedAttributes(element: Element, result: ScreenDocument): void 
     const name = attr.prefix ? `${attr.prefix}:${attr.name}` : attr.name;
     const label = `<${element.tagName} ${name}>`;
     const position = attributePosition(element, name);
+    if (name === screenLinkAttribute) result.screenLinks.push({ value: attr.value, position });
     switch (attributeAction(element.tagName, name, attr.value)) {
       case "load":
         result.references.push({ label, url: attr.value, position });

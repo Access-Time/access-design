@@ -241,3 +241,55 @@ test("reports invalid, duplicate, and conflicting screen arrangement only within
     'access-design-column has the value "2px". Use a whole number without units, such as "0" or "-1".',
   );
 });
+
+test("reports each unavailable screen link at its attribute and accepts available screen links", async ({ designDir }) => {
+  await mkdir(path.join(designDir, "screens/flow"));
+  await mkdir(path.join(designDir, "screens/other"));
+  await writeFile(path.join(designDir, "screens/other/end.html"), "<!doctype html><title>End</title>");
+  await writeFile(path.join(designDir, "screens/flow/next.html"), "<!doctype html><title>Next</title>");
+  await writeFile(path.join(designDir, "theme.css"), "body { color: black }");
+  await writeFile(path.join(designDir, "screens/flow/start.html"), `<!doctype html><title>Start</title>
+<a href="missing.html">Plain link</a>
+<div data-access-design-link="next.html#top">Next</div><div data-access-design-link="../other/end.html">End</div>
+<button data-access-design-link="start.html">Same screen</button>
+<button data-access-design-link="  ">Empty</button>
+  <a href="next.html" data-access-design-link="https://example.com/">External</a>
+<span data-access-design-link="../../theme.css">Theme</span>
+<span data-access-design-link="nxt.html">Typo</span>`);
+
+  const report = await validateDesignFolder(designDir);
+  expect(report.diagnostics).toStrictEqual([
+    {
+      severity: "error",
+      code: "invalid-screen-link",
+      path: "screens/flow/start.html",
+      line: 5,
+      column: 9,
+      message: "The screen link is empty. Write the path of a screen file, relative to this screen.",
+    },
+    {
+      severity: "error",
+      code: "invalid-screen-link",
+      path: "screens/flow/start.html",
+      line: 6,
+      column: 23,
+      message: 'The screen link "https://example.com/" is external. Write a relative path to a screen file, not a URL or an absolute path.',
+    },
+    {
+      severity: "error",
+      code: "invalid-screen-link",
+      path: "screens/flow/start.html",
+      line: 7,
+      column: 7,
+      message: 'The screen link "../../theme.css" is not a screen. Write a path to an HTML file inside screens/.',
+    },
+    {
+      severity: "error",
+      code: "invalid-screen-link",
+      path: "screens/flow/start.html",
+      line: 8,
+      column: 7,
+      message: 'The screen link "nxt.html" is missing: no screen has that path. Correct the path, relative to this screen, or add the screen.',
+    },
+  ]);
+});

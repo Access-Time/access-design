@@ -50,6 +50,33 @@ test("reports invalid and duplicate dimension metadata with file positions", asy
   expect(result.stdout).toContain("Checked 2 screens and 0 stylesheets in .design: 2 errors, 0 warnings.");
 });
 
+test("reports a broken screen link with its position and accepts a valid screen link", async () => {
+  const broken = await validate({
+    "screens/sign-in/mobile.html": screenHtml({
+      title: "Sign in",
+      body: `<a href="reset/mobile.html" data-access-design-link="reset/mobil.html">Forgot your password?</a>`,
+    }),
+    "screens/sign-in/reset/mobile.html": screenHtml({ title: "Reset password" }),
+  });
+
+  expect(broken.exitCode).toBe(1);
+  expect(broken.stdout.split("\n")[0]).toBe(
+    `screens/sign-in/mobile.html:7:35: error invalid-screen-link: The screen link "reset/mobil.html" is missing: no screen has that path. Correct the path, relative to this screen, or add the screen.`,
+  );
+  expect(broken.stdout).toContain("Checked 2 screens and 0 stylesheets in .design: 1 error, 0 warnings.");
+
+  const valid = await validate({
+    "screens/sign-in/mobile.html": screenHtml({
+      title: "Sign in",
+      body: `<button data-access-design-link="reset/mobile.html#form">Forgot your password?</button>`,
+    }),
+    "screens/sign-in/reset/mobile.html": screenHtml({ title: "Reset password" }),
+  });
+
+  expect(valid.exitCode).toBe(0);
+  expect(valid.stdout).toContain("Checked 2 screens and 0 stylesheets in .design: 0 errors, 0 warnings.");
+});
+
 test("reports a missing design folder as a usage error without creating it", async () => {
   const result = await validate({ "screens/a.html": screenHtml() }, ["validate", "missing/.design"]);
 
