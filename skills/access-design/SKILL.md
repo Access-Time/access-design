@@ -99,7 +99,7 @@ npx --no access-design export "Sign in · Mobile" screens/sign-in/desktop.html -
       <label class="field">Password <input type="password"></label>
       <button class="button" type="submit">Sign in</button>
     </form>
-    <a class="link" href="reset-password/mobile.html">Forgot your password?</a>
+    <a class="link" href="reset-password/mobile.html" data-access-design-link="reset-password/mobile.html">Forgot your password?</a>
   </main>
 </body>
 </html>
@@ -108,7 +108,7 @@ npx --no access-design export "Sign in · Mobile" screens/sign-in/desktop.html -
 - Start each screen with `<!doctype html>`.
 - Make one screen file for each size. Put mobile and desktop versions in the same page folder, and say the size in the title.
 - Only `<body>` content renders. From `<head>`, Studio reads the title, the size and arrangement metadata, stylesheet links, and `<style>`.
-- Scripts never run, and clicks, links, and forms do nothing. Show each state (error, empty, open menu) as its own screen with static HTML.
+- Scripts never run, and clicks, links, and forms do nothing. Only a [screen link](#screen-links) leads to another screen. Show each state (error, empty, open menu) as its own screen with static HTML.
 
 ### Size
 
@@ -161,6 +161,38 @@ Studio arranges the screens of each page in a grid of rows and columns. Lower ro
 - Two screens of one page with the same row and column is an error (`conflicting-arrangement-cell`).
 - A screen with any arrangement error ignores both its row and its column. Studio shows it in row 0 at an automatic column. In a conflict, every involved screen falls back; none keeps the cell.
 
+### Screen links
+
+A screen link is an element that leads to another screen. Mark it with a `data-access-design-link` attribute. In Studio, a reviewer clicks the screen link, or presses Enter on it, to focus the target screen. Use screen links to show a flow, such as sign-in to password reset.
+
+`example/.design/screens/sign-in/mobile.html`:
+
+```html
+    <a class="link" href="reset-password/mobile.html" data-access-design-link="reset-password/mobile.html">Forgot your password?</a>
+```
+
+- Put the attribute on any element in `<body>`: a link, a button, a card, or a list row.
+- Write the value as a path to a screen file, relative to the screen that contains the attribute, as for other local references: `reset-password/mobile.html`, `../checkout/mobile.html`.
+- A `?query` and a `#fragment` are ignored. `next.html#top` leads to `next.html`.
+- Percent-escapes are decoded. `choose%20a%20space.html` leads to `choose a space.html`.
+- A plain `<a href>` stays inert. Studio and `validate` ignore `href`. Add the attribute only where the element is a flow step. You can keep `href` beside the attribute.
+- Each screen link has one target. To show a branching flow, mark two elements with two different targets.
+- A screen link to its own screen is valid. It focuses the same screen again.
+- A screen link to a screen on another page is valid. Studio shows that page first.
+
+A screen link is unavailable when its value is one of these:
+
+| Reason | Example value |
+| --- | --- |
+| Empty, or only spaces | `""` |
+| External: a URL scheme, a value that starts with `//`, or an absolute path | `https://example.com/`, `mailto:a@example.com`, `//cdn.example.com/a.html`, `/screens/a.html` |
+| Not a screen: the path leaves `screens/`, or the file is not HTML | `../../shared/theme.css` |
+| Missing: no screen has the resolved path | `reset-pasword/mobile.html` |
+
+- `validate` reports each unavailable screen link as an `invalid-screen-link` error, with the line and column of the attribute.
+- In Studio, an unavailable screen link has an "unavailable" style. Following it keeps the current view and shows "The linked screen is not available."
+- `export` does not report screen links to screens that it leaves out. In the exported file, those screen links are unavailable. Screen links between exported screens work.
+
 ## Shared styles, fonts, and images
 
 - Keep every local file inside the design folder. Copy brand files in. References that start with `/`, go above the design folder, or reach a symlink that leaves it are errors.
@@ -209,6 +241,7 @@ Each problem is one line: `<path>[:<line>:<column>]: <severity> <code>: <message
 | `duplicate-arrangement-metadata` | Keep one row tag and one column tag. |
 | `conflicting-arrangement-cell` | Give each screen of the page its own row and column. The error is reported at every involved screen. |
 | `invalid-css-size` | Write a valid length on the root: `390px`, not `390` or `390 px`. |
+| `invalid-screen-link` | Correct the `data-access-design-link` path so that it leads to an existing screen, relative to this screen. The message gives the reason: empty, external, not a screen, or missing. |
 | `missing-resource` | Correct the relative path, or add the file. |
 | `resource-case-mismatch` | Match the letter case of the file name. |
 | `reference-outside-design-folder` | After a move, correct the number of `../`. For a file outside the design folder, copy it in and use a relative path. |
