@@ -1,9 +1,14 @@
 import type { EmbeddedFiles } from "@access-design/shared/entryDocument";
-import { focusableSelector, makeInteractionsInert } from "./inertInteractions";
+import { authoredScreenLinkAttribute, focusableSelector, hasInteractiveRole, makeInteractionsInert } from "./inertInteractions";
 import { designPathOf, embeddedDesignUrl } from "../lib/designResourceUrl";
 import { fetchWithRetry } from "../lib/fetchWithRetry";
 import { resolveInlineStyleUrls, resolveReference, resolveSrcset, type LinkResource } from "./resourceUrls";
-import { installScreenBaseStyles, screenAttribute } from "./screenBaseStyles";
+import {
+  installScreenBaseStyles,
+  screenAttribute,
+  screenLinkAttribute,
+  unavailableScreenLinkAttribute,
+} from "./screenBaseStyles";
 import {
   readScreenMetadata,
   type PartialScreenSize,
@@ -196,9 +201,23 @@ function sanitizeAndResolve(source: Document, sourceUrl: URL, link: LinkResource
     // Keep design controls out of keyboard focus. Pointer focus is cancelled by the inert listeners.
     if (element.matches(focusableSelector)) element.setAttribute("tabindex", "-1");
     element.removeAttribute("contenteditable");
+    prepareScreenLink(element);
     // A large page shows hundreds of images. Decoding them must not block the canvas.
     if (element.localName === "img" && !element.hasAttribute("decoding")) element.setAttribute("decoding", "async");
   }
+}
+
+/**
+ * Screen links stay in keyboard focus so a reviewer can follow them.
+ * The design cannot set the Studio states itself.
+ */
+function prepareScreenLink(element: Element): void {
+  element.removeAttribute(unavailableScreenLinkAttribute);
+  const isScreenLink = element.hasAttribute(authoredScreenLinkAttribute);
+  element.toggleAttribute(screenLinkAttribute, isScreenLink);
+  if (!isScreenLink) return;
+  element.setAttribute("tabindex", "0");
+  if (!hasInteractiveRole(element)) element.setAttribute("role", "link");
 }
 
 function createDocumentCopy(source: Document): HTMLElement {

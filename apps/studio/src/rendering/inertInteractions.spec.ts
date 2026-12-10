@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "vitest";
-import { makeInteractionsInert } from "./inertInteractions";
+import { hasInteractiveRole, makeInteractionsInert } from "./inertInteractions";
 
 afterEach(() => document.body.replaceChildren());
 
@@ -52,4 +52,15 @@ test("lets every event reach its target and the document", () => {
   for (const type of cancelledTypes) document.removeEventListener(type, record);
 
   expect(seen).toEqual(cancelledTypes.flatMap((type) => [`${type}@button`, `${type}@button`]));
+});
+
+test("an element has an interactive role from its role attribute or, without one, from its element type", () => {
+  const container = document.createElement("div");
+  container.innerHTML = `
+    <a href="next.html">yes</a><a>no</a><button>yes</button><input>yes<input type="HIDDEN">no<select></select>yes
+    <textarea></textarea>yes<summary>yes</summary><div>no</div>
+    <div role=" Tab ">yes</div><div role="link button">yes</div><div role="region">no</div><div role="">no</div>
+    <button role="presentation">no</button><a href="next.html" role="img">no</a>`;
+  const roles = Array.from(container.children, (element) => hasInteractiveRole(element));
+  expect(roles).toEqual([true, false, true, true, false, true, true, true, false, true, true, false, false, false, false]);
 });
