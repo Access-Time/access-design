@@ -8,38 +8,54 @@ export const unavailableScreenLinkAttribute = "data-ad-screen-link-unavailable";
  * Its value is "1" or "2". A changed value starts the flash again.
  */
 export const flashScreenLinksAttribute = "data-ad-flash-screen-links";
-/**
- * How long, in milliseconds, a flash fades the screen link marks in, pulses them like a wave
- * (full, 80%, full), and fades them out.
- */
+/** How long, in milliseconds, a flash rises, pulses like a wave (full, 80%, full), and falls. */
 export const screenLinkFlashDuration = 1200;
-/** Keyframe offsets: the first peak, the slow dip to 80%, and the second peak before the fade out. */
-const flashFirstPeak = 15;
-const flashDip = 45;
-const flashSecondPeak = 70;
+/** The parts of the flash, as progress from 0 to 1: the rise ends and the fall starts here. */
+const flashRiseEnd = 0.25;
+const flashFallStart = 0.75;
+/** The lowest strength of the wave between the two full-strength peaks. */
+const flashWaveLow = 0.8;
+/** How many equal steps the keyframes sample. Enough steps make linear timing follow the curve smoothly. */
+const flashSteps = 40;
+
+const smoothStep = (x: number): number => (1 - Math.cos(Math.PI * x)) / 2;
+
+/**
+ * The strength of the flash marks, from 0 to 1, at `progress` from 0 to 1. It is one smooth
+ * curve: a gentle rise to full strength, a slow wave down to 80% and back, and a gentle fall.
+ * The speed never jumps, because each part meets the next where both are level.
+ */
+export function screenLinkFlashStrength(progress: number): number {
+  const t = Math.min(Math.max(progress, 0), 1);
+  if (t <= flashRiseEnd) return smoothStep(t / flashRiseEnd);
+  if (t >= flashFallStart) return smoothStep((1 - t) / (1 - flashFallStart));
+  const wave = Math.sin((Math.PI * (t - flashRiseEnd)) / (flashFallStart - flashRiseEnd));
+  return 1 - (1 - flashWaveLow) * wave * wave;
+}
+
+const flashOutline = (alpha: number): string =>
+  `outline: 2px var(--ad-screen-link-flash-style) rgb(var(--ad-screen-link-flash-rgb) / ${alpha}); outline-offset: 2px;`;
 
 /** The flash keyframes for one value of `flashScreenLinksAttribute`. Each value needs its own name to restart. */
 function flashCss(run: string): string {
+  const frames = Array.from({ length: flashSteps + 1 }, (_, step) => {
+    const progress = step / flashSteps;
+    const alpha = Math.round(screenLinkFlashStrength(progress) * 1000) / 1000;
+    return `  ${Math.round(progress * 10000) / 100}% { ${flashOutline(alpha)} }`;
+  });
   return `
 [${flashScreenLinksAttribute}="${run}"] [${screenAttribute}] [${studioScreenLinkAttribute}] {
-  animation: ad-screen-link-flash-${run} ${screenLinkFlashDuration}ms ease-in-out !important;
+  animation: ad-screen-link-flash-${run} ${screenLinkFlashDuration}ms linear !important;
 }
 @keyframes ad-screen-link-flash-${run} {
-  0% {
-    outline: 2px var(--ad-screen-link-flash-style) transparent;
-    outline-offset: 2px;
-  }
-  ${flashFirstPeak}%, ${flashSecondPeak}% {
-    outline: 2px var(--ad-screen-link-flash-style) var(--ad-screen-link-flash-color);
-    outline-offset: 2px;
-  }
-  ${flashDip}% {
-    outline: 2px var(--ad-screen-link-flash-style) var(--ad-screen-link-flash-dip-color);
-    outline-offset: 2px;
-  }
-  100% {
-    outline: 2px var(--ad-screen-link-flash-style) transparent;
-    outline-offset: 2px;
+${frames.join("\n")}
+}
+@keyframes ad-screen-link-flash-steady-${run} {
+  0%, 100% { ${flashOutline(1)} }
+}
+@media (prefers-reduced-motion: reduce) {
+  [${flashScreenLinksAttribute}="${run}"] [${screenAttribute}] [${studioScreenLinkAttribute}] {
+    animation-name: ad-screen-link-flash-steady-${run} !important;
   }
 }`;
 }
@@ -60,8 +76,8 @@ function flashCss(run: string): string {
  *   the fade. Animated values still override normal author rules. During the flash, the
  *   flash animation replaces any author animation of a screen link. The flash animates only
  *   the outline: an animated background would replace the author background, so a dark
- *   button would turn see-through during the flash. With reduced motion, `step-end` shows
- *   the marks and then removes them with no fade.
+ *   button would turn see-through during the flash. With reduced motion, a steady animation
+ *   shows the marks at full strength for the same time and then removes them with no fade.
  */
 const baseCss = `
 @layer access-design-defaults {
@@ -81,8 +97,7 @@ const baseCss = `
 [${screenAttribute}] [${studioScreenLinkAttribute}] {
   cursor: pointer !important;
   --ad-screen-link-flash-style: solid !important;
-  --ad-screen-link-flash-color: rgb(69 101 216) !important;
-  --ad-screen-link-flash-dip-color: rgb(69 101 216 / 0.8) !important;
+  --ad-screen-link-flash-rgb: 69 101 216 !important;
 }
 [${screenAttribute}] [${studioScreenLinkAttribute}]:is(:hover, :focus-visible) {
   outline: 2px solid #4565d8 !important;
@@ -91,8 +106,7 @@ const baseCss = `
 [${screenAttribute}] [${studioScreenLinkAttribute}][${unavailableScreenLinkAttribute}] {
   cursor: not-allowed !important;
   --ad-screen-link-flash-style: dashed !important;
-  --ad-screen-link-flash-color: rgb(194 65 12) !important;
-  --ad-screen-link-flash-dip-color: rgb(194 65 12 / 0.8) !important;
+  --ad-screen-link-flash-rgb: 194 65 12 !important;
 }
 [${screenAttribute}] [${studioScreenLinkAttribute}][${unavailableScreenLinkAttribute}]:is(:hover, :focus-visible) {
   outline: 2px dashed #c2410c !important;
@@ -100,11 +114,6 @@ const baseCss = `
 }
 ${flashCss("1")}
 ${flashCss("2")}
-@media (prefers-reduced-motion: reduce) {
-  [${flashScreenLinksAttribute}] [${screenAttribute}] [${studioScreenLinkAttribute}] {
-    animation-timing-function: step-end !important;
-  }
-}
 `;
 
 let installed = false;
