@@ -22,3 +22,17 @@ test("collects rendered resources and root style attributes but ignores removed 
   expect(document.embeddedCss).toContainEqual(expect.objectContaining({ kind: "style attribute", element: "body", text: "width:390px" }));
   expect(srcsetUrls("a,b.png 1x, c.png, d.png 2x")).toEqual(["a,b.png", "c.png", "d.png"]);
 });
+
+test("collects screen links of rendered elements with their attribute positions", () => {
+  const document = readScreenDocument(`<!doctype html><body>
+<a href="next.html">Plain</a>
+  <div class="card" data-access-design-link="next.html#top">Card</div>
+<button data-access-design-link="">Empty</button><svg><g data-access-design-link="icon.html"></g></svg>
+<template><div data-access-design-link="hidden.html"></div></template><noscript><div data-access-design-link="removed.html"></div></noscript>
+</body>`);
+  expect(document.screenLinks).toEqual([
+    { value: "next.html#top", position: { line: 3, column: 21 } },
+    { value: "", position: { line: 4, column: 9 } },
+    { value: "icon.html", position: { line: 4, column: 58 } },
+  ]);
+});
