@@ -74,7 +74,8 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
     case "followScreenLink":
       return followScreenLink(state, action.source, action.value);
     case "clearFocus":
-      if (state.focusedScreen === null) return withoutMessage(state);
+      // With nothing focused, a press on the canvas is not a navigation, so the message stays.
+      if (state.focusedScreen === null) return state;
       return { ...withoutMessage(state), focusedScreen: null, historyEntry: "push" };
     case "openLocation":
       return openLocation(withoutMessage(state), action.location);

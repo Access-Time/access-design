@@ -22,6 +22,13 @@ test("a click on a screen link follows it and does not flash the screen links", 
   expect(actions.flashScreenLinks).not.toHaveBeenCalled();
 });
 
+test("a click on a screen link after a drag neither follows it nor flashes the screen links", () => {
+  const actions = linkActions();
+  canvasClick({ target: linkElement, moved: true }, actions);
+  expect(actions.followScreenLink).not.toHaveBeenCalled();
+  expect(actions.flashScreenLinks).not.toHaveBeenCalled();
+});
+
 test("a click that misses a screen link flashes all screen links, and a drag does not", () => {
   const actions = linkActions();
   canvasClick({ target: {}, moved: true }, actions);
