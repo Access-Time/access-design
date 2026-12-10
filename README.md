@@ -192,7 +192,7 @@ The build replaces an `index.html` that an earlier build wrote. If `.design/inde
 2. In your Notion spec, type `/html` to add an HTML block. Upload the generated file to that block. [Notion's HTML block documentation](https://developers.notion.com/reference/block#html-blocks)
 3. Select **Interact** if Notion shows it. Choose a page in the **Pages** panel at the top left, or choose **All screens**. Use the canvas controls to zoom or fit the screens. Drag the canvas or use the arrow keys to pan.
 
-You can also open the HTML file directly in a browser. It contains the selected screens, their local stylesheets, fonts, and images, and the canvas controls. The controls work offline. Screen links, forms, and scripts stay inactive as they do in Studio.
+You can also open the HTML file directly in a browser. It contains the selected screens, their local stylesheets, fonts, and images, and the canvas controls. The controls work offline. Ordinary links, forms, and scripts stay inactive as they do in Studio.
 
 Export stops if a screen loads a missing file, a file outside the design folder, or a remote asset. Copy remote assets into the design folder and update their references before you export. If an SVG `<use>` element references a separate sprite file, inline its symbol in the screen and use a `#fragment` reference.
 
