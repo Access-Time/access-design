@@ -9,9 +9,9 @@ export const unavailableScreenLinkAttribute = "data-ad-screen-link-unavailable";
  */
 export const flashScreenLinksAttribute = "data-ad-flash-screen-links";
 /** How long, in milliseconds, a flash shows the screen links and then fades them out. */
-export const screenLinkFlashDuration = 1300;
+export const screenLinkFlashDuration = 600;
 /** The part of the flash that shows the marks before they fade, as a keyframe offset. */
-const flashHoldPercent = 77;
+const flashHoldPercent = 25;
 
 /** The flash keyframes for one value of `flashScreenLinksAttribute`. Each value needs its own name to restart. */
 function flashCss(run: string): string {
@@ -21,12 +21,12 @@ function flashCss(run: string): string {
 }
 @keyframes ad-screen-link-flash-${run} {
   0%, ${flashHoldPercent}% {
-    outline: 2px var(--ad-screen-link-flash-style) var(--ad-screen-link-flash-color);
+    outline: 1px var(--ad-screen-link-flash-style) var(--ad-screen-link-flash-color);
     outline-offset: 2px;
-    background-color: #4565d81f;
+    background-color: rgb(69 101 216 / 0.06);
   }
   100% {
-    outline: 2px var(--ad-screen-link-flash-style) transparent;
+    outline: 1px var(--ad-screen-link-flash-style) transparent;
     outline-offset: 2px;
   }
 }`;
@@ -68,7 +68,7 @@ const baseCss = `
 [${screenAttribute}] [${studioScreenLinkAttribute}] {
   cursor: pointer !important;
   --ad-screen-link-flash-style: solid !important;
-  --ad-screen-link-flash-color: #4565d8b3 !important;
+  --ad-screen-link-flash-color: rgb(69 101 216 / 0.5) !important;
 }
 [${screenAttribute}] [${studioScreenLinkAttribute}]:is(:hover, :focus-visible) {
   outline: 2px solid #4565d8 !important;
@@ -77,7 +77,7 @@ const baseCss = `
 [${screenAttribute}] [${studioScreenLinkAttribute}][${unavailableScreenLinkAttribute}] {
   cursor: not-allowed !important;
   --ad-screen-link-flash-style: dashed !important;
-  --ad-screen-link-flash-color: #c2410c !important;
+  --ad-screen-link-flash-color: rgb(194 65 12 / 0.6) !important;
 }
 [${screenAttribute}] [${studioScreenLinkAttribute}][${unavailableScreenLinkAttribute}]:is(:hover, :focus-visible) {
   outline: 2px dashed #c2410c !important;
