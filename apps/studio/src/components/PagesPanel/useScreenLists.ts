@@ -1,9 +1,10 @@
 import { useState } from "react";
 import type { DesignFolderData } from "@access-design/shared/snapshot";
 import { navigationPages } from "../../lib/navigationPages";
-import { openLocalStorage } from "../../lib/preferenceStorage";
 import { collapseAllControl, collapsiblePages } from "./pagesPanelModel";
 import { collapsedAfterSelect, readCollapsedPages, saveCollapsedPages, setPagesCollapsed, toggleCollapsedPage, toggleWithNestedPages } from "./screenLists";
+
+const openLocalStorage = () => window.localStorage;
 
 /**
  * Connects the collapsed screen lists to browser storage under `storageKey`.

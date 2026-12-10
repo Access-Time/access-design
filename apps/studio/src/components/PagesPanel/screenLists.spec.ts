@@ -1,6 +1,5 @@
 import { expect, test } from "vitest";
-import { collapsedAfterSelect, expandPage, readCollapsedPages, saveCollapsedPages, screenListsKey, setPagesCollapsed, toggleCollapsedPage, toggleWithNestedPages } from "./screenLists";
-import type { PreferenceStorage } from "../../lib/preferenceStorage";
+import { collapsedAfterSelect, expandPage, readCollapsedPages, saveCollapsedPages, screenListsKey, setPagesCollapsed, toggleCollapsedPage, toggleWithNestedPages, type PreferenceStorage } from "./screenLists";
 
 function memoryStorage(initial: Record<string, string> = {}): PreferenceStorage & { items: Map<string, string> } {
   const items = new Map(Object.entries(initial));

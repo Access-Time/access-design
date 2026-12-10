@@ -10,16 +10,25 @@ function linkActions() {
     zoomBy: vi.fn(),
     clearFocus: vi.fn(),
     followScreenLink: vi.fn(),
+    flashScreenLinks: vi.fn(),
     screenLinkAt: (target: unknown) => (target === linkElement ? link : undefined),
   };
 }
 
-test("a click on a screen link follows it, and a click elsewhere does nothing", () => {
+test("a click on a screen link follows it and does not flash the screen links", () => {
   const actions = linkActions();
-  canvasClick({ target: {} }, actions);
-  expect(actions.followScreenLink).not.toHaveBeenCalled();
-  canvasClick({ target: linkElement }, actions);
+  canvasClick({ target: linkElement, moved: false }, actions);
   expect(actions.followScreenLink).toHaveBeenCalledExactlyOnceWith(link);
+  expect(actions.flashScreenLinks).not.toHaveBeenCalled();
+});
+
+test("a click that misses a screen link flashes all screen links, and a drag does not", () => {
+  const actions = linkActions();
+  canvasClick({ target: {}, moved: true }, actions);
+  expect(actions.flashScreenLinks).not.toHaveBeenCalled();
+  canvasClick({ target: {}, moved: false }, actions);
+  expect(actions.flashScreenLinks).toHaveBeenCalledOnce();
+  expect(actions.followScreenLink).not.toHaveBeenCalled();
 });
 
 test("a press clears the focus except on a screen link", () => {

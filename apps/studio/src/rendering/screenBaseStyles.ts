@@ -3,8 +3,34 @@ export const screenAttribute = "data-ad-screen";
 export const studioScreenLinkAttribute = "data-ad-screen-link";
 /** Set by Studio on a screen link whose target is not available. */
 export const unavailableScreenLinkAttribute = "data-ad-screen-link-unavailable";
-/** Set by Studio on an ancestor of the screens, such as the canvas world, to mark all screen links. */
-export const showScreenLinksAttribute = "data-ad-show-screen-links";
+/**
+ * Set by Studio on an ancestor of the screens, such as the canvas world, to flash all screen links.
+ * Its value is "1" or "2". A changed value starts the flash again.
+ */
+export const flashScreenLinksAttribute = "data-ad-flash-screen-links";
+/** How long, in milliseconds, a flash shows the screen links and then fades them out. */
+export const screenLinkFlashDuration = 1300;
+/** The part of the flash that shows the marks before they fade, as a keyframe offset. */
+const flashHoldPercent = 77;
+
+/** The flash keyframes for one value of `flashScreenLinksAttribute`. Each value needs its own name to restart. */
+function flashCss(run: string): string {
+  return `
+[${flashScreenLinksAttribute}="${run}"] [${screenAttribute}] [${studioScreenLinkAttribute}] {
+  animation: ad-screen-link-flash-${run} ${screenLinkFlashDuration}ms ease-out !important;
+}
+@keyframes ad-screen-link-flash-${run} {
+  0%, ${flashHoldPercent}% {
+    outline: 2px var(--ad-screen-link-flash-style) var(--ad-screen-link-flash-color);
+    outline-offset: 2px;
+    background-color: #4565d81f;
+  }
+  100% {
+    outline: 2px var(--ad-screen-link-flash-style) transparent;
+    outline-offset: 2px;
+  }
+}`;
+}
 
 /**
  * Renderer-owned CSS shared by all screens.
@@ -18,6 +44,11 @@ export const showScreenLinksAttribute = "data-ad-show-screen-links";
  *   would undo it; other author display values (flex, grid) also contain the margins.
  * - Screen link rules select only Studio attributes. They are `!important` so that
  *   author rules such as `a { outline: none }` cannot hide them.
+ * - The flash sets its marks in keyframes, because `!important` declarations would stop
+ *   the fade. Animated values still override normal author rules. During the flash, the
+ *   flash animation replaces any author animation of a screen link. Without a 100% value
+ *   for the background, the tint fades to the author background. With reduced motion,
+ *   `step-end` holds the marks and then removes them with no fade.
  */
 const baseCss = `
 @layer access-design-defaults {
@@ -36,23 +67,28 @@ const baseCss = `
 }
 [${screenAttribute}] [${studioScreenLinkAttribute}] {
   cursor: pointer !important;
+  --ad-screen-link-flash-style: solid !important;
+  --ad-screen-link-flash-color: #4565d8b3 !important;
 }
 [${screenAttribute}] [${studioScreenLinkAttribute}]:is(:hover, :focus-visible) {
   outline: 2px solid #4565d8 !important;
   outline-offset: 2px !important;
 }
-[${showScreenLinksAttribute}] [${screenAttribute}] [${studioScreenLinkAttribute}] {
-  outline: 2px solid #4565d8b3 !important;
-  outline-offset: 2px !important;
-  background-color: #4565d81f !important;
-}
 [${screenAttribute}] [${studioScreenLinkAttribute}][${unavailableScreenLinkAttribute}] {
   cursor: not-allowed !important;
+  --ad-screen-link-flash-style: dashed !important;
+  --ad-screen-link-flash-color: #c2410c !important;
 }
-[${screenAttribute}] [${studioScreenLinkAttribute}][${unavailableScreenLinkAttribute}]:is(:hover, :focus-visible),
-[${showScreenLinksAttribute}] [${screenAttribute}] [${studioScreenLinkAttribute}][${unavailableScreenLinkAttribute}] {
+[${screenAttribute}] [${studioScreenLinkAttribute}][${unavailableScreenLinkAttribute}]:is(:hover, :focus-visible) {
   outline: 2px dashed #c2410c !important;
   outline-offset: 2px !important;
+}
+${flashCss("1")}
+${flashCss("2")}
+@media (prefers-reduced-motion: reduce) {
+  [${flashScreenLinksAttribute}] [${screenAttribute}] [${studioScreenLinkAttribute}] {
+    animation-timing-function: step-end !important;
+  }
 }
 `;
 

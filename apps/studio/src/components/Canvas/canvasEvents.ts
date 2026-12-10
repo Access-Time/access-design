@@ -44,10 +44,19 @@ export function canvasKey(
   }
 }
 
-/** A click without pointer movement follows a screen link. A drag pans and makes no click on the link. */
-export function canvasClick(event: { target: unknown }, actions: ScreenLinkActions): void {
+/**
+ * A click without pointer movement follows a screen link. A click that misses
+ * every screen link, in a screen or on the empty canvas, flashes all screen
+ * links. A drag pans and makes no click on the link; the browser can still send
+ * a click to the canvas after a drag, so `moved` stops it from flashing.
+ */
+export function canvasClick(
+  event: { target: unknown; moved: boolean },
+  actions: ScreenLinkActions & { flashScreenLinks(): void },
+): void {
   const link = actions.screenLinkAt(event.target);
   if (link) actions.followScreenLink(link);
+  else if (!event.moved) actions.flashScreenLinks();
 }
 
 /** A press clears the focus, except on a screen link, where the click decides what is focused. */
