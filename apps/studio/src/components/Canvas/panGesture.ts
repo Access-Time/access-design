@@ -28,10 +28,12 @@ interface Drag {
 export function createPanGesture(onPress: (event: PanPointerEvent) => void, onPan: (dx: number, dy: number) => void) {
   let drag: Drag | undefined;
   let last = { x: 0, y: 0 };
+  let moved = false;
 
   const onPointerDown = (event: PanPointerEvent): void => {
     if (event.button !== 0 || !event.isPrimary) return;
     drag = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, captured: false };
+    moved = false;
     last = { x: event.clientX, y: event.clientY };
     onPress(event);
   };
@@ -42,6 +44,7 @@ export function createPanGesture(onPress: (event: PanPointerEvent) => void, onPa
     const travelled = Math.abs(event.clientX - current.startX) + Math.abs(event.clientY - current.startY);
     if (!current.captured && travelled > captureDistance) {
       current.captured = true;
+      moved = true;
       event.currentTarget.setPointerCapture(event.pointerId);
     }
     onPan(event.clientX - last.x, event.clientY - last.y);
@@ -52,5 +55,8 @@ export function createPanGesture(onPress: (event: PanPointerEvent) => void, onPa
     if (drag?.pointerId === event.pointerId) drag = undefined;
   };
 
-  return { onPointerDown, onPointerMove, onPointerUp: onPointerEnd, onPointerCancel: onPointerEnd };
+  // The click after a release comes after `pointerup`, so the value stays until the next press.
+  const pressMoved = (): boolean => moved;
+
+  return { onPointerDown, onPointerMove, onPointerUp: onPointerEnd, onPointerCancel: onPointerEnd, pressMoved };
 }

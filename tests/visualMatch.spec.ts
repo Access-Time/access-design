@@ -28,8 +28,7 @@ import {
  * The prototype has no screen list arrows, no Collapse all pages control, and
  * no search field, so Studio's arrows, the slots that keep room for them, that
  * control, and the search field are hidden. The rows and the panel header then
- * match the prototype. The prototype also has no Show links toggle, so the
- * toggle and the separator before it are hidden.
+ * match the prototype.
  */
 base.use({ viewport: { width: 1358, height: 1318 }, deviceScaleFactor: 2 });
 
@@ -78,7 +77,7 @@ const referenceAllPagesRow = '.folder-row[data-category="all"]';
 const referencePageRows = `.folder-row:not(${referenceAllPagesRow})`;
 
 /** Studio's screen list arrows, their slots, the Collapse all pages control, and the search field. The prototype has no such controls. */
-const studioOnlyControls = ".screen-list-toggle, .tree-slot, .collapse-all, .page-search, .show-links-separator, .show-links-toggle";
+const studioOnlyControls = ".screen-list-toggle, .tree-slot, .collapse-all, .page-search";
 
 /** Opens the prototype on `page` and hides its All pages row. The style survives navigation re-renders. */
 async function openReference(reference: Page, page: string): Promise<void> {
@@ -122,10 +121,10 @@ const chromePairs: [name: string, reference: string, studio: string][] = [
   ["screen row icon shapes", ".screen-row svg", ".screen-row svg"],
   ["screen row names", ".screen-row .row-name", ".screen-row .row-name"],
   ["toolbar", ".toolbar", '[role="toolbar"]'],
-  ["toolbar buttons", ".toolbar button", ".toolbar button:not(.show-links-toggle)"],
+  ["toolbar buttons", ".toolbar button", ".toolbar button"],
   ["toolbar icons", ".toolbar svg", ".toolbar svg"],
   ["zoom label", "#zoom-label", ".zoom-label"],
-  ["toolbar separator", ".toolbar .separator", ".toolbar .separator:not(.show-links-separator)"],
+  ["toolbar separator", ".toolbar .separator", ".toolbar .separator"],
   ["frames", ".frame", ".screen-slot"],
   ["frame heads", ".frame-head", ".frame-head"],
   ["frame names", ".frame-head span:first-child", ".frame-head span:first-child"],
