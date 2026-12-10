@@ -19,9 +19,6 @@ export function makeInteractionsInert(screen: HTMLElement): () => void {
 
 export const focusableSelector = "a[href], area[href], button, input, select, textarea, summary, iframe, [tabindex], [contenteditable]";
 
-/** The authored attribute that marks a screen link (ADR 0001). */
-export const authoredScreenLinkAttribute = "data-access-design-link";
-
 const interactiveElementSelector = "a[href], area[href], button, input:not([type=hidden i]), select, textarea, summary";
 const interactiveRoles = new Set([
   "button", "checkbox", "combobox", "gridcell", "link", "listbox", "menuitem", "menuitemcheckbox", "menuitemradio",

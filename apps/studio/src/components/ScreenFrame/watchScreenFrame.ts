@@ -7,7 +7,8 @@ import {
 import type { DesignChangeFeed } from "../../lib/designChangeFeed";
 import { designResourceUrl, embeddedDesignUrl } from "../../lib/designResourceUrl";
 import { followRead } from "../../lib/followRead";
-import { ScreenLoadError, type PreparedScreen } from "../../rendering";
+import { knownScreenPaths } from "../../lib/knownScreenPaths";
+import { markScreenLinkAvailability, ScreenLoadError, type PreparedScreen } from "../../rendering";
 import { loadScreen, type LoadScreen } from "./loadScreen";
 
 export interface FrameSize {
@@ -72,6 +73,7 @@ type Version =
 
 interface Mounted {
   screen: PreparedScreen;
+  host: HTMLElement;
   cssSize: PartialScreenSize;
   remove(): void;
 }
@@ -105,13 +107,20 @@ export function watchScreenFrame(
     mounted = undefined;
   };
 
+  // The data can change without a change to this screen, such as when a linked screen is removed.
+  const markLinks = (): void => {
+    if (mounted) markScreenLinkAvailability(mounted.host, knownScreenPaths(changes.data()));
+  };
+  const stopMarking = changes.subscribe(markLinks);
+
   const attachFor = (screen: PreparedScreen): AttachScreen => {
     if (attacher?.screen === screen) return attacher.attach;
     const attach: AttachScreen = (host) => {
       if (stopped || !host || version.status !== "ready" || version.screen !== screen) return () => {};
       unmount();
-      const shown: Mounted = { screen, ...screen.mount(host) };
+      const shown: Mounted = { screen, host, ...screen.mount(host) };
       mounted = shown;
+      markLinks();
       publish();
       return () => {
         if (mounted === shown) unmount();
@@ -159,6 +168,7 @@ export function watchScreenFrame(
     stopped = true;
     loads.abort(new Error("The screen frame stopped."));
     read.stop();
+    stopMarking();
     unmount();
     onFrameSize?.(path, undefined);
     if (reportedArrangementMetadata) onArrangementMetadata?.(path, undefined);

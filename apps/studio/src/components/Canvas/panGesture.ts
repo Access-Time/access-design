@@ -1,5 +1,6 @@
 export interface PanPointerEvent {
   button: number; isPrimary: boolean; pointerId: number; clientX: number; clientY: number;
+  target: unknown;
   currentTarget: { setPointerCapture(id: number): void };
 }
 
@@ -24,7 +25,7 @@ interface Drag {
  * receive the real internal target. The pointer is captured only after the
  * press moves, so a drag that leaves the canvas continues to pan.
  */
-export function createPanGesture(onPress: () => void, onPan: (dx: number, dy: number) => void) {
+export function createPanGesture(onPress: (event: PanPointerEvent) => void, onPan: (dx: number, dy: number) => void) {
   let drag: Drag | undefined;
   let last = { x: 0, y: 0 };
 
@@ -32,7 +33,7 @@ export function createPanGesture(onPress: () => void, onPan: (dx: number, dy: nu
     if (event.button !== 0 || !event.isPrimary) return;
     drag = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, captured: false };
     last = { x: event.clientX, y: event.clientY };
-    onPress();
+    onPress(event);
   };
 
   const onPointerMove = (event: PanPointerEvent): void => {

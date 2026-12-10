@@ -1,5 +1,6 @@
-import { expect, test } from "vitest";
-import { initialStudioState, studioReducer } from "./studioState";
+import { describe, expect, test } from "vitest";
+import { canvasMessage } from "./appModel";
+import { initialStudioState, studioReducer, type StudioState } from "./studioState";
 const screen = { path: "screens/booking/mobile/a.html", page: "booking/mobile", name: "A" };
 const data = { pages: [{ path: "booking" }, { path: "booking/mobile" }], screens: [screen] };
 const loaded = studioReducer(initialStudioState, { type: "dataLoaded", data });
@@ -136,4 +137,63 @@ test("page and screen choices and a cleared focus add a history entry; other tra
   expect(studioReducer(focused, { type: "openLocation", location: { page: "booking", screen: null } }).historyEntry).toBe("replace");
   expect(studioReducer(focused, { type: "dataLoaded", data: { pages: [{ path: "booking" }], screens: [] } }).historyEntry).toBe("replace");
   expect(loaded.historyEntry).toBe("replace");
+});
+
+describe("following a screen link", () => {
+  const start = { path: "screens/booking/start.html", page: "booking", name: "Start" };
+  const choose = { path: "screens/booking/choose.html", page: "booking", name: "Choose" };
+  const library = { path: "screens/library/list.html", page: "library", name: "List" };
+  const linked = { pages: [{ path: "booking" }, { path: "library" }], screens: [start, choose, library] };
+  const onStart = studioReducer(studioReducer(initialStudioState, { type: "dataLoaded", data: linked }), { type: "focusScreen", screen: start });
+  const message = "The linked screen is not available.";
+  const follow = (state: StudioState, value: string, source = start.path) =>
+    studioReducer(state, { type: "followScreenLink", source, value });
+
+  test("an available link on the same page focuses its target like a screen choice", () => {
+    const followed = follow(onStart, "choose.html#step");
+    expect(followed).toMatchObject({
+      selectedPage: "booking",
+      focusedScreen: choose.path,
+      viewRequest: { id: onStart.viewRequest.id + 1, kind: "focus", path: choose.path },
+      historyEntry: "push",
+    });
+    expect(followed).toEqual(studioReducer(onStart, { type: "focusScreen", screen: choose }));
+  });
+
+  test("a target on another page switches the selected page", () => {
+    expect(follow(onStart, "../library/list.html")).toMatchObject({ selectedPage: "library", focusedScreen: library.path, historyEntry: "push" });
+  });
+
+  test("a link to its own screen focuses that screen again", () => {
+    const followed = follow(onStart, "start.html");
+    expect(followed.focusedScreen).toBe(start.path);
+    expect(followed.viewRequest).toEqual({ id: onStart.viewRequest.id + 1, kind: "focus", path: start.path });
+  });
+
+  test("an unavailable target keeps the view, the focus, and the history, and sets the message", () => {
+    for (const value of ["missing.html", "", "https://example.com/", "../../theme.css"]) {
+      expect(follow(onStart, value)).toEqual({ ...onStart, historyEntry: "replace", screenLinkMessage: message });
+    }
+    expect(canvasMessage(follow(onStart, "missing.html"), [start])).toEqual({ title: message });
+  });
+
+  test("the next navigation clears the message, and a data change keeps it", () => {
+    const failed = follow(onStart, "missing.html");
+    expect(follow(failed, "choose.html").screenLinkMessage).toBeUndefined();
+    expect(follow(failed, "missing.html").screenLinkMessage).toBe(message);
+    expect(studioReducer(failed, { type: "focusScreen", screen: choose }).screenLinkMessage).toBeUndefined();
+    expect(studioReducer(failed, { type: "selectPage", page: "library" }).screenLinkMessage).toBeUndefined();
+    expect(studioReducer(failed, { type: "openLocation", location: { page: "booking", screen: start.path } }).screenLinkMessage).toBeUndefined();
+    const unfocused = studioReducer(failed, { type: "clearFocus" });
+    expect(unfocused.screenLinkMessage).toBeUndefined();
+    expect(studioReducer(follow(unfocused, "missing.html"), { type: "clearFocus" })).toEqual({ ...unfocused, historyEntry: "replace" });
+    expect(studioReducer(unfocused, { type: "clearFocus" })).toBe(unfocused);
+    expect(studioReducer(failed, { type: "dataLoaded", data: { ...linked, screens: [start, choose] } }).screenLinkMessage).toBe(message);
+    const pageRemoved = { pages: [{ path: "library" }], screens: [library] };
+    expect(studioReducer(failed, { type: "dataLoaded", data: pageRemoved }).screenLinkMessage).toBeUndefined();
+  });
+
+  test("a link followed before there is data changes nothing", () => {
+    expect(follow(initialStudioState, "choose.html")).toBe(initialStudioState);
+  });
 });

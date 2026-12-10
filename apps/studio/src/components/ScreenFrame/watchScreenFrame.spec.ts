@@ -327,6 +327,44 @@ test("reports the arrangement metadata of the shown version when it changes, kee
   expect(reports.slice(2)).toEqual([["screens/a.html", undefined]]);
 });
 
+test("resolves the screen links of the shown version against the current data, and again when the data changes", async () => {
+  const screenA = { path: "screens/a.html", page: "", name: "A" };
+  const screenB = { path: "screens/b.html", page: "", name: "B" };
+  const changes = changeFeed({ pages: [], screens: [screenA, screenB] });
+  const linked = (name: string): PreparedScreen => ({
+    ...prepared(),
+    name,
+    mount(host) {
+      host.innerHTML = '<div data-ad-screen="screens/a.html"><a data-ad-screen-link data-access-design-link="b.html">B</a></div>';
+      return { cssSize: {}, remove: () => host.replaceChildren() };
+    },
+  });
+  const load = vi.fn<Load>().mockResolvedValueOnce(linked("One")).mockResolvedValueOnce(linked("Two"));
+  const frame = watch(load, changes);
+  await settle();
+  const host = document.createElement("div");
+  frame.ready().attach(host);
+  const unavailable = () => host.querySelector("a")?.hasAttribute("data-ad-screen-link-unavailable");
+  expect(unavailable()).toBe(false);
+
+  changes.feed.data = () => ({ pages: [], screens: [screenA] });
+  changes.emit(["screens/b.html"]); await settle();
+  expect(load).toHaveBeenCalledOnce();
+  expect(unavailable()).toBe(true);
+
+  // A new version is resolved against the data when it is attached.
+  changes.emit(["screens/a.html"]); await settle();
+  frame.ready().attach(host);
+  expect(unavailable()).toBe(true);
+
+  changes.feed.data = () => ({ pages: [], screens: [screenA, screenB] });
+  changes.emit(["screens/b.html"]); await settle();
+  expect(unavailable()).toBe(false);
+
+  frame.stop();
+  expect(changes.listeners.size).toBe(0);
+});
+
 test("a version with only arrangement diagnostics replaces the shown version and keeps frame messages empty", async () => {
   const invalidColumn: ArrangementMetadataDiagnostic = { code: "duplicate-arrangement-metadata", axis: "column", metadataName: "access-design-column", values: ["1", "1"], message: "Duplicate column" };
   const load = vi.fn()
