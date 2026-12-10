@@ -28,7 +28,6 @@ function flashCss(run: string): string {
   ${flashShownFrom}%, ${flashShownUntil}% {
     outline: 1px var(--ad-screen-link-flash-style) var(--ad-screen-link-flash-color);
     outline-offset: 2px;
-    background-color: rgb(69 101 216 / 0.06);
   }
   100% {
     outline: 1px var(--ad-screen-link-flash-style) transparent;
@@ -51,9 +50,10 @@ function flashCss(run: string): string {
  *   author rules such as `a { outline: none }` cannot hide them.
  * - The flash sets its marks in keyframes, because `!important` declarations would stop
  *   the fade. Animated values still override normal author rules. During the flash, the
- *   flash animation replaces any author animation of a screen link. Without 0% and 100%
- *   values for the background, the tint fades from and to the author background. With
- *   reduced motion, `step-end` shows the marks and then removes them with no fade.
+ *   flash animation replaces any author animation of a screen link. The flash animates only
+ *   the outline: an animated background would replace the author background, so a dark
+ *   button would turn see-through during the flash. With reduced motion, `step-end` shows
+ *   the marks and then removes them with no fade.
  */
 const baseCss = `
 @layer access-design-defaults {
