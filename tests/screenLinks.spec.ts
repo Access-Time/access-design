@@ -125,32 +125,35 @@ test("a drag that starts on a screen link pans and does not follow it", async ({
   await expect.poll(() => canvasTransform(page)).not.toBe(before);
   await expect(focusedFigure(page)).toHaveCount(0);
   await expect(page).toHaveURL(/#page=booking$/);
+  // A drag does not flash the screen links, also when it starts and ends on the empty canvas.
+  expect(await page.locator("[data-ad-flash-screen-links]").count()).toBe(0);
+  const canvasBox = await page.getByRole("main", { name: "Canvas" }).boundingBox();
+  if (!canvasBox) throw new Error("The canvas has no box.");
+  await page.mouse.move(canvasBox.x + 5, canvasBox.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(canvasBox.x + 60, canvasBox.y + 40, { steps: 8 });
+  await page.mouse.up();
+  // A retrying assertion would pass after the flash ends, so count once.
+  expect(await page.locator("[data-ad-flash-screen-links]").count()).toBe(0);
 });
 
-test("Show links is off by default, marks all screen links, and stays on after a reload", async ({ page }) => {
-  const showLinks = page.getByRole("toolbar", { name: "Canvas zoom controls" }).getByRole("button", { name: "Show links" });
-  const link = screenLink(page, "Start", "Go to choose");
-  const outline = (): Promise<string> => link.evaluate((element) => getComputedStyle(element).outlineStyle);
-  await expect(showLinks).toHaveAttribute("aria-pressed", "false");
-  await expect(link).toBeVisible();
-  expect(await outline()).toBe("none");
+test("a click that misses a screen link marks all screen links, and the marks are gone after the flash ends", async ({ page }) => {
+  const links = [screenLink(page, "Start", "Go to choose"), screenLink(page, "Start", "Open library"), screenLink(page, "Choose a space", "Back to start")];
+  const outlines = (): Promise<string[]> =>
+    Promise.all(links.map((link) => link.evaluate((element) => getComputedStyle(element).outlineStyle)));
+  await expect(links[0]!).toBeVisible();
+  expect(await outlines()).toEqual(["none", "none", "none"]);
 
-  await showLinks.click();
-  await expect(showLinks).toHaveAttribute("aria-pressed", "true");
-  await expect.poll(outline).toBe("solid");
-  // The toggle does not move the view or focus a screen.
+  await screenFigure(page, "Choose a space").getByText("Choose", { exact: true }).click();
+  await expect.poll(outlines).toEqual(["solid", "solid", "solid"]);
+  // The click does not follow a link or move the view.
   await expect(focusedFigure(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/#page=booking$/);
+  await expect.poll(outlines, { timeout: 3000 }).toEqual(["none", "none", "none"]);
 
-  await page.reload();
-  await expect(showLinks).toHaveAttribute("aria-pressed", "true");
-  await expect(link).toBeVisible();
-  await expect.poll(outline).toBe("solid");
-
-  await showLinks.click();
-  await expect(showLinks).toHaveAttribute("aria-pressed", "false");
-  await expect.poll(outline).toBe("none");
-  await page.reload();
-  await expect(showLinks).toHaveAttribute("aria-pressed", "false");
+  // A click on the empty canvas flashes again.
+  await page.getByRole("main", { name: "Canvas" }).click({ position: { x: 5, y: 5 } });
+  await expect.poll(outlines).toEqual(["solid", "solid", "solid"]);
 });
 
 test("a target removed during a live update makes the link unavailable, and following it keeps the view", async ({ page, folder }) => {

@@ -1,11 +1,28 @@
 import { isInPage } from "@access-design/shared/pages";
-import { designFolderKey, type OpenStorage } from "../../lib/preferenceStorage";
+
+/** The part of the Web Storage API that the screen list choices use. */
+export interface PreferenceStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+/**
+ * Returns the storage. It can throw, for example when the browser blocks
+ * site data, so every use goes through a function.
+ */
+export type OpenStorage = () => PreferenceStorage;
 
 const keyPrefix = "access-design:screen-lists:v1:";
 
-/** Names the stored screen list choices of one design folder. */
+/**
+ * Names the stored choices of one design folder. A static entry document is
+ * identified by its folder URL. Every local process serves its folder at the
+ * root of the same default origin, so it also sends a design folder ID.
+ */
 export function screenListsKey(designFolderId: string | undefined, pathname: string): string {
-  return designFolderKey(keyPrefix, designFolderId, pathname);
+  const folderUrl = pathname.slice(0, pathname.lastIndexOf("/") + 1);
+  return keyPrefix + JSON.stringify([designFolderId ?? null, folderUrl]);
 }
 
 /** Reads the paths of pages whose screen lists are collapsed. Missing, invalid, or unavailable storage gives none. */

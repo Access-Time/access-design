@@ -21,8 +21,6 @@ export interface CanvasProps {
   focusedScreen: string | null;
   viewRequest: ViewRequest;
   panelOpen: boolean;
-  /** Where the "Show links" choice is stored. Without a key, it lasts only for this visit. */
-  showScreenLinksKey?: string;
   onClearFocus(): void;
   onFollowScreenLink(link: ScreenLinkTarget): void;
   message?: CanvasMessage;

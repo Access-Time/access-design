@@ -123,7 +123,7 @@ test("a click on a screen link with an href does not navigate the document", asy
   expect(location.href).toBe(before);
 });
 
-test("screen link styles show a pointer and outline without design selectors, and mark the show-links and unavailable states", async () => {
+test("screen link styles show a pointer and outline without design selectors, and mark the flash and unavailable states", async () => {
   const { screen } = await mountScreen({ "screens/home.html": `<style>
       a, div { cursor: text; outline: none; }
     </style>
@@ -144,14 +144,32 @@ test("screen link styles show a pointer and outline without design selectors, an
   expect(outline(link)).toBe("solid");
   link.blur();
 
-  screen.parentElement!.setAttribute("data-ad-show-screen-links", "");
-  expect(outline(link)).not.toBe("none");
-  expect(outline(other)).toBe("none");
-
   missing.setAttribute("data-ad-screen-link-unavailable", "");
   expect(getComputedStyle(missing).cursor).toBe("not-allowed");
+  expect(outline(missing)).toBe("none");
+
+  // The flash marks all screen links, and only screen links, until it ends.
+  screen.parentElement!.setAttribute("data-ad-flash-screen-links", "1");
+  expect(outline(link)).toBe("solid");
+  expect(getComputedStyle(link).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
   expect(outline(missing)).toBe("dashed");
-  screen.parentElement!.removeAttribute("data-ad-show-screen-links");
+  expect(outline(other)).toBe("none");
+  const animation = (element: Element) => getComputedStyle(element).animationName;
+  const first = animation(link);
+  expect(first).not.toBe("none");
+  // A new value restarts the flash with another animation.
+  screen.parentElement!.setAttribute("data-ad-flash-screen-links", "2");
+  expect(animation(link)).not.toBe(first);
+  expect(outline(link)).toBe("solid");
+  // The marks hold for about one second, then fade out.
+  const [flash] = link.getAnimations();
+  const outlineColor = () => getComputedStyle(link).outlineColor;
+  flash!.currentTime = 950;
+  expect(outlineColor()).toBe("rgba(69, 101, 216, 0.7)");
+  flash!.currentTime = 1299;
+  expect(outlineColor()).toMatch(/^rgba\(69, 101, 216, 0(\.0\d*)?\)$/);
+  screen.parentElement!.removeAttribute("data-ad-flash-screen-links");
+  expect(outline(link)).toBe("none");
   expect(outline(missing)).toBe("none");
 });
 
