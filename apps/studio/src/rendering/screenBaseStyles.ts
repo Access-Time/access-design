@@ -8,11 +8,15 @@ export const unavailableScreenLinkAttribute = "data-ad-screen-link-unavailable";
  * Its value is "1" or "2". A changed value starts the flash again.
  */
 export const flashScreenLinksAttribute = "data-ad-flash-screen-links";
-/** How long, in milliseconds, a flash fades the screen link marks in, holds them, and fades them out. */
-export const screenLinkFlashDuration = 800;
-/** The keyframe offsets where the marks are fully shown, between the fade in and the fade out. */
-const flashShownFrom = 25;
-const flashShownUntil = 60;
+/**
+ * How long, in milliseconds, a flash fades the screen link marks in, pulses them like a wave
+ * (full, 80%, full), and fades them out.
+ */
+export const screenLinkFlashDuration = 1200;
+/** Keyframe offsets: the first peak, the slow dip to 80%, and the second peak before the fade out. */
+const flashFirstPeak = 15;
+const flashDip = 45;
+const flashSecondPeak = 70;
 
 /** The flash keyframes for one value of `flashScreenLinksAttribute`. Each value needs its own name to restart. */
 function flashCss(run: string): string {
@@ -25,8 +29,12 @@ function flashCss(run: string): string {
     outline: 2px var(--ad-screen-link-flash-style) transparent;
     outline-offset: 2px;
   }
-  ${flashShownFrom}%, ${flashShownUntil}% {
+  ${flashFirstPeak}%, ${flashSecondPeak}% {
     outline: 2px var(--ad-screen-link-flash-style) var(--ad-screen-link-flash-color);
+    outline-offset: 2px;
+  }
+  ${flashDip}% {
+    outline: 2px var(--ad-screen-link-flash-style) var(--ad-screen-link-flash-dip-color);
     outline-offset: 2px;
   }
   100% {
@@ -73,7 +81,8 @@ const baseCss = `
 [${screenAttribute}] [${studioScreenLinkAttribute}] {
   cursor: pointer !important;
   --ad-screen-link-flash-style: solid !important;
-  --ad-screen-link-flash-color: rgb(69 101 216 / 0.85) !important;
+  --ad-screen-link-flash-color: rgb(69 101 216) !important;
+  --ad-screen-link-flash-dip-color: rgb(69 101 216 / 0.8) !important;
 }
 [${screenAttribute}] [${studioScreenLinkAttribute}]:is(:hover, :focus-visible) {
   outline: 2px solid #4565d8 !important;
@@ -82,7 +91,8 @@ const baseCss = `
 [${screenAttribute}] [${studioScreenLinkAttribute}][${unavailableScreenLinkAttribute}] {
   cursor: not-allowed !important;
   --ad-screen-link-flash-style: dashed !important;
-  --ad-screen-link-flash-color: rgb(194 65 12 / 0.85) !important;
+  --ad-screen-link-flash-color: rgb(194 65 12) !important;
+  --ad-screen-link-flash-dip-color: rgb(194 65 12 / 0.8) !important;
 }
 [${screenAttribute}] [${studioScreenLinkAttribute}][${unavailableScreenLinkAttribute}]:is(:hover, :focus-visible) {
   outline: 2px dashed #c2410c !important;
