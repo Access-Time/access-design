@@ -161,12 +161,12 @@ test("screen link styles show a pointer and outline without design selectors, an
   screen.parentElement!.setAttribute("data-ad-flash-screen-links", "2");
   expect(animation(link)).not.toBe(first);
   expect(outline(link)).toBe("solid");
-  // The marks hold for about one second, then fade out.
+  // The marks hold briefly, then fade out.
   const [flash] = link.getAnimations();
   const outlineColor = () => getComputedStyle(link).outlineColor;
-  flash!.currentTime = 950;
-  expect(outlineColor()).toBe("rgba(69, 101, 216, 0.7)");
-  flash!.currentTime = 1299;
+  flash!.currentTime = 100;
+  expect(outlineColor()).toBe("rgba(69, 101, 216, 0.5)");
+  flash!.currentTime = 599;
   expect(outlineColor()).toMatch(/^rgba\(69, 101, 216, 0(\.0\d*)?\)$/);
   screen.parentElement!.removeAttribute("data-ad-flash-screen-links");
   expect(outline(link)).toBe("none");
