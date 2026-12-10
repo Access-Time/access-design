@@ -9,10 +9,10 @@ export const unavailableScreenLinkAttribute = "data-ad-screen-link-unavailable";
  */
 export const flashScreenLinksAttribute = "data-ad-flash-screen-links";
 /** How long, in milliseconds, a flash fades the screen link marks in, holds them, and fades them out. */
-export const screenLinkFlashDuration = 400;
+export const screenLinkFlashDuration = 800;
 /** The keyframe offsets where the marks are fully shown, between the fade in and the fade out. */
-const flashShownFrom = 35;
-const flashShownUntil = 50;
+const flashShownFrom = 25;
+const flashShownUntil = 60;
 
 /** The flash keyframes for one value of `flashScreenLinksAttribute`. Each value needs its own name to restart. */
 function flashCss(run: string): string {
