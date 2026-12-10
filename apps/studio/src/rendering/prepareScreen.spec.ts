@@ -126,6 +126,7 @@ test("a click on a screen link with an href does not navigate the document", asy
 test("screen link styles show a pointer and outline without design selectors, and mark the flash and unavailable states", async () => {
   const { screen } = await mountScreen({ "screens/home.html": `<style>
       a, div { cursor: text; outline: none; }
+      #link { background-color: rgb(10, 20, 30); }
     </style>
     <div id="link" data-access-design-link="next.html">Link</div>
     <div id="missing" data-access-design-link="missing.html">Missing</div>
@@ -167,7 +168,8 @@ test("screen link styles show a pointer and outline without design selectors, an
   expect(outlineColor()).toMatch(/^rgba\(69, 101, 216, 0(\.0\d*)?\)$|^rgba\(0, 0, 0, 0\)$/);
   flash!.currentTime = 170;
   expect(outlineColor()).toBe("rgba(69, 101, 216, 0.5)");
-  expect(getComputedStyle(link).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+  // The flash keeps the author background, so a dark button does not turn see-through.
+  expect(getComputedStyle(link).backgroundColor).toBe("rgb(10, 20, 30)");
   flash!.currentTime = 399;
   expect(outlineColor()).toMatch(/^rgba\(69, 101, 216, 0(\.0\d*)?\)$/);
   screen.parentElement!.removeAttribute("data-ad-flash-screen-links");
