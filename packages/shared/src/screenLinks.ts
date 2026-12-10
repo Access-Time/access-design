@@ -48,11 +48,15 @@ export function resolveScreenLink(sourcePath: string, value: string, screenPaths
       if (index === parts.length - 1) segments.push("");
       continue;
     }
+    let segment: string;
     try {
-      segments.push(decodeURIComponent(part));
+      segment = decodeURIComponent(part);
     } catch {
       return unavailable("missing");
     }
+    // An encoded separator names a file with that character, as in a browser, and no screen has one.
+    if (/[\\/]/.test(segment)) return unavailable("missing");
+    segments.push(segment);
   }
   return screenResult(segments.join("/"), screenPaths);
 }

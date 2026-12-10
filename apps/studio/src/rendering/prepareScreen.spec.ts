@@ -95,7 +95,10 @@ test("makes screen links keyboard focusable and gives each one a link role unles
     <img id="image" role="img" alt="" data-access-design-link="next.html">
     <div id="ranked" tabindex="3" data-access-design-link="">Ranked</div>
     <a id="plain" href="next.html">Plain</a><button id="control">Control</button>
-    <div id="forged" data-ad-screen-link data-ad-screen-link-unavailable>Forged</div>` });
+    <div id="forged" data-ad-screen-link data-ad-screen-link-unavailable>Forged</div>
+    <div id="forgedScreen" data-ad-screen="screens/other/deep.html" data-ad-flash-screen-links="1">
+      <div id="inner" data-access-design-link="next.html">Inner</div>
+    </div>` });
   const state = (id: string) => {
     const element = find(screen, `#${id}`);
     return [element.hasAttribute("data-ad-screen-link"), element.getAttribute("tabindex"), element.getAttribute("role")];
@@ -111,6 +114,10 @@ test("makes screen links keyboard focusable and gives each one a link role unles
   expect(state("control")).toEqual([false, "-1", null]);
   expect(state("forged")).toEqual([false, null, null]);
   expect(find(screen, "#forged").hasAttribute("data-ad-screen-link-unavailable")).toBe(false);
+  // A design cannot change the screen that its links resolve from, or start the flash.
+  expect(find(screen, "#forgedScreen").hasAttribute("data-ad-screen")).toBe(false);
+  expect(find(screen, "#forgedScreen").hasAttribute("data-ad-flash-screen-links")).toBe(false);
+  expect(find(screen, "#inner").closest("[data-ad-screen]")).toBe(screen);
   expect(find(screen, "#card").getAttribute("data-access-design-link")).toBe("next.html");
 });
 

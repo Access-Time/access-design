@@ -5,6 +5,7 @@ import { designPathOf, embeddedDesignUrl } from "../lib/designResourceUrl";
 import { fetchWithRetry } from "../lib/fetchWithRetry";
 import { resolveInlineStyleUrls, resolveReference, resolveSrcset, type LinkResource } from "./resourceUrls";
 import {
+  flashScreenLinksAttribute,
   installScreenBaseStyles,
   screenAttribute,
   studioScreenLinkAttribute,
@@ -213,6 +214,9 @@ function sanitizeAndResolve(source: Document, sourceUrl: URL, link: LinkResource
  * The design cannot set the Studio states itself.
  */
 function prepareScreenLink(element: Element): void {
+  // A forged screen attribute would change the screen that links resolve from.
+  element.removeAttribute(screenAttribute);
+  element.removeAttribute(flashScreenLinksAttribute);
   element.removeAttribute(unavailableScreenLinkAttribute);
   const isScreenLink = element.hasAttribute(screenLinkAttribute);
   element.toggleAttribute(studioScreenLinkAttribute, isScreenLink);

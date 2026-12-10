@@ -51,10 +51,12 @@ export function canvasKey(
  * a click to the canvas after a drag, so `moved` stops it from flashing.
  */
 export function canvasClick(
-  event: { target: unknown; moved: boolean },
+  event: { target: unknown; detail: number; moved: boolean },
   actions: ScreenLinkActions & { flashScreenLinks(): void },
 ): void {
-  if (event.moved) return;
+  // A click without a pointer (Space on a button, assistive technology, `element.click()`)
+  // has `detail` 0 and never ends a drag, so an earlier drag must not stop it.
+  if (event.detail > 0 && event.moved) return;
   const link = actions.screenLinkAt(event.target);
   if (link) actions.followScreenLink(link);
   else actions.flashScreenLinks();
