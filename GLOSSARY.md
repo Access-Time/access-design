@@ -18,6 +18,10 @@ An individual interface design shown on the canvas at a defined width and height
 The read-only browser app that shows the screens of one design folder on the canvas. Studio always starts from an entry document that carries the design folder data. `access-design run` makes that document in memory and serves it locally with live updates. `access-design build` writes it as a static entry document for static hosting. `access-design export` writes a self-contained entry document for selected screens.
 _Avoid_: Viewer
 
+**Screen link**:
+An element in a screen that the author marks to lead to another screen. In Studio, a reviewer follows it to focus that screen. An ordinary link in a screen is not a screen link.
+_Avoid_: Note, hotspot, navigation action
+
 **Canvas**:
 The area in Studio where people view and explore the screens of a design folder.
 
