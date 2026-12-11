@@ -130,13 +130,24 @@ Add direct module tests for new or changed logic. Add a regression test for a bu
 
 Before submitting code, run `pnpm verify`. It runs `pnpm typecheck`, `pnpm check:specs`, `pnpm test`, and `pnpm test:package` in that order. These are CI's checks except `pnpm test:large`, on your Node.js version only. CI runs these checks on Node.js 22 and 24. CI also runs `pnpm test:large` on Node.js 24 only. Run it yourself when a change can affect how Studio handles many screens. Documentation-only changes need a check of links, commands, and accuracy; they do not need the application test suites.
 
-`pnpm install` sets `core.hooksPath` to `.githooks` when it is unset, so the pre-push hook in `.githooks/` runs. After that, hooks in `.git/hooks/` no longer run, and the setting applies to all worktrees of the repository. If `core.hooksPath` already names another folder, `pnpm install` keeps it, and the pre-push hook does not run. The hook runs `pnpm verify` before a push that sends a branch with changes. It skips these pushes:
+`pnpm install` sets `core.hooksPath` to `.githooks` when it is unset, so the pre-push hook in `.githooks/` runs. After that, hooks in `.git/hooks/` no longer run, and the setting applies to all worktrees of the repository. If `core.hooksPath` already names another folder, `pnpm install` keeps it, and the pre-push hook does not run. To opt out of the hook, point `core.hooksPath` at another folder. Do not only unset it: the next `pnpm install` sets it again. The package manager also runs the `prepare` script on `pnpm pack` and `pnpm publish`, so `pnpm test:package` runs it too. The script does nothing for those two commands.
 
-- A push that only deletes a remote branch or tag.
-- A push to a tag (`refs/tags/*` on the remote). A tag pushed to a branch still runs the checks.
-- A push in which every changed file is Markdown and none is shipped or tested. Shipped or tested files are `README.md`, anything under `skills/`, and any path that the `files` field of the root `package.json` includes. The hook reads `files` when it runs.
+The hook looks at each ref that the push sends. It runs `pnpm verify` when a pushed branch needs tests. It skips these refs:
 
-The hook compares a new branch with the merge base of `<remote>/main`. If it cannot find one, it runs `pnpm verify`. `pnpm verify` tests the checked-out files, so the hook stops a push of a branch that is not checked out. It warns when the working tree has uncommitted changes or untracked files. In an emergency, skip the hook with `git push --no-verify`.
+- A delete of a remote branch or tag.
+- A remote ref that is not a branch, such as a tag (`refs/tags/*`) or notes (`refs/notes/*`). A tag pushed to a branch (`refs/heads/*` on the remote) still needs tests.
+- A branch with no changed files.
+- A branch in which every changed file is Markdown and none is shipped or tested. Shipped or tested files are `README.md`, anything under `skills/` or `tests/`, and any path that the `files` field of the root `package.json` includes. The hook reads `files` from the pushed commit.
+
+The hook finds the changed files from the remote commit to the pushed commit. For a new branch, it uses the merge base with `<remote>/main`. If it cannot find the changed files, for example when the remote commit is not in your clone, the branch needs tests.
+
+The hook stops a push in these cases only:
+
+- A pushed branch needs tests and is not `HEAD`. `pnpm verify` tests the checked-out files, so it cannot test that branch. The hook does not run `pnpm verify`.
+- `pnpm verify` fails.
+- pnpm cannot start.
+
+The hook warns when the working tree has uncommitted changes or untracked files. In an emergency, skip the hook with `git push --no-verify`.
 
 ### Optional test settings
 
