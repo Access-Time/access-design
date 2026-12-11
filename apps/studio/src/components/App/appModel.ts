@@ -1,5 +1,5 @@
 import type { EntryDocumentData } from "@access-design/shared/entryDocument";
-import { comparePaths, isInPage, rootPagePath } from "@access-design/shared/pages";
+import { isInPage } from "@access-design/shared/pages";
 import type { ScreenRecord } from "@access-design/shared/snapshot";
 import { readEntryDocumentData } from "../../lib/entryDocumentData";
 import type { CanvasMessage } from "../Canvas";
@@ -39,19 +39,7 @@ export interface StudioStart {
 export function startStudio(page: Document): StudioStart {
   try {
     const data = readEntryDocumentData(page);
-    if (data.embeddedFiles) {
-      const paths = new Set<string>();
-      for (const screen of data.screens) {
-        let path = screen.page;
-        while (path !== rootPagePath && !paths.has(path)) {
-          paths.add(path);
-          path = path.slice(0, Math.max(0, path.lastIndexOf("/")));
-        }
-      }
-      const pages = [...paths].sort(comparePaths).map((path) => ({ path }));
-      const exported = { ...data, pages };
-      return { data: exported, state: { ...initialStudioState, data: exported } };
-    }
+    if (data.embeddedFiles) return { data, state: { ...initialStudioState, data: { pages: data.pages, screens: data.screens } } };
     const loaded = { type: "dataLoaded", data: { pages: data.pages, screens: data.screens }, readError: data.live?.readError } as const;
     const location = { type: "openLocation", location: readStudioLocation(page.location.hash) } as const;
     return {

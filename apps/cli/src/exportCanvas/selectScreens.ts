@@ -1,4 +1,5 @@
-import type { ScreenData } from "@access-design/shared/snapshot";
+import { isInPage } from "@access-design/shared/pages";
+import type { PageRecord, ScreenData, ScreenRecord } from "@access-design/shared/snapshot";
 
 /** Resolves paths first, then exact display names. Repeated selectors add a screen only once. */
 export function selectScreens(screens: readonly ScreenData[], selectors: readonly string[]): ScreenData[] {
@@ -14,4 +15,9 @@ export function selectScreens(screens: readonly ScreenData[], selectors: readonl
     selected.set(screen.path, screen);
   }
   return [...selected.values()];
+}
+
+/** The pages that hold a selected screen, directly or in a nested page, in their given order. */
+export function exportedPages(pages: readonly PageRecord[], screens: readonly ScreenRecord[]): PageRecord[] {
+  return pages.filter((page) => screens.some((screen) => isInPage(screen.page, page.path)));
 }

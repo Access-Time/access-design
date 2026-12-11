@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { selectScreens } from "./selectScreens.js";
+import { exportedPages, selectScreens } from "./selectScreens.js";
 
 const mobile = { path: "screens/sign-in/mobile.html", page: "sign-in", name: "Sign in" };
 const desktop = { path: "screens/sign-in/desktop.html", page: "sign-in", name: "Sign in" };
@@ -21,4 +21,18 @@ test("reports each matching path for an ambiguous name", () => {
 
 test("reports an unmatched selector", () => {
   expect(() => selectScreens(screens, ["sign in"])).toThrow('No screen matches "sign in".');
+});
+
+test("keeps the pages that hold a selected screen, with each ancestor and without sibling prefixes", () => {
+  const pages = ["booking", "booking/mobile", "booking-flow", "empty", "sign-in", "sign-in/reset", "sign-in/reset/mobile"].map((path) => ({ path }));
+  const selected = [
+    { path: "screens/booking/mobile/a.html", page: "booking/mobile" },
+    { path: "screens/sign-in/reset/mobile/b.html", page: "sign-in/reset/mobile" },
+    home,
+  ];
+  expect(exportedPages(pages, selected).map(({ path }) => path)).toEqual([
+    "booking", "booking/mobile", "sign-in", "sign-in/reset", "sign-in/reset/mobile",
+  ]);
+  expect(exportedPages(pages, [home])).toEqual([]);
+  expect(exportedPages([], selected)).toEqual([]);
 });
