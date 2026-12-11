@@ -119,6 +119,7 @@ Run commands from the repository root.
 | `pnpm check:specs` | Check that each logic module has a sibling spec or an exemption. See [Testing](CODING_STANDARDS.md#testing). |
 | `pnpm test:unit` | Run workspace Vitest tests without building Studio. Studio rendering specs run in headless Chromium. |
 | `pnpm test` | Build the package, then run workspace tests and Playwright application tests. |
+| `pnpm verify` | Run `pnpm typecheck`, `pnpm check:specs`, `pnpm test`, and `pnpm test:package`: CI's checks except `pnpm test:large`. |
 | `pnpm test:package` | Pack and install the package in a temporary npm project, then test that installation. This can need registry access. |
 | `pnpm test:large` | Build the package, then run the large-folder test alone on one worker. It opens 240 screens, follows edits, pans, and zooms, and records timings in the log. The timings are evidence, not pass limits. |
 | `pnpm design:validate` | Build the CLI and validate this repository's `.design/` folder. |
@@ -127,7 +128,28 @@ For a shorter feedback cycle, run `pnpm --filter @access-design/cli test:watch`.
 
 Add direct module tests for new or changed logic. Add a regression test for a bug fix. Cover observable behavior, relevant boundary cases, and errors. Follow the [testing standards](CODING_STANDARDS.md#testing) for details.
 
-Before submitting code, run `pnpm typecheck`, `pnpm check:specs`, `pnpm test`, and `pnpm test:package`. CI runs these checks on Node.js 22 and 24. CI also runs `pnpm test:large` on Node.js 24 only. Run it yourself when a change can affect how Studio handles many screens. Documentation-only changes need a check of links, commands, and accuracy; they do not need the application test suites.
+Before submitting code, run `pnpm verify`. It runs `pnpm typecheck`, `pnpm check:specs`, `pnpm test`, and `pnpm test:package` in that order. These are CI's checks except `pnpm test:large`, on your Node.js version only. CI runs these checks on Node.js 22 and 24. CI also runs `pnpm test:large` on Node.js 24 only. Run it yourself when a change can affect how Studio handles many screens. Documentation-only changes need a check of links, commands, and accuracy; they do not need the application test suites.
+
+`pnpm install` sets `core.hooksPath` to `.githooks` when it is unset, so the pre-push hook in `.githooks/` runs. After that, hooks in `.git/hooks/` no longer run, and the setting applies to all worktrees of the repository. If `core.hooksPath` already names another folder, `pnpm install` keeps it, and the pre-push hook does not run. To opt out of the hook, point `core.hooksPath` at another folder. Do not only unset it: the next `pnpm install` sets it again. The package manager also runs the `prepare` script on `pnpm pack` and `pnpm publish`, so `pnpm test:package` runs it too. The script does nothing for those two commands.
+
+The hook looks at each ref that the push sends. It runs `pnpm verify` when a pushed branch needs tests. It skips these refs:
+
+- A delete of a remote branch or tag.
+- A remote ref that is not a branch, such as a tag (`refs/tags/*`) or notes (`refs/notes/*`). A tag pushed to a branch (`refs/heads/*` on the remote) still needs tests.
+- A branch with no changed files.
+- A branch in which every changed file is Markdown and none is shipped or tested. Shipped or tested files are anything under `skills/` or `tests/`, any path that the `files` field of the root `package.json` includes, and a root file that pnpm always packs: `README`, `LICENSE`, `LICENCE` or `COPYING`, with or without an extension, in any case. The hook reads `files` from the pushed commit.
+
+The hook finds the changed files from the remote commit to the pushed commit. For a new branch, it uses the merge base with `<remote>/main`. If it cannot find the changed files, for example when the remote commit is not in your clone, the branch needs tests.
+
+The hook stops a push in these cases only:
+
+- A pushed branch needs tests and is not `HEAD`. `pnpm verify` tests the checked-out files, so it cannot test that branch. The hook does not run `pnpm verify`. An annotated tag that names the `HEAD` commit counts as `HEAD`.
+- `pnpm verify` fails, or a signal stops it.
+- Node.js or pnpm cannot start.
+
+The hook also works in a linked worktree. It starts `pnpm verify` without the git variables that tie git to one repository, such as `GIT_DIR`.
+
+The hook warns when the working tree has uncommitted changes or untracked files. In an emergency, skip the hook with `git push --no-verify`.
 
 ### Optional test settings
 

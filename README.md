@@ -278,6 +278,7 @@ pnpm typecheck
 pnpm test:unit          # runs workspace Vitest tests without building Studio
 pnpm test               # builds, then runs workspace module tests and Playwright tests
 pnpm test:package       # packs, installs into a temporary npm project, and tests the installed package
+pnpm verify             # runs typecheck, check:specs, test, and test:package: CI's checks except test:large
 pnpm test:large         # builds, then runs the 240-screen large-folder test alone and logs its timings
 pnpm skill:link         # links skills/access-design into .claude/skills/ and .agents/skills/ for this repo
 pnpm design             # builds, then serves this repo's own .design/ folder
@@ -308,7 +309,7 @@ tests/
 | `apps/cli/` | Own the `access-design` command. Read `.design` folders, discover pages and screens, parse HTML metadata, and validate files. Run the local HTTP server and file watcher. Make the entry document from the Studio template and the design folder data, serve it and the design files, and send the live events. Write the static entry document and protect authored files at its path. Handle terminal output and process shutdown. |
 | `apps/studio/` | Own the React interface. Render screens and styles, load resources, and resolve dimensions that require browser layout. Handle page navigation, collapsed screen lists, diagnostics display, screen focus, pan, and zoom. Read the entry document once into a design source: the design folder data and its changes, access to the design files, and what the kind of document allows, such as URL history. Build `entry-document.html`, the template of the entry document, with the Studio script and styles inside. |
 | `packages/shared/` | Own types and rules that both apps need, such as screen records, change-event definitions, the screen metadata rules, and the resource rules that decide which attributes and links load design files. Both apps declare this package as a dependency. Keep it free of Node.js, DOM, and React dependencies. Add code here only when both apps need it. |
-| `scripts/` | Own the repository scripts: `assemble.mjs` copies the app builds into `dist/`, and `checkSpecs.mjs` runs `pnpm check:specs` with the exemptions in `spec-exemptions.json`. A private workspace package declares their test tools. These scripts are not published. |
+| `scripts/` | Own the repository scripts: `assemble.mjs` copies the app builds into `dist/`, `checkSpecs.mjs` runs `pnpm check:specs` with the exemptions in `spec-exemptions.json`, `installGitHooks.mjs` sets the git hooks path on `pnpm install`, `prePush.mjs` decides what `.githooks/pre-push` runs, and `gitEnv.mjs` removes the git variables of a parent git process before these scripts run git or pnpm. A private workspace package declares their test tools. These scripts are not published. |
 | `skills/access-design/` | Own the installable agent instructions and example design folder. Keep the skill at the repository root and include it in the published npm package. Support installation from GitHub and from the installed package. |
 | `tests/` | Check complete application workflows and installation of the published package. Keep unit tests and tests for one module beside the code they test in each app or package. |
 
