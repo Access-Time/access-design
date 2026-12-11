@@ -116,6 +116,7 @@ Run commands from the repository root.
 | Command | Purpose |
 | --- | --- |
 | `pnpm typecheck` | Check types in workspace source and tests. |
+| `pnpm check:specs` | Check that each logic module has a sibling spec or an exemption. See [Testing](CODING_STANDARDS.md#testing). |
 | `pnpm test:unit` | Run workspace Vitest tests without building Studio. Studio rendering specs run in headless Chromium. |
 | `pnpm test` | Build the package, then run workspace tests and Playwright application tests. |
 | `pnpm test:package` | Pack and install the package in a temporary npm project, then test that installation. This can need registry access. |
