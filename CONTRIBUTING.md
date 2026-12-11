@@ -119,6 +119,7 @@ Run commands from the repository root.
 | `pnpm check:specs` | Check that each logic module has a sibling spec or an exemption. See [Testing](CODING_STANDARDS.md#testing). |
 | `pnpm test:unit` | Run workspace Vitest tests without building Studio. Studio rendering specs run in headless Chromium. |
 | `pnpm test` | Build the package, then run workspace tests and Playwright application tests. |
+| `pnpm verify` | Run `pnpm typecheck`, `pnpm check:specs`, `pnpm test`, and `pnpm test:package`: CI's checks except `pnpm test:large`. |
 | `pnpm test:package` | Pack and install the package in a temporary npm project, then test that installation. This can need registry access. |
 | `pnpm test:large` | Build the package, then run the large-folder test alone on one worker. It opens 240 screens, follows edits, pans, and zooms, and records timings in the log. The timings are evidence, not pass limits. |
 | `pnpm design:validate` | Build the CLI and validate this repository's `.design/` folder. |
@@ -127,7 +128,15 @@ For a shorter feedback cycle, run `pnpm --filter @access-design/cli test:watch`.
 
 Add direct module tests for new or changed logic. Add a regression test for a bug fix. Cover observable behavior, relevant boundary cases, and errors. Follow the [testing standards](CODING_STANDARDS.md#testing) for details.
 
-Before submitting code, run `pnpm verify`. It runs the same checks as CI, except `pnpm test:large`. After `pnpm install`, a pre-push hook in `.githooks/` runs `pnpm verify` on each push. The hook skips a push that changes only Markdown files. In an emergency, skip the hook with `git push --no-verify`. CI runs these checks on Node.js 22 and 24. CI also runs `pnpm test:large` on Node.js 24 only. Run it yourself when a change can affect how Studio handles many screens. Documentation-only changes need a check of links, commands, and accuracy; they do not need the application test suites.
+Before submitting code, run `pnpm verify`. It runs `pnpm typecheck`, `pnpm check:specs`, `pnpm test`, and `pnpm test:package` in that order. These are CI's checks except `pnpm test:large`, on your Node.js version only. CI runs these checks on Node.js 22 and 24. CI also runs `pnpm test:large` on Node.js 24 only. Run it yourself when a change can affect how Studio handles many screens. Documentation-only changes need a check of links, commands, and accuracy; they do not need the application test suites.
+
+`pnpm install` sets `core.hooksPath` to `.githooks` when it is unset, so the pre-push hook in `.githooks/` runs. After that, hooks in `.git/hooks/` no longer run, and the setting applies to all worktrees of the repository. If `core.hooksPath` already names another folder, `pnpm install` keeps it, and the pre-push hook does not run. The hook runs `pnpm verify` before a push that sends a branch with changes. It skips these pushes:
+
+- A push that only deletes a remote branch or tag.
+- A push to a tag (`refs/tags/*` on the remote). A tag pushed to a branch still runs the checks.
+- A push in which every changed file is Markdown and none is shipped or tested. Shipped or tested files are `README.md`, anything under `skills/`, and any path that the `files` field of the root `package.json` includes. The hook reads `files` when it runs.
+
+The hook compares a new branch with the merge base of `<remote>/main`. If it cannot find one, it runs `pnpm verify`. `pnpm verify` tests the checked-out files, so the hook stops a push of a branch that is not checked out. It warns when the working tree has uncommitted changes or untracked files. In an emergency, skip the hook with `git push --no-verify`.
 
 ### Optional test settings
 

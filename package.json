@@ -29,7 +29,7 @@
     "skill:link": "mkdir -p .claude/skills .agents/skills && ln -sfn ../../skills/access-design .claude/skills/access-design && ln -sfn ../../skills/access-design .agents/skills/access-design",
     "build:studio": "pnpm --filter @access-design/studio build && node scripts/assemble.mjs studio",
     "test:unit": "pnpm -r test",
-    "verify": "pnpm typecheck && pnpm run --if-present check:specs && pnpm test && pnpm test:package"
+    "verify": "pnpm typecheck && pnpm check:specs && pnpm test && pnpm test:package"
   },
   "dependencies": {
     "commander": "14.0.3",
