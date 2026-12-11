@@ -33,6 +33,7 @@ export function servedDesignFiles(
         },
         readStyleSheet,
         dependencies,
+        problems: () => [],
       };
     },
   };

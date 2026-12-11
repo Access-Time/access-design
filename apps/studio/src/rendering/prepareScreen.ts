@@ -19,6 +19,8 @@ import { adoptScreenStyles, screenStylesAttribute } from "./screenStyleSheets";
 export interface PreparedScreen extends ScreenMetadata {
   /** Track missing resources too, so creating them later triggers a reload. */
   dependencies: ReadonlySet<string>;
+  /** Problems with the files of the screen, such as a file that an export does not contain. */
+  fileProblems: readonly string[];
   mount(host: HTMLElement): MountedScreen;
 }
 
@@ -65,6 +67,7 @@ export async function prepareScreen(screenPath: string, files: DesignFiles): Pro
   return {
     ...metadata,
     dependencies: new Set(reads.dependencies),
+    fileProblems: reads.problems(),
     mount(host) {
       installScreenBaseStyles();
       const screen = document.createElement("div");

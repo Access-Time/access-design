@@ -40,6 +40,7 @@ export function memoryDesignFiles(files: Record<string, DesignFile>, options: Pi
         },
         readStyleSheet: async (url) => read(url),
         dependencies,
+        problems: () => [],
       };
     },
   };
