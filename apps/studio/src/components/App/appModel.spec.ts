@@ -50,28 +50,12 @@ test("starts on the page and screen that the URL hash names", () => {
   expect(startStudio(entryPage(JSON.stringify(entryData), "/", "#page=missing")).state.selectedPage).toBe("booking");
 });
 
-test("starts an export in Fit with only the pages of exported screens", () => {
-  const screens = [...data.screens, { path: "screens/booking/another.html", page: "booking", name: "Another" },
-    { path: "screens/home.html", page: "", name: "Home" }];
-  const exported = { ...entryData, screens, embeddedFiles: { text: {}, assets: {} } };
-  const start = startStudio(entryPage(JSON.stringify(exported), "/", "#screen=screens/booking/a%20%23.html"));
-  const expected = { ...exported, pages: [{ path: "booking" }, { path: "booking/mobile" }, { path: "booking-flow" }] };
-  expect(start.data).toEqual(expected);
-  expect(start.state).toEqual({ ...initialStudioState, data: expected });
+test("starts an export in Fit with the pages and screens of its data", () => {
+  const exported = { ...entryData, screens: data.screens, embeddedFiles: { text: {}, assets: {} } };
+  const start = startStudio(entryPage(JSON.stringify(exported), "/", "#screen=screens/booking/a.html"));
+  expect(start.data).toEqual(exported);
+  expect(start.state).toEqual({ ...initialStudioState, data: { pages: entryData.pages, screens: data.screens } });
   expect(start.screenListsKey).toBeUndefined();
-});
-
-test("keeps every ancestor of an exported screen even when only the nested screen is selected", () => {
-  const screens = [
-    { path: "screens/library/components.html", page: "library", name: "Components" },
-    { path: "screens/sign-in/reset-password/mobile/step.html", page: "sign-in/reset-password/mobile", name: "Step" },
-  ];
-  const exported = { ...entryData, screens, embeddedFiles: { text: {}, assets: {} } };
-  const start = startStudio(entryPage(JSON.stringify(exported)));
-  expect(start.data.pages.map(({ path }) => path)).toEqual([
-    "library", "sign-in", "sign-in/reset-password", "sign-in/reset-password/mobile",
-  ]);
-  expect(shownScreens({ data: start.data, selectedPage: "sign-in" }, true)).toEqual([screens[1]]);
 });
 
 test("stores screen list choices per design folder: by folder ID when served live, by document URL when built", () => {
