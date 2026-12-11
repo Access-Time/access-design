@@ -17,6 +17,7 @@
   "scripts": {
     "build": "pnpm --filter @access-design/studio build && pnpm --filter @access-design/cli build && node scripts/assemble.mjs",
     "build:node": "pnpm --filter @access-design/cli build && node scripts/assemble.mjs cli",
+    "prepare": "git rev-parse --is-inside-work-tree >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
     "prepack": "pnpm run build",
     "typecheck": "pnpm -r typecheck && tsc -p tests/tsconfig.json",
     "test": "pnpm run build && pnpm -r test && playwright test",
@@ -26,7 +27,8 @@
     "design:validate": "pnpm run build:node && node dist/cli/main.js validate .design",
     "skill:link": "mkdir -p .claude/skills .agents/skills && ln -sfn ../../skills/access-design .claude/skills/access-design && ln -sfn ../../skills/access-design .agents/skills/access-design",
     "build:studio": "pnpm --filter @access-design/studio build && node scripts/assemble.mjs studio",
-    "test:unit": "pnpm -r test"
+    "test:unit": "pnpm -r test",
+    "verify": "pnpm typecheck && pnpm run --if-present check:specs && pnpm test && pnpm test:package"
   },
   "dependencies": {
     "commander": "14.0.3",
