@@ -1,6 +1,9 @@
 // Runs from the `prepare` script on `pnpm install`. It points git at
 // `.githooks/`, so the pre-push hook runs `pnpm verify`. It keeps a hooks path
 // that the contributor already set to a different folder.
+// The package manager also runs `prepare` on `pack` and `publish`, and sets
+// `npm_command` to that command. Then this script does nothing, so
+// `pnpm test:package` does not set the hooks path again.
 import { execFileSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
@@ -32,9 +35,15 @@ function realOrResolved(path) {
   }
 }
 
+const packing = process.env.npm_command === "pack" || process.env.npm_command === "publish";
+
 // Outside a git work tree, such as a package install, there is nothing to set.
 // Below the top folder, this package is inside another repository, so leave it alone.
-if (git(["rev-parse", "--is-inside-work-tree"]) === "true" && git(["rev-parse", "--show-prefix"]) === "") {
+if (
+  !packing &&
+  git(["rev-parse", "--is-inside-work-tree"]) === "true" &&
+  git(["rev-parse", "--show-prefix"]) === ""
+) {
   const top = git(["rev-parse", "--show-toplevel"]) ?? process.cwd();
   // `git config --get` fails when the key is unset. `--type=path` expands `~/`.
   const current = git(["config", "--type=path", "--get", "core.hooksPath"]);
