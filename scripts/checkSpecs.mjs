@@ -71,9 +71,14 @@ export async function readExemptions(root) {
     throw new Error(`${exemptionsFile} must be an object that maps each path to a reason.`);
   }
   for (const [file, reason] of Object.entries(value)) {
-    if (typeof reason !== "string" || reason === "") throw new Error(`${exemptionsFile}: give ${file} a reason.`);
+    if (typeof reason !== "string" || reason.trim() === "") throw new Error(`${exemptionsFile}: give ${file} a reason.`);
   }
   return /** @type {Record<string, string>} */ (value);
+}
+
+/** @param {string} name */
+function isSpec(name) {
+  return /\.spec\.tsx?$/.test(name);
 }
 
 /** @param {string} file */
@@ -88,7 +93,7 @@ function expectedSpec(file) {
  */
 async function needsSpec(root, file, present) {
   const name = basename(file);
-  if (!name.endsWith(".ts") || name.endsWith(".d.ts") || name.includes(".spec.")) return false;
+  if (!name.endsWith(".ts") || name.endsWith(".d.ts") || isSpec(name)) return false;
   // Hooks stay thin. Their decisions are tested in their owning modules.
   if (/^use[A-Z]/.test(name)) return false;
   const spec = expectedSpec(file);
@@ -133,36 +138,50 @@ function isDeclarationOnly(statement) {
   }
 }
 
-/** @param {string} root */
+/**
+ * Lists the TypeScript files in the source roots. Fails when a source root matches no folder,
+ * or when no file is found, so a moved folder or a wrong root cannot pass the check unnoticed.
+ * @param {string} root
+ */
 async function listSourceFiles(root) {
   /** @type {string[]} */
   const files = [];
   for (const [group, folder] of sourceRoots) {
+    let found = false;
     for (const project of await listFolders(join(root, group))) {
       const dir = join(root, group, project, folder);
-      for (const entry of await readdir(dir, { recursive: true, withFileTypes: true }).catch(ignoreMissing)) {
+      const entries = await readdir(dir, { recursive: true, withFileTypes: true }).catch(missingAs(undefined));
+      if (entries === undefined) continue;
+      found = true;
+      for (const entry of entries) {
         if (!entry.isFile() || !/\.tsx?$/.test(entry.name)) continue;
         const file = relative(root, join(entry.parentPath, entry.name)).split(sep).join(posix.sep);
         if (!file.split("/").includes("node_modules")) files.push(file);
       }
     }
+    if (!found) throw new Error(`No folder matches ${group}/*/${folder} in ${root}. Check the folder or sourceRoots in scripts/checkSpecs.mjs.`);
   }
+  if (files.length === 0) throw new Error(`No .ts or .tsx files found in the source roots of ${root}.`);
   return files.sort();
 }
 
 /** @param {string} dir */
 async function listFolders(dir) {
-  const entries = await readdir(dir, { withFileTypes: true }).catch(ignoreMissing);
+  const entries = await readdir(dir, { withFileTypes: true }).catch(missingAs([]));
   return entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
 }
 
 /**
- * @param {unknown} error
- * @returns {never[]}
+ * Returns an error handler that gives `value` for a missing path and throws other errors.
+ * @template T
+ * @param {T} value
+ * @returns {(error: unknown) => T}
  */
-function ignoreMissing(error) {
-  if (error instanceof Error && "code" in error && error.code === "ENOENT") return [];
-  throw error;
+function missingAs(value) {
+  return (error) => {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return value;
+    throw error;
+  };
 }
 
 /**
@@ -182,11 +201,17 @@ async function isEntry() {
 }
 
 // Checks the repository that holds this script, or the folder given as the first argument.
+// An unexpected error prints only its message, because a stack trace hides it.
 if (await isEntry()) {
   const root = process.argv[2] ? resolve(process.argv[2]) : dirname(dirname(fileURLToPath(import.meta.url)));
-  const failures = await checkSpecs(root, await readExemptions(root));
-  if (failures.length > 0) {
-    console.error(formatFailures(failures));
+  try {
+    const failures = await checkSpecs(root, await readExemptions(root));
+    if (failures.length > 0) {
+      console.error(formatFailures(failures));
+      process.exitCode = 1;
+    }
+  } catch (error) {
+    console.error(`check:specs: ${error instanceof Error ? error.message : String(error)}`);
     process.exitCode = 1;
   }
 }

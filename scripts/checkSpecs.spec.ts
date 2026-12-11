@@ -9,8 +9,20 @@ import { checkSpecs, declaresOnly, formatFailures, readExemptions } from "./chec
 
 let root = "";
 
+// Every source root must match a folder and the scan must find a file, so each
+// test starts from a repository with one tested module in each source root.
+const baseline = {
+  "apps/cli/src/base.ts": "export const base = 1;\n",
+  "apps/cli/src/base.spec.ts": "",
+  "apps/studio/build/base.ts": "export const base = 1;\n",
+  "apps/studio/build/base.spec.ts": "",
+  "packages/shared/src/base.ts": "export const base = 1;\n",
+  "packages/shared/src/base.spec.ts": "",
+};
+
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "check-specs-"));
+  await write(baseline);
 });
 
 afterEach(async () => {
@@ -49,6 +61,38 @@ test("a sibling .spec.ts or .spec.tsx satisfies the check, in source and build f
   expect(await checkSpecs(root, {})).toEqual([]);
 });
 
+test("a build module without a sibling spec fails", async () => {
+  await write({ "apps/studio/build/assemble.ts": logic });
+
+  expect(await checkSpecs(root, {})).toEqual([
+    { file: "apps/studio/build/assemble.ts", problem: "has no spec. Add apps/studio/build/assemble.spec.ts." },
+  ]);
+});
+
+test("only a name that ends in .spec.ts or .spec.tsx counts as a spec", async () => {
+  await write({ "apps/cli/src/spec.ts": logic, "apps/cli/src/fixture.spec.data.ts": logic });
+
+  expect(await checkSpecs(root, {})).toEqual([
+    {
+      file: "apps/cli/src/fixture.spec.data.ts",
+      problem: "has no spec. Add apps/cli/src/fixture.spec.data.spec.ts.",
+    },
+    { file: "apps/cli/src/spec.ts", problem: "has no spec. Add apps/cli/src/spec.spec.ts." },
+  ]);
+});
+
+test("a source root that matches no folder fails", async () => {
+  await rm(join(root, "apps/studio/build"), { recursive: true });
+
+  await expect(checkSpecs(root, {})).rejects.toThrow("No folder matches apps/*/build");
+});
+
+test("a scan that finds no source file fails", async () => {
+  for (const file of Object.keys(baseline)) await rm(join(root, file));
+
+  await expect(checkSpecs(root, {})).rejects.toThrow("No .ts or .tsx files found");
+});
+
 test("files outside the source roots are not checked", async () => {
   await write({
     "apps/cli/vite.config.ts": logic,
@@ -73,7 +117,8 @@ test("components, hooks, specs, declaration files, and declaration-only modules 
       "declare const injected: string;",
       "",
     ].join("\n"),
-    "apps/studio/src/env.d.ts": "declare const version: string;\n",
+    // A .d.ts file passes even when it is not declaration-only.
+    "apps/studio/src/env.d.ts": logic,
   });
 
   expect(await checkSpecs(root, {})).toEqual([]);
@@ -125,6 +170,9 @@ test("the exemptions file must map each path to a reason", async () => {
 
   await write({ "scripts/spec-exemptions.json": JSON.stringify({ "apps/cli/src/main.ts": "" }) });
   await expect(readExemptions(root)).rejects.toThrow("give apps/cli/src/main.ts a reason");
+
+  await write({ "scripts/spec-exemptions.json": JSON.stringify({ "apps/cli/src/main.ts": " \t\n" }) });
+  await expect(readExemptions(root)).rejects.toThrow("give apps/cli/src/main.ts a reason");
 });
 
 test("invalid JSON in the exemptions file is reported with the file name", async () => {
@@ -133,9 +181,16 @@ test("invalid JSON in the exemptions file is reported with the file name", async
   await expect(readExemptions(root)).rejects.toThrow(/^scripts\/spec-exemptions\.json is not valid JSON: /);
 });
 
+const script = fileURLToPath(new URL("./checkSpecs.mjs", import.meta.url));
+
+test("the command passes when every module has a spec", async () => {
+  await write({ "scripts/spec-exemptions.json": "{}" });
+
+  await expect(promisify(execFile)(process.execPath, [script, root])).resolves.toMatchObject({ stderr: "" });
+});
+
 test("the command runs and fails when Node starts it through a symlink", async () => {
   await write({ "apps/cli/src/add.ts": logic, "scripts/spec-exemptions.json": "{}" });
-  const script = fileURLToPath(new URL("./checkSpecs.mjs", import.meta.url));
   const link = join(root, "linked-check-specs.mjs");
   await symlink(script, link);
 
@@ -145,4 +200,23 @@ test("the command runs and fails when Node starts it through a symlink", async (
     code: 1,
     stderr: expect.stringContaining("apps/cli/src/add.ts has no spec. Add apps/cli/src/add.spec.ts."),
   });
+});
+
+test.each<{ name: string; files: Record<string, string>; message: string }>([
+  { name: "a missing exemptions file", files: {}, message: "ENOENT" },
+  {
+    name: "invalid JSON",
+    files: { "scripts/spec-exemptions.json": "{" },
+    message: "check:specs: scripts/spec-exemptions.json is not valid JSON: ",
+  },
+])("the command prints only the message for $name and exits with 1", async ({ files, message }) => {
+  await write(files);
+
+  const run = promisify(execFile)(process.execPath, [script, root]);
+
+  await expect(run).rejects.toMatchObject({
+    code: 1,
+    stderr: expect.stringMatching(/^check:specs: [^\n]+\n$/),
+  });
+  await expect(run).rejects.toMatchObject({ stderr: expect.stringContaining(message) });
 });
