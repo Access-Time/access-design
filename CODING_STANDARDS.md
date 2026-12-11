@@ -7,6 +7,7 @@ Apply these rules when writing, changing, or reviewing code.
 - Keep related code together. Use PascalCase folders for React components, with their hooks, helpers, and tests nearby.
 - Use strict TypeScript. Validate external input and narrow unknown values instead of bypassing type checks.
 - Pin external dependencies to exact versions in every package manifest, including development dependencies. Do not use ranges such as `^`, `~`, or `*`. Keep internal workspace links as `workspace:*`. Update versions deliberately and commit the lockfile with dependency changes. The root `.npmrc` sets `save-exact=true` for dependency additions.
+- Follow the configured lint and formatting rules. Until configured, match the surrounding code.
 - Handle errors explicitly. Give useful messages and release resources when work ends.
 - Add colocated unit tests for new or changed logic, including pure functions and shared helpers. Cover observable outcomes, boundary conditions, and relevant errors. Add regression tests for bug fixes. Integration and end-to-end tests do not replace unit tests.
 - Test private helpers through their owning module's public interface. Test static declarations only when their values are a required external contract.
@@ -31,7 +32,7 @@ Do not move a large component body into a hook and stop there. Extract its decis
 
 ## Testing
 
-Use Vitest for colocated logic module tests. Use Playwright for complete browser workflows and package acceptance tests. Specs of DOM-bound modules run in Vitest browser mode with headless Chromium. The `browserSpecs` list in `apps/studio/vitest.config.ts` names them. Add a new DOM-bound spec to that list. Other Vitest specs run in Node. Each app or package declares its own test tools, compiler, and required type packages in `devDependencies`. The root scripts orchestrate package tests.
+Use Vitest for colocated logic module tests. Use Playwright for complete browser workflows and package acceptance tests. In Studio, specs of DOM-bound modules run in Vitest browser mode with headless Chromium. The `browserSpecs` list in `apps/studio/vitest.config.ts` selects them. Its entries are paths or globs, such as `src/rendering/**/*.spec.ts`. If no entry matches a new DOM-bound spec, add the spec to that list. Other Vitest specs run in Node. Each app or package declares its own test tools, compiler, and required type packages in `devDependencies`. The root scripts orchestrate package tests.
 
 Treat tests as part of implementation. New, changed, extracted, or moved logic must have direct tests for its observable behavior. A function can need tests even when it is pure, deterministic, short, or already exercised by an application test.
 
