@@ -20,7 +20,7 @@ export async function exportCommand(options: ExportArguments & { studioDir: stri
   const template = await readEntryDocumentTemplate(options.studioDir);
   const { writeExportDocument } = await import("../entryDocument/writeEntryDocument.js");
   const pages = exportedPages(data.pages, screens);
-  await writeExportDocument(output, createEntryDocument(template, { pages, screens, embeddedFiles }));
+  await writeExportDocument(output, createEntryDocument(template, { kind: "export", pages, screens, embeddedFiles }));
   console.log(`Exported ${screens.length} ${screens.length === 1 ? "screen" : "screens"} to ${output}.`);
   return 0;
 }
