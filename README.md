@@ -283,7 +283,7 @@ pnpm skill:link         # links skills/access-design into .claude/skills/ and .a
 pnpm design             # builds, then serves this repo's own .design/ folder
 ```
 
-Run `pnpm --filter @access-design/shared test:watch` to watch shared tests. Replace the package name with `@access-design/cli` or `@access-design/studio` to watch that app. Vitest runs TypeScript tests directly; `pnpm typecheck` checks their types separately. Each workspace package declares its own test dependencies. Studio runs its `src/rendering/` specs, its screen frame specs (`watchScreenFrame.spec.ts` and `loadScreen.spec.ts`), and its canvas world spec (`worldTransform.spec.ts`) in headless Chromium through Vitest browser mode, so install Chromium with `pnpm exec playwright install chromium` first.
+Run `pnpm --filter @access-design/shared test:watch` to watch shared tests. Replace the package name with `@access-design/cli` or `@access-design/studio` to watch that app. Vitest runs TypeScript tests directly; `pnpm typecheck` checks their types separately. Each workspace package declares its own test dependencies. Studio runs some specs in headless Chromium through Vitest browser mode. The `browserSpecs` list in `apps/studio/vitest.config.ts` names them. Install Chromium with `pnpm exec playwright install chromium` first.
 
 ### Repository structure
 
