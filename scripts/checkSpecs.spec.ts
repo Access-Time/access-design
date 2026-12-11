@@ -1,6 +1,9 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { checkSpecs, declaresOnly, formatFailures, readExemptions } from "./checkSpecs.mjs";
 
@@ -122,4 +125,24 @@ test("the exemptions file must map each path to a reason", async () => {
 
   await write({ "scripts/spec-exemptions.json": JSON.stringify({ "apps/cli/src/main.ts": "" }) });
   await expect(readExemptions(root)).rejects.toThrow("give apps/cli/src/main.ts a reason");
+});
+
+test("invalid JSON in the exemptions file is reported with the file name", async () => {
+  await write({ "scripts/spec-exemptions.json": '{ "apps/cli/src/main.ts": "debt", }' });
+
+  await expect(readExemptions(root)).rejects.toThrow(/^scripts\/spec-exemptions\.json is not valid JSON: /);
+});
+
+test("the command runs and fails when Node starts it through a symlink", async () => {
+  await write({ "apps/cli/src/add.ts": logic, "scripts/spec-exemptions.json": "{}" });
+  const script = fileURLToPath(new URL("./checkSpecs.mjs", import.meta.url));
+  const link = join(root, "linked-check-specs.mjs");
+  await symlink(script, link);
+
+  const run = promisify(execFile)(process.execPath, [link, root]);
+
+  await expect(run).rejects.toMatchObject({
+    code: 1,
+    stderr: expect.stringContaining("apps/cli/src/add.ts has no spec. Add apps/cli/src/add.spec.ts."),
+  });
 });

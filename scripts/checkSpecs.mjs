@@ -1,6 +1,6 @@
-import { readdir, readFile } from "node:fs/promises";
-import { basename, dirname, join, posix, relative, sep } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { readdir, readFile, realpath } from "node:fs/promises";
+import { basename, dirname, extname, join, posix, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseSync } from "vite";
 
 // Check that each logic module has a sibling spec, as CODING_STANDARDS.md "Testing" requires.
@@ -59,14 +59,21 @@ export function formatFailures(failures) {
  * @returns {Promise<Record<string, string>>}
  */
 export async function readExemptions(root) {
-  const value = JSON.parse(await readFile(join(root, exemptionsFile), "utf8"));
+  const text = await readFile(join(root, exemptionsFile), "utf8");
+  /** @type {unknown} */
+  let value;
+  try {
+    value = JSON.parse(text);
+  } catch (error) {
+    throw new Error(`${exemptionsFile} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`);
+  }
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new Error(`${exemptionsFile} must be an object that maps each path to a reason.`);
   }
   for (const [file, reason] of Object.entries(value)) {
     if (typeof reason !== "string" || reason === "") throw new Error(`${exemptionsFile}: give ${file} a reason.`);
   }
-  return value;
+  return /** @type {Record<string, string>} */ (value);
 }
 
 /** @param {string} file */
@@ -158,8 +165,25 @@ function ignoreMissing(error) {
   throw error;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const root = dirname(dirname(fileURLToPath(import.meta.url)));
+/**
+ * Tells whether Node started this file. Node resolves symlinks in `import.meta.url`
+ * but not in `process.argv[1]`, and a drive letter can differ in case, so compare
+ * the real paths.
+ */
+async function isEntry() {
+  const script = process.argv[1];
+  if (!script) return false;
+  const self = await realpath(fileURLToPath(import.meta.url));
+  // Node also starts a file named without its extension.
+  for (const file of [script, `${script}${extname(self)}`]) {
+    if ((await realpath(file).catch(() => undefined)) === self) return true;
+  }
+  return false;
+}
+
+// Checks the repository that holds this script, or the folder given as the first argument.
+if (await isEntry()) {
+  const root = process.argv[2] ? resolve(process.argv[2]) : dirname(dirname(fileURLToPath(import.meta.url)));
   const failures = await checkSpecs(root, await readExemptions(root));
   if (failures.length > 0) {
     console.error(formatFailures(failures));
