@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { withoutLocalGitEnv } from "./gitEnv.mjs";
 
 // Decides what `.githooks/pre-push` does, and does it. git starts the hook in the
 // top folder of the work tree, with the remote name as the first argument and one
@@ -57,15 +58,17 @@ export function readPackageFiles(cwd, sha) {
 
 /**
  * Tells whether a repository path is shipped in the package or read by a test.
- * These are the root `README.md`, anything under `skills/` or `tests/`, and any
- * path that an entry of `packageFiles` (the `package.json` `files` field) includes.
- * An entry with glob characters, or a missing `files` field, counts as including
- * every path.
+ * These are a root file that the package manager always packs (README, LICENSE,
+ * LICENCE or COPYING, with or without an extension, in any case), anything under
+ * `skills/` or `tests/`, and any path that an entry of `packageFiles` (the
+ * `package.json` `files` field) includes. An entry with glob characters, or a
+ * missing `files` field, counts as including every path.
  * @param {string} file
  * @param {readonly string[] | null} packageFiles
  */
 export function isShippedOrTested(file, packageFiles) {
-  if (file === "README.md" || file.startsWith("skills/") || file.startsWith("tests/")) return true;
+  if (/^(readme|licen[cs]e|copying)(\.|$)/i.test(file)) return true;
+  if (file.startsWith("skills/") || file.startsWith("tests/")) return true;
   if (packageFiles === null) return true;
   return packageFiles.some((entry) => {
     if (/[*?[\]{}!]/.test(entry)) return true;
@@ -137,7 +140,9 @@ export function planPush({ cwd, remote, refs, head }) {
     }
 
     // verify tests the checked-out files, so it cannot test another commit.
-    if (ref.localSha !== head) return { action: "not-checked-out", ref: ref.localRef };
+    // An annotated tag sends its tag object, so compare the commit that it names.
+    const commit = git(cwd, ["rev-parse", "--verify", "-q", `${ref.localSha}^{commit}`]);
+    if (commit === null || commit !== head) return { action: "not-checked-out", ref: ref.localRef };
     verify = true;
   }
   if (verify) return { action: "verify" };
@@ -181,8 +186,11 @@ function runHook(cwd, remote, input) {
   }
   console.error("pre-push: running pnpm verify (CI's checks except pnpm test:large, on your Node.js version only)");
   // On Windows, pnpm is a `pnpm.cmd` file, which only a shell can start.
+  // git sets GIT_DIR for the hook in a linked worktree. The specs that verify runs
+  // use git in other repositories, so pnpm must start without it.
   const result = spawnSync("pnpm", ["verify"], {
     cwd,
+    env: withoutLocalGitEnv(),
     stdio: ["ignore", "inherit", "inherit"],
     shell: process.platform === "win32",
   });

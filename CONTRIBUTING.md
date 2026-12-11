@@ -137,15 +137,17 @@ The hook looks at each ref that the push sends. It runs `pnpm verify` when a pus
 - A delete of a remote branch or tag.
 - A remote ref that is not a branch, such as a tag (`refs/tags/*`) or notes (`refs/notes/*`). A tag pushed to a branch (`refs/heads/*` on the remote) still needs tests.
 - A branch with no changed files.
-- A branch in which every changed file is Markdown and none is shipped or tested. Shipped or tested files are `README.md`, anything under `skills/` or `tests/`, and any path that the `files` field of the root `package.json` includes. The hook reads `files` from the pushed commit.
+- A branch in which every changed file is Markdown and none is shipped or tested. Shipped or tested files are anything under `skills/` or `tests/`, any path that the `files` field of the root `package.json` includes, and a root file that pnpm always packs: `README`, `LICENSE`, `LICENCE` or `COPYING`, with or without an extension, in any case. The hook reads `files` from the pushed commit.
 
 The hook finds the changed files from the remote commit to the pushed commit. For a new branch, it uses the merge base with `<remote>/main`. If it cannot find the changed files, for example when the remote commit is not in your clone, the branch needs tests.
 
 The hook stops a push in these cases only:
 
-- A pushed branch needs tests and is not `HEAD`. `pnpm verify` tests the checked-out files, so it cannot test that branch. The hook does not run `pnpm verify`.
-- `pnpm verify` fails.
-- pnpm cannot start.
+- A pushed branch needs tests and is not `HEAD`. `pnpm verify` tests the checked-out files, so it cannot test that branch. The hook does not run `pnpm verify`. An annotated tag that names the `HEAD` commit counts as `HEAD`.
+- `pnpm verify` fails, or a signal stops it.
+- Node.js or pnpm cannot start.
+
+The hook also works in a linked worktree. It starts `pnpm verify` without the git variables that tie git to one repository, such as `GIT_DIR`.
 
 The hook warns when the working tree has uncommitted changes or untracked files. In an emergency, skip the hook with `git push --no-verify`.
 
