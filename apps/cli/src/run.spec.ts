@@ -38,6 +38,15 @@ test("returns the exit code of the command that ran", async ({ designDir }) => {
   expect(await run(["validate", path.join(designDir, "missing")])).toBe(2);
 });
 
+test("returns the exit code of serve, build, and export when they return one without throwing", async ({ designDir }) => {
+  const output = captureOutput();
+  const missingDir = path.join(designDir, "missing");
+  expect(await run([missingDir])).toBe(1);
+  expect(await run(["build", missingDir])).toBe(1);
+  expect(await run(["export", "Home", "--design-folder", designDir, "-o", path.join(designDir, "..", "out.txt")])).toBe(1);
+  expect(output.stderr()).toContain("access-design: Give an output path ending in .html.");
+});
+
 test.each([
   { argv: ["--help"], exitCode: 0 },
   { argv: ["--port", "http"], exitCode: 1 },
