@@ -1,3 +1,4 @@
+import { decodeDesignPath } from "@access-design/shared/designPaths";
 import { entryDocumentName } from "@access-design/shared/entryDocument";
 
 // A base for resolving portable files even when the page URL is about:srcdoc.
@@ -25,11 +26,14 @@ export function designResourceUrl(path: string, base = designFolderUrl()): URL {
   return new URL(encoded, base);
 }
 
+/**
+ * The design-folder path that a URL names, or `undefined` for a URL outside
+ * the design folder or one that names no design file. An encoded separator
+ * such as `%2F` names no design file, as the local server answers 404 for it,
+ * so a screen does not track it as a dependency.
+ */
 export function designPathOf(url: URL, base = designFolderUrl()): string | undefined {
   if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname)) return undefined;
-  try {
-    return decodeURIComponent(url.pathname.slice(base.pathname.length));
-  } catch {
-    return undefined;
-  }
+  const decoded = decodeDesignPath(url.pathname.slice(base.pathname.length));
+  return decoded.kind === "path" ? decoded.path : undefined;
 }
