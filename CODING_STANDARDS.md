@@ -32,7 +32,7 @@ Do not move a large component body into a hook and stop there. Extract its decis
 
 ## Testing
 
-Use Vitest for colocated logic module tests. Use Playwright for complete browser workflows and package acceptance tests. Specs of DOM-bound modules run in Vitest browser mode with headless Chromium; in Studio, these are the specs in `src/rendering/`, `src/components/ScreenFrame/watchScreenFrame.spec.ts`, `src/components/ScreenFrame/loadScreen.spec.ts`, `src/components/Canvas/worldTransform.spec.ts`, `src/components/Canvas/worldAnimationPause.spec.ts`, and `src/components/Canvas/canvasInteraction.spec.ts`, as `apps/studio/vitest.config.ts` lists them. Other Vitest specs run in Node. Each app or package declares its own test tools, compiler, and required type packages in `devDependencies`. The root scripts orchestrate package tests.
+Use Vitest for colocated logic module tests. Use Playwright for complete browser workflows and package acceptance tests. In Studio, specs of DOM-bound modules run in Vitest browser mode with headless Chromium. The `browserSpecs` list in `apps/studio/vitest.config.ts` selects them. Its entries are paths or globs, such as `src/rendering/**/*.spec.ts`. If no entry matches a new DOM-bound spec, add the spec to that list. Other Vitest specs run in Node. Each app or package declares its own test tools, compiler, and required type packages in `devDependencies`. The root scripts orchestrate package tests.
 
 Treat tests as part of implementation. New, changed, extracted, or moved logic must have direct tests for its observable behavior. A function can need tests even when it is pure, deterministic, short, or already exercised by an application test.
 

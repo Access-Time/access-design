@@ -53,7 +53,7 @@ Use Node.js 22 or later and the exact pnpm version in `package.json` under `pack
    pnpm install --frozen-lockfile
    ```
 
-5. Install Chromium for the browser tests and the Studio rendering unit tests:
+5. Install Chromium for the browser tests and the Studio browser-mode specs:
 
    ```sh
    pnpm exec playwright install chromium
@@ -116,7 +116,7 @@ Run commands from the repository root.
 | Command | Purpose |
 | --- | --- |
 | `pnpm typecheck` | Check types in workspace source and tests. |
-| `pnpm test:unit` | Run workspace Vitest tests without building Studio. Studio rendering specs run in headless Chromium. |
+| `pnpm test:unit` | Run workspace Vitest tests without building Studio. Studio browser-mode specs run in headless Chromium. |
 | `pnpm test` | Build the package, then run workspace tests and Playwright application tests. |
 | `pnpm test:package` | Pack and install the package in a temporary npm project, then test that installation. This can need registry access. |
 | `pnpm test:large` | Build the package, then run the large-folder test alone on one worker. It opens 240 screens, follows edits, pans, and zooms, and records timings in the log. The timings are evidence, not pass limits. |
