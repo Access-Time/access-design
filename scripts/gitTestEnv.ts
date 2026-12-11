@@ -32,3 +32,23 @@ export async function git(cwd: string, args: string[], env: NodeJS.ProcessEnv = 
   const { stdout } = await promisify(execFile)("git", args, { cwd, env });
   return stdout.trim();
 }
+
+/**
+ * Replaces the GIT_* values of this process with those of gitTestEnv, for specs
+ * that call git in-process. The pre-push hook in a linked worktree sets GIT_DIR,
+ * which would point those calls at another repository. Returns a function that
+ * restores the values.
+ */
+export function useGitTestEnvInProcess(): () => void {
+  const saved = Object.entries(process.env).filter(([key]) => key.startsWith("GIT_"));
+  const replace = (entries: [string, string | undefined][]) => {
+    for (const key of Object.keys(process.env)) {
+      if (key.startsWith("GIT_")) delete process.env[key];
+    }
+    for (const [key, value] of entries) {
+      if (key.startsWith("GIT_")) process.env[key] = value;
+    }
+  };
+  replace(Object.entries(gitTestEnv()));
+  return () => replace(saved);
+}

@@ -7,8 +7,12 @@
 import { execFileSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
+import { withoutLocalGitEnv } from "./gitEnv.mjs";
 
 const HOOKS_PATH = ".githooks";
+// A GIT_DIR from a parent git process, such as another repository's hook, would
+// point these git calls at that repository. Find the repository from the folder.
+const gitEnv = withoutLocalGitEnv();
 
 /**
  * Returns the trimmed output, or null when git is missing or the command fails.
@@ -17,7 +21,7 @@ const HOOKS_PATH = ".githooks";
  */
 function git(args) {
   try {
-    return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return execFileSync("git", args, { env: gitEnv, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   } catch {
     return null;
   }

@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,8 +21,8 @@ afterEach(async () => {
 });
 
 // The package manager sets npm_command to the command that runs `prepare`.
-async function install(cwd: string, npmCommand = "install") {
-  const env = gitTestEnv({ npm_command: npmCommand });
+async function install(cwd: string, npmCommand = "install", extra: Record<string, string> = {}) {
+  const env = gitTestEnv({ npm_command: npmCommand, ...extra });
   const { stdout } = await promisify(execFile)(process.execPath, [script], { cwd, env });
   return stdout;
 }
@@ -54,6 +54,28 @@ posixTest.each([
   const output = await install(dir);
 
   expect(await hooksPath(dir)).toBe(value());
+  expect(output).toBe("");
+});
+
+posixTest("a hooks path that is a symlink to .githooks stays, and nothing prints", async () => {
+  await git(dir, ["init", "-q"]);
+  await mkdir(join(dir, ".githooks"));
+  await symlink(".githooks", join(dir, "hooks-link"));
+  await git(dir, ["config", "core.hooksPath", "hooks-link"]);
+
+  const output = await install(dir);
+
+  expect(await hooksPath(dir)).toBe("hooks-link");
+  expect(output).toBe("");
+});
+
+posixTest("a hooks path of ~/ that expands to .githooks stays, and nothing prints", async () => {
+  await git(dir, ["init", "-q"]);
+  await git(dir, ["config", "core.hooksPath", "~/.githooks"]);
+
+  const output = await install(dir, "install", { HOME: dir });
+
+  expect(await hooksPath(dir)).toBe("~/.githooks");
   expect(output).toBe("");
 });
 
@@ -91,4 +113,21 @@ posixTest("in a folder below the top of another repository, the hooks path is no
 
   expect(await hooksPath(dir)).toBeNull();
   expect(output).toBe("");
+});
+
+posixTest("a GIT_DIR from a parent git process does not set the hooks path in that repository", async () => {
+  const other = join(dir, "other");
+  const project = join(dir, "project");
+  const loose = join(dir, "loose");
+  await git(dir, ["init", "-q", "other"]);
+  await git(dir, ["init", "-q", "project"]);
+  await mkdir(loose);
+  const parent = { GIT_DIR: join(other, ".git"), GIT_INDEX_FILE: join(other, ".git", "index") };
+
+  expect(await install(loose, "install", parent)).toBe("");
+  expect(await hooksPath(other)).toBeNull();
+
+  await install(project, "install", parent);
+  expect(await hooksPath(project)).toBe(".githooks");
+  expect(await hooksPath(other)).toBeNull();
 });
