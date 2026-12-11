@@ -1,6 +1,7 @@
 /**
  * The one rule for which design-folder file a reference names. Screen links,
- * `validate`, the local server, and Studio all use it, so they always agree.
+ * `validate`, `export`, the local server, and Studio all use it, so they agree
+ * on which references are local and which file a local reference names.
  */
 
 // The WHATWG URL parser exists in Node and in browsers. Shared code has no DOM
@@ -11,8 +12,9 @@ declare const URL: new (url: string, base: string) => { readonly pathname: strin
  * Why a reference cannot name a design-folder file, although it is inside the folder.
  *
  * - `percent-encoding`: a `%` is not followed by valid UTF-8 percent-encoding, as in `%ZZ` or `caf%E9`.
- * - `encoded-separator`: a segment decodes to a name with `/` or `\`, as in `mobile%2Fstart.html`.
- *   An encoded separator stays part of one name, as in a browser, and no design file has such a name.
+ * - `encoded-separator`: a segment decodes to a name with `/`, as in `mobile%2Fstart.html`.
+ *   An encoded `/` stays part of one name, as in a browser, and no file name can hold `/`.
+ *   An encoded `\` (`%5C`) is different: it names a `\` character, which a file name can hold on POSIX.
  */
 export type InvalidDesignPathReason = "percent-encoding" | "encoded-separator";
 
@@ -37,6 +39,29 @@ export type DesignPathResolution =
   | DecodedDesignPath
   | { kind: "empty" | "fragment" | "external" | "absolute-path" | "outside" };
 
+/**
+ * What kind of reference a value is, before it is resolved.
+ *
+ * - `relative`: a path relative to the file that holds it, such as `../shared/theme.css`.
+ * - The other kinds are as in {@link DesignPathResolution}.
+ */
+export type ReferenceKind = "empty" | "fragment" | "external" | "absolute-path" | "relative";
+
+/**
+ * Classifies a reference the way the URL parser reads it. Like the URL parser,
+ * it ignores surrounding whitespace and control characters, and tabs and newlines inside the value.
+ *
+ * @returns The kind and the value that the URL parser reads.
+ */
+export function classifyReference(reference: string): { kind: ReferenceKind; value: string } {
+  const value = reference.replace(/^[\u0000- ]+|[\u0000- ]+$/g, "").replace(/[\t\n\r]/g, "");
+  if (value === "") return { kind: "empty", value };
+  if (value.startsWith("#")) return { kind: "fragment", value };
+  if (/^[a-z][a-z0-9+.-]*:/i.test(value) || /^[/\\]{2}/.test(value)) return { kind: "external", value };
+  if (/^[/\\]/.test(value)) return { kind: "absolute-path", value };
+  return { kind: "relative", value };
+}
+
 const placeholderOrigin = "http://access-design.invalid";
 /**
  * Two placeholder folders: a reference that climbs out of one folder and
@@ -56,11 +81,8 @@ const placeholderFolders = ["/a/", "/b/"] as const;
  * @param reference The raw reference, such as an attribute value.
  */
 export function resolveDesignPath(fromPath: string, reference: string): DesignPathResolution {
-  const value = reference.replace(/^[\u0000- ]+|[\u0000- ]+$/g, "").replace(/[\t\n\r]/g, "");
-  if (value === "") return { kind: "empty" };
-  if (value.startsWith("#")) return { kind: "fragment" };
-  if (/^[a-z][a-z0-9+.-]*:/i.test(value) || /^[/\\]{2}/.test(value)) return { kind: "external" };
-  if (/^[/\\]/.test(value)) return { kind: "absolute-path" };
+  const { kind, value } = classifyReference(reference);
+  if (kind !== "relative") return { kind };
 
   const encodedFrom = fromPath.split("/").map(encodeURIComponent).join("/");
   const [first, second] = placeholderFolders.map((folder) => {
@@ -74,7 +96,8 @@ export function resolveDesignPath(fromPath: string, reference: string): DesignPa
 /**
  * Decodes the part of a parsed URL path below the design folder, such as
  * `screens/caf%C3%A9.html`, into a design-folder path. It decodes each name
- * separately, so `%2F` and `%5C` never split a name into folders.
+ * separately, so `%2F` and `%5C` never split a name into folders. A decoded
+ * `/` makes the path invalid. A decoded `\` stays a character of the name.
  *
  * @param encodedPath A URL path below the design folder, without a leading `/`, with dot segments already resolved.
  */
@@ -87,7 +110,7 @@ export function decodeDesignPath(encodedPath: string): DecodedDesignPath {
     } catch {
       return { kind: "invalid", reason: "percent-encoding" };
     }
-    if (/[\\/]/.test(name)) return { kind: "invalid", reason: "encoded-separator" };
+    if (name.includes("/")) return { kind: "invalid", reason: "encoded-separator" };
     names.push(name);
   }
   return { kind: "path", path: names.join("/") };

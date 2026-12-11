@@ -1,3 +1,5 @@
+import { classifyReference } from "./designPaths.js";
+
 /**
  * The resource rules that Studio applies when it renders a screen and that
  * `validate` applies when it checks one. Both read the same screen elements,
@@ -64,12 +66,11 @@ export function isStylesheetLink({ rel, href, disabled }: LinkAttributes): boole
  * A local reference has no scheme and no host, so it names a path on the
  * server of the file that contains it. For a design file, that server is
  * Studio. Empty references and fragments (`#id`) name the document itself.
- * Like the URL parser, this ignores tabs and newlines inside the value.
+ * It reads the value as {@link classifyReference} does.
  */
 export function isLocalReference(value: string): boolean {
-  const reference = trimAsciiWhitespace(value).replace(/[\t\n\r]/g, "");
-  if (reference === "" || reference.startsWith("#")) return false;
-  return !/^[a-z][a-z0-9+.-]*:/i.test(reference) && !/^[/\\]{2}/.test(reference);
+  const { kind } = classifyReference(value);
+  return kind === "relative" || kind === "absolute-path";
 }
 
 function trimAsciiWhitespace(value: string): string {

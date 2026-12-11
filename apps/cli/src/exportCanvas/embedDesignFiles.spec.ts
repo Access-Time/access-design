@@ -49,6 +49,7 @@ test("embeds selected HTML, recursive stylesheets, and their assets once", async
 test.for([
   ["missing.png", "does not exist"],
   ["https://example.com/mark.png", "is external"],
+  ["\u0001https://example.com/mark.png", "is external"],
   ["../../outside.png", "resolves outside the design folder"],
   ["../images/outside.png", "a link to a file outside the design folder"],
 ])("reports an asset that cannot be embedded (%s)", async ([reference, message], { root, design }) => {
