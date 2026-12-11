@@ -1,5 +1,5 @@
 {
-  "apps/studio/src/rendering/screenAttribute.ts": "static data with no external contract",
+  "apps/cli/src/main.ts": "trivial entry that calls run.ts; tests/package/installedPackage.spec.ts starts it through the installed bin",
   "apps/studio/src/test/async.ts": "test support module used only by specs",
   "apps/studio/src/test/designFiles.ts": "test support module used only by specs",
   "apps/studio/src/test/entryDocument.ts": "test support module used only by specs",

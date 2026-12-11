@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, test as base, vi } from "vitest";
-import { run } from "./main.js";
+import { run } from "./run.js";
 
 const test = base.extend<{ designDir: string }>({
   designDir: async ({}, use) => {
