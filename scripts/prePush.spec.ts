@@ -6,10 +6,11 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { git, gitTestEnv } from "./gitTestEnv.js";
-import { isDocsOnly, isShippedOrTested, parsePushedRefs, readPackageFiles } from "./prePush.mjs";
+import { isDocsOnly, isShippedOrTested, parsePushedRefs, planPush, readPackageFiles } from "./prePush.mjs";
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const packageFiles = ["dist", "media", "skills"];
+const zero = "0".repeat(40);
 
 describe("which files a docs-only push may change", () => {
   test.each([
@@ -17,12 +18,20 @@ describe("which files a docs-only push may change", () => {
     ["docs/guide.md", false],
     ["README.md", true],
     ["skills/access-design/SKILL.md", true],
+    ["tests/fixtures/visual-reference/README.md", true],
+    ["tests/notes.md", true],
+    ["testsuite/notes.md", false],
     ["media/notes.md", true],
     ["dist/cli/notes.md", true],
     ["distant/notes.md", false],
     ["apps/cli/README.md", false],
   ])("%s is shipped or tested: %s", (file, expected) => {
     expect(isShippedOrTested(file, packageFiles)).toBe(expected);
+  });
+
+  test("skills/ and tests/ count without a files entry for them", () => {
+    expect(isShippedOrTested("skills/x.md", ["dist"])).toBe(true);
+    expect(isShippedOrTested("tests/x.md", ["dist"])).toBe(true);
   });
 
   test("a files entry with ./ or a trailing slash still includes its folder", () => {
@@ -47,236 +56,381 @@ test("parsePushedRefs reads one ref per line and ignores blank lines", () => {
   ]);
 });
 
-test("readPackageFiles reads the files field, and returns null without one", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "pre-push-package-"));
-  try {
-    expect(readPackageFiles(dir)).toBeNull();
-    await writeFile(join(dir, "package.json"), JSON.stringify({ files: ["dist", "docs"] }));
-    expect(readPackageFiles(dir)).toEqual(["dist", "docs"]);
-    await writeFile(join(dir, "package.json"), JSON.stringify({ name: "x" }));
-    expect(readPackageFiles(dir)).toBeNull();
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
+// These specs run git and a POSIX sh hook in temporary repositories. gitTestEnv
+// also hides the global git config with /dev/null.
+describe.skipIf(process.platform === "win32")("in a git repository", () => {
+  test("readPackageFiles reads the files field of a commit, and returns null without one", async () => {
+    const dir = await realpath(await mkdtemp(join(tmpdir(), "pre-push-package-")));
+    try {
+      await git(dir, ["init", "-q"]);
+      await writeFile(join(dir, "a.txt"), "a\n");
+      await git(dir, ["add", "-A"]);
+      await git(dir, ["commit", "-q", "-m", "no package.json"]);
+      expect(readPackageFiles(dir, "HEAD")).toBeNull();
 
-// The hook tests push from a real clone to a bare remote. A stub `pnpm` on PATH
-// records each call and exits with PNPM_EXIT, so `pnpm verify` is fast.
+      await writeFile(join(dir, "package.json"), JSON.stringify({ files: ["dist", "docs"] }));
+      await git(dir, ["add", "-A"]);
+      await git(dir, ["commit", "-q", "-m", "files"]);
+      const withFiles = await git(dir, ["rev-parse", "HEAD"]);
 
-let template = "";
-let root = "";
-let work = "";
-
-beforeAll(async () => {
-  template = await realpath(await mkdtemp(join(tmpdir(), "pre-push-template-")));
-  const seed = join(template, "work");
-  await git(template, ["init", "-q", "--bare", "-b", "main", "remote.git"]);
-  await git(template, ["init", "-q", "-b", "main", "work"]);
-  await cp(join(repoRoot, ".githooks", "pre-push"), join(seed, ".githooks", "pre-push"));
-  await cp(join(repoRoot, "scripts", "prePush.mjs"), join(seed, "scripts", "prePush.mjs"));
-  await writeFile(join(seed, "package.json"), `${JSON.stringify({ files: packageFiles })}\n`);
-  await writeFile(join(seed, "src.ts"), "export const a = 1;\n");
-  await writeFile(join(seed, "notes.md"), "# Notes\n");
-
-  const bin = join(template, "bin");
-  await mkdir(bin);
-  await writeFile(join(bin, "pnpm"), '#!/bin/sh\necho "$*" >> "$PNPM_LOG"\nexit "${PNPM_EXIT:-0}"\n');
-  await chmod(join(bin, "pnpm"), 0o755);
-
-  await git(seed, ["add", "-A"]);
-  await git(seed, ["commit", "-q", "-m", "seed"]);
-  // A relative URL keeps each copy of the template pushing to its own remote.
-  await git(seed, ["remote", "add", "origin", "../remote.git"]);
-  await git(seed, ["config", "core.hooksPath", ".githooks"]);
-  await git(seed, ["push", "-q", "--no-verify", "-u", "origin", "main"]);
-});
-
-afterAll(async () => {
-  await rm(template, { recursive: true, force: true });
-});
-
-beforeEach(async () => {
-  root = await realpath(await mkdtemp(join(tmpdir(), "pre-push-")));
-  await cp(template, root, { recursive: true });
-  work = join(root, "work");
-  return () => rm(root, { recursive: true, force: true });
-});
-
-async function commit(files: Record<string, string>) {
-  for (const [file, content] of Object.entries(files)) {
-    await mkdir(dirname(join(work, file)), { recursive: true });
-    await writeFile(join(work, file), content);
-  }
-  await git(work, ["add", "-A"]);
-  await git(work, ["commit", "-q", "-m", "change"]);
-}
-
-async function push(args: string[], pnpmExit = 0) {
-  const log = join(root, "pnpm.log");
-  await writeFile(log, "");
-  const env = gitTestEnv({
-    PATH: `${join(root, "bin")}${delimiter}${process.env.PATH ?? ""}`,
-    PNPM_LOG: log,
-    PNPM_EXIT: String(pnpmExit),
+      await writeFile(join(dir, "package.json"), JSON.stringify({ name: "x" }));
+      await git(dir, ["add", "-A"]);
+      await git(dir, ["commit", "-q", "-m", "no files"]);
+      expect(readPackageFiles(dir, "HEAD")).toBeNull();
+      expect(readPackageFiles(dir, withFiles)).toEqual(["dist", "docs"]);
+      expect(readPackageFiles(dir, "f".repeat(40))).toBeNull();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
-  let code = 0;
-  let stderr = "";
-  try {
-    ({ stderr } = await promisify(execFile)("git", ["push", ...args], { cwd: work, env }));
-  } catch (error) {
-    const failure = error as { code: number; stderr: string };
-    code = failure.code;
-    stderr = failure.stderr;
+
+  // The hook tests push from a real clone to a bare remote. A stub `pnpm` on PATH
+  // records each call and exits with PNPM_EXIT, so `pnpm verify` is fast.
+
+  let template = "";
+  let root = "";
+  let work = "";
+
+  beforeAll(async () => {
+    template = await realpath(await mkdtemp(join(tmpdir(), "pre-push-template-")));
+    const seed = join(template, "work");
+    await git(template, ["init", "-q", "--bare", "-b", "main", "remote.git"]);
+    await git(template, ["init", "-q", "-b", "main", "work"]);
+    await cp(join(repoRoot, ".githooks", "pre-push"), join(seed, ".githooks", "pre-push"));
+    await cp(join(repoRoot, "scripts", "prePush.mjs"), join(seed, "scripts", "prePush.mjs"));
+    await writeFile(join(seed, "package.json"), `${JSON.stringify({ files: packageFiles })}\n`);
+    await writeFile(join(seed, "src.ts"), "export const a = 1;\n");
+    await writeFile(join(seed, "notes.md"), "# Notes\n");
+
+    const bin = join(template, "bin");
+    await mkdir(bin);
+    await writeFile(join(bin, "pnpm"), '#!/bin/sh\necho "$*" >> "$PNPM_LOG"\nexit "${PNPM_EXIT:-0}"\n');
+    await chmod(join(bin, "pnpm"), 0o755);
+
+    await git(seed, ["add", "-A"]);
+    await git(seed, ["commit", "-q", "-m", "seed"]);
+    // A relative URL keeps each copy of the template pushing to its own remote.
+    await git(seed, ["remote", "add", "origin", "../remote.git"]);
+    await git(seed, ["config", "core.hooksPath", ".githooks"]);
+    await git(seed, ["push", "-q", "--no-verify", "-u", "origin", "main"]);
+  });
+
+  afterAll(async () => {
+    await rm(template, { recursive: true, force: true });
+  });
+
+  beforeEach(async () => {
+    root = await realpath(await mkdtemp(join(tmpdir(), "pre-push-")));
+    await cp(template, root, { recursive: true });
+    work = join(root, "work");
+    return () => rm(root, { recursive: true, force: true });
+  });
+
+  async function commit(files: Record<string, string>, cwd = work) {
+    for (const [file, content] of Object.entries(files)) {
+      await mkdir(dirname(join(cwd, file)), { recursive: true });
+      await writeFile(join(cwd, file), content);
+    }
+    await git(cwd, ["add", "-A"]);
+    await git(cwd, ["commit", "-q", "-m", "change"]);
   }
-  return { code, stderr, pnpm: await readFile(log, "utf8") };
-}
 
-async function remoteSha(ref: string) {
-  return git(join(root, "remote.git"), ["rev-parse", "--verify", "-q", ref]).catch(() => null);
-}
+  async function push(args: string[], pnpmExit = 0) {
+    const log = join(root, "pnpm.log");
+    await writeFile(log, "");
+    const env = gitTestEnv({
+      PATH: `${join(root, "bin")}${delimiter}${process.env.PATH ?? ""}`,
+      PNPM_LOG: log,
+      PNPM_EXIT: String(pnpmExit),
+    });
+    let code = 0;
+    let stderr = "";
+    try {
+      ({ stderr } = await promisify(execFile)("git", ["push", ...args], { cwd: work, env }));
+    } catch (error) {
+      const failure = error as { code: number; stderr: string };
+      code = failure.code;
+      stderr = failure.stderr;
+    }
+    return { code, stderr, pnpm: await readFile(log, "utf8") };
+  }
 
-const code = { "src.ts": "export const a = 2;\n" };
-const skipLine = "pre-push: only Markdown files that are not shipped or tested changed";
+  async function remoteSha(ref: string) {
+    return git(join(root, "remote.git"), ["rev-parse", "--verify", "-q", ref]).catch(() => null);
+  }
 
-test("a new branch with a code change runs verify against the merge base with main", async () => {
-  await git(work, ["switch", "-q", "-c", "feature"]);
-  await commit(code);
+  async function sha(rev: string) {
+    return git(work, ["rev-parse", rev]);
+  }
 
-  const result = await push(["origin", "feature"]);
+  const code = { "src.ts": "export const a = 2;\n" };
+  const docs = { "notes.md": "# Notes\n\nMore.\n" };
+  const skipLine = "pre-push: only Markdown files that are not shipped or tested changed";
 
-  expect(result).toMatchObject({ code: 0, pnpm: "verify\n" });
-  expect(result.stderr).not.toContain("warning");
-  expect(await remoteSha("feature")).toBe(await git(work, ["rev-parse", "HEAD"]));
-});
+  test("a new branch with a code change runs verify against the merge base with main", async () => {
+    await git(work, ["switch", "-q", "-c", "feature"]);
+    await commit(code);
 
-test("an existing branch with a code change runs verify", async () => {
-  await commit(code);
+    const result = await push(["origin", "feature"]);
 
-  expect(await push(["origin", "main"])).toMatchObject({ code: 0, pnpm: "verify\n" });
-});
+    expect(result).toMatchObject({ code: 0, pnpm: "verify\n" });
+    expect(result.stderr).not.toContain("warning");
+    expect(await remoteSha("feature")).toBe(await sha("HEAD"));
+  });
 
-test.each([
-  { name: "a new branch", branch: "docs" },
-  { name: "an existing branch", branch: "main" },
-])("$name with only unshipped Markdown changes skips verify", async ({ branch }) => {
-  if (branch !== "main") await git(work, ["switch", "-q", "-c", branch]);
-  await commit({ "notes.md": "# Notes\n\nMore.\n", "docs/guide.md": "# Guide\n" });
+  test("an existing branch with a code change runs verify", async () => {
+    await commit(code);
 
-  const result = await push(["origin", branch]);
+    expect(await push(["origin", "main"])).toMatchObject({ code: 0, pnpm: "verify\n" });
+  });
 
-  expect(result).toMatchObject({ code: 0, pnpm: "" });
-  expect(result.stderr).toContain(skipLine);
-});
+  test("a new branch at the base commit, with no changes, runs no checks", async () => {
+    await git(work, ["switch", "-q", "-c", "empty"]);
 
-test.each(["README.md", "skills/access-design/SKILL.md", "media/notes.md"])(
-  "a change to %s, which is shipped or tested, runs verify",
-  async (file) => {
+    const result = await push(["origin", "empty"]);
+
+    expect(result).toMatchObject({ code: 0, pnpm: "" });
+    expect(result.stderr).not.toContain(skipLine);
+    expect(await remoteSha("empty")).toBe(await sha("HEAD"));
+  });
+
+  test.each([
+    { name: "a new branch", branch: "docs" },
+    { name: "an existing branch", branch: "main" },
+  ])("$name with only unshipped Markdown changes skips verify", async ({ branch }) => {
+    if (branch !== "main") await git(work, ["switch", "-q", "-c", branch]);
+    await commit({ ...docs, "docs/guide.md": "# Guide\n" });
+
+    const result = await push(["origin", branch]);
+
+    expect(result).toMatchObject({ code: 0, pnpm: "" });
+    expect(result.stderr).toContain(skipLine);
+  });
+
+  test.each([
+    "README.md",
+    "skills/access-design/SKILL.md",
+    "media/notes.md",
+    "tests/fixtures/visual-reference/README.md",
+  ])("a change to %s, which is shipped or tested, runs verify", async (file) => {
     await commit({ [file]: "# Changed\n" });
 
     const result = await push(["origin", "main"]);
 
     expect(result).toMatchObject({ code: 0, pnpm: "verify\n" });
     expect(result.stderr).not.toContain(skipLine);
-  },
-);
+  });
 
-test("the hook reads the files field at push time", async () => {
-  await commit({ "package.json": `${JSON.stringify({ files: [...packageFiles, "docs"] })}\n` });
-  await push(["--no-verify", "origin", "main"]);
-  await commit({ "docs/guide.md": "# Guide\n" });
+  test("the hook reads the files field from the pushed commit, not from the working tree", async () => {
+    await commit({ "package.json": `${JSON.stringify({ files: [...packageFiles, "docs"] })}\n` });
+    await push(["--no-verify", "origin", "main"]);
+    await mkdir(join(work, "docs"));
+    await writeFile(join(work, "docs", "guide.md"), "# Guide\n");
+    await git(work, ["add", "docs/guide.md"]);
+    await git(work, ["commit", "-q", "-m", "guide"]);
+    // The working tree no longer ships docs/, but the pushed commit does.
+    await writeFile(join(work, "package.json"), `${JSON.stringify({ files: packageFiles })}\n`);
 
-  expect(await push(["origin", "main"])).toMatchObject({ code: 0, pnpm: "verify\n" });
-});
+    const result = await push(["origin", "main"]);
 
-test("a rename from code to Markdown runs verify", async () => {
-  await git(work, ["mv", "src.ts", "src.md"]);
-  await git(work, ["commit", "-q", "-m", "rename"]);
+    expect(result).toMatchObject({ code: 0, pnpm: "verify\n" });
+    expect(result.stderr).not.toContain(skipLine);
+  });
 
-  expect(await push(["origin", "main"])).toMatchObject({ code: 0, pnpm: "verify\n" });
-});
+  test("a rename from code to Markdown runs verify", async () => {
+    await git(work, ["mv", "src.ts", "src.md"]);
+    await git(work, ["commit", "-q", "-m", "rename"]);
 
-test("a delete runs no checks", async () => {
-  await git(work, ["switch", "-q", "-c", "feature"]);
-  await commit(code);
-  await push(["--no-verify", "origin", "feature"]);
+    expect(await push(["origin", "main"])).toMatchObject({ code: 0, pnpm: "verify\n" });
+  });
 
-  const result = await push(["origin", "--delete", "feature"]);
+  test.each([
+    { name: "the docs branch first", order: ["docs", "code"] },
+    { name: "the code branch first", order: ["code", "docs"] },
+  ])("one push of a docs branch and a code branch, with $name, runs verify", async ({ order }) => {
+    await git(work, ["switch", "-q", "-c", "docs"]);
+    await commit(docs);
+    await git(work, ["switch", "-q", "-c", "code", "main"]);
+    await commit(code);
 
-  expect(result).toMatchObject({ code: 0, pnpm: "" });
-  expect(await remoteSha("feature")).toBeNull();
-});
+    const result = await push(["origin", ...order]);
 
-test("a tag-only push runs no checks", async () => {
-  await commit(code);
-  await git(work, ["tag", "v1"]);
+    expect(result).toMatchObject({ code: 0, pnpm: "verify\n" });
+    expect(await remoteSha("docs")).toBe(await sha("docs"));
+    expect(await remoteSha("code")).toBe(await sha("code"));
+  });
 
-  expect(await push(["origin", "v1"])).toMatchObject({ code: 0, pnpm: "" });
-  expect(await remoteSha("refs/tags/v1")).not.toBeNull();
-});
+  test.each([
+    { name: "the docs branch first", order: ["docs", "code"] },
+    { name: "the code branch first", order: ["code", "docs"] },
+  ])("planPush plans verify for a docs branch and a code branch, with $name", async ({ order }) => {
+    await git(work, ["switch", "-q", "-c", "docs"]);
+    await commit(docs);
+    await git(work, ["switch", "-q", "-c", "code", "main"]);
+    await commit(code);
+    const refs = await Promise.all(
+      order.map(async (branch) => ({
+        localRef: `refs/heads/${branch}`,
+        localSha: await sha(branch),
+        remoteRef: `refs/heads/${branch}`,
+        remoteSha: zero,
+      })),
+    );
 
-test("a tag pushed to a branch runs verify", async () => {
-  await commit(code);
-  await git(work, ["tag", "v1"]);
+    expect(planPush({ cwd: work, remote: "origin", refs, head: await sha("HEAD") })).toEqual({ action: "verify" });
+  });
 
-  expect(await push(["origin", "v1:refs/heads/from-tag"])).toMatchObject({ code: 0, pnpm: "verify\n" });
-});
+  test("a force push over a remote commit that this clone does not have runs verify", async () => {
+    const other = join(root, "other");
+    await git(root, ["clone", "-q", "remote.git", "other"]);
+    await commit(code, other);
+    await git(other, ["push", "-q", "--no-verify", "origin", "main"]);
+    await commit(docs);
 
-test("a code branch that is not checked out stops the push without verify", async () => {
-  await git(work, ["switch", "-q", "-c", "other"]);
-  await commit(code);
-  await git(work, ["switch", "-q", "main"]);
+    const result = await push(["--force", "origin", "main"]);
 
-  const result = await push(["origin", "other"]);
+    expect(result).toMatchObject({ code: 0, pnpm: "verify\n" });
+    expect(result.stderr).not.toContain(skipLine);
+    expect(await remoteSha("main")).toBe(await sha("HEAD"));
+  });
 
-  expect(result).toMatchObject({ code: 1, pnpm: "" });
-  expect(result.stderr).toContain("pre-push: refs/heads/other is not checked out");
-  expect(result.stderr).toContain("In an emergency, push with `git push --no-verify`.");
-  expect(await remoteSha("other")).toBeNull();
-});
+  test("when the diff fails, a ref that is not HEAD still stops the push", async () => {
+    await git(work, ["switch", "-q", "-c", "docs"]);
+    await commit(docs);
+    const docsSha = await sha("HEAD");
+    await git(work, ["switch", "-q", "main"]);
+    // This clone does not have the remote commit, so the diff fails.
+    const refs = [{ localRef: "refs/heads/docs", localSha: docsSha, remoteRef: "refs/heads/docs", remoteSha: "f".repeat(40) }];
 
-test("a failing verify stops the push", async () => {
-  const before = await remoteSha("main");
-  await commit(code);
+    expect(planPush({ cwd: work, remote: "origin", refs, head: await sha("HEAD") })).toEqual({
+      action: "not-checked-out",
+      ref: "refs/heads/docs",
+    });
+  });
 
-  const result = await push(["origin", "main"], 1);
+  test("a delete runs no checks", async () => {
+    await git(work, ["switch", "-q", "-c", "feature"]);
+    await commit(code);
+    await push(["--no-verify", "origin", "feature"]);
 
-  expect(result).toMatchObject({ code: 1, pnpm: "verify\n" });
-  expect(result.stderr).toContain(
-    "pre-push: pnpm verify failed, so the push stopped. In an emergency, use `git push --no-verify`.",
-  );
-  expect(await remoteSha("main")).toBe(before);
-});
+    const result = await push(["origin", "--delete", "feature"]);
 
-test.each([
-  { name: "an uncommitted tracked change", file: "src.ts" },
-  { name: "an untracked file", file: "new.ts" },
-])("$name prints the dirty-tree warning, then verify runs", async ({ file }) => {
-  await commit(code);
-  await writeFile(join(work, file), "export const dirty = true;\n");
+    expect(result).toMatchObject({ code: 0, pnpm: "" });
+    expect(await remoteSha("feature")).toBeNull();
+  });
 
-  const result = await push(["origin", "main"]);
+  test("a tag-only push runs no checks", async () => {
+    await commit(code);
+    await git(work, ["tag", "v1"]);
 
-  expect(result).toMatchObject({ code: 0, pnpm: "verify\n" });
-  expect(result.stderr).toContain(
-    "pre-push: warning: the working tree has uncommitted changes or untracked files, and verify tests the working tree.",
-  );
-});
+    expect(await push(["origin", "v1"])).toMatchObject({ code: 0, pnpm: "" });
+    expect(await remoteSha("refs/tags/v1")).not.toBeNull();
+  });
 
-test("a new branch uses the remote name that git passes, not origin", async () => {
-  await git(work, ["remote", "rename", "origin", "upstream"]);
-  await git(work, ["switch", "-q", "-c", "docs"]);
-  await commit({ "notes.md": "# Notes\n\nMore.\n" });
+  test("a notes push, which is not a branch, runs no checks", async () => {
+    await git(work, ["notes", "add", "-m", "A note.", "HEAD"]);
 
-  const result = await push(["upstream", "docs"]);
+    const result = await push(["origin", "refs/notes/commits"]);
 
-  expect(result).toMatchObject({ code: 0, pnpm: "" });
-  expect(result.stderr).toContain(skipLine);
-});
+    expect(result).toMatchObject({ code: 0, pnpm: "" });
+    expect(await remoteSha("refs/notes/commits")).toBe(await sha("refs/notes/commits"));
+  });
 
-test("a new branch falls back to verify when it has no merge base to compare with", async () => {
-  await git(work, ["switch", "-q", "-c", "docs"]);
-  await commit({ "notes.md": "# Notes\n\nMore.\n" });
+  test("a tag pushed to a branch runs verify", async () => {
+    await commit(code);
+    await git(work, ["tag", "v1"]);
 
-  // A push to a URL has no remote-tracking main branch.
-  expect(await push(["../remote.git", "docs"])).toMatchObject({ code: 0, pnpm: "verify\n" });
+    expect(await push(["origin", "v1:refs/heads/from-tag"])).toMatchObject({ code: 0, pnpm: "verify\n" });
+  });
+
+  test("a code branch that is not checked out stops the push without verify", async () => {
+    await git(work, ["switch", "-q", "-c", "other"]);
+    await commit(code);
+    await git(work, ["switch", "-q", "main"]);
+
+    const result = await push(["origin", "other"]);
+
+    expect(result).toMatchObject({ code: 1, pnpm: "" });
+    expect(result.stderr).toContain("pre-push: refs/heads/other is not checked out");
+    expect(result.stderr).toContain("In an emergency, push with `git push --no-verify`.");
+    expect(await remoteSha("other")).toBeNull();
+  });
+
+  test("a branch that is not checked out, pushed to a URL with no merge base, stops the push", async () => {
+    await git(work, ["switch", "-q", "-c", "other"]);
+    await commit(code);
+    await git(work, ["switch", "-q", "main"]);
+
+    const result = await push(["../remote.git", "other"]);
+
+    expect(result).toMatchObject({ code: 1, pnpm: "" });
+    expect(result.stderr).toContain("pre-push: refs/heads/other is not checked out");
+    expect(await remoteSha("other")).toBeNull();
+  });
+
+  test("a failing verify stops the push", async () => {
+    const before = await remoteSha("main");
+    await commit(code);
+
+    const result = await push(["origin", "main"], 1);
+
+    expect(result).toMatchObject({ code: 1, pnpm: "verify\n" });
+    expect(result.stderr).toContain(
+      "pre-push: pnpm verify failed, so the push stopped. In an emergency, use `git push --no-verify`.",
+    );
+    expect(await remoteSha("main")).toBe(before);
+  });
+
+  test("when pnpm cannot start, the hook says so and stops the push", async () => {
+    const before = await remoteSha("main");
+    await commit(code);
+    const line = `refs/heads/main ${await sha("HEAD")} refs/heads/main ${before}\n`;
+    // PATH holds git, and no pnpm.
+    const env = gitTestEnv({ PATH: await git(work, ["--exec-path"]) });
+
+    const hook = promisify(execFile)(process.execPath, ["scripts/prePush.mjs", "origin"], { cwd: work, env });
+    hook.child.stdin?.end(line);
+    const failure = (await hook.then(
+      () => null,
+      (error: unknown) => error,
+    )) as { code: number; stderr: string } | null;
+
+    expect(failure?.code).toBe(1);
+    expect(failure?.stderr).toContain("pre-push: running pnpm verify");
+    expect(failure?.stderr).toMatch(/^pre-push: could not start pnpm: .*ENOENT/m);
+  });
+
+  test.each([
+    { name: "an uncommitted tracked change", file: "src.ts" },
+    { name: "an untracked file", file: "new.ts" },
+  ])("$name prints the dirty-tree warning, then verify runs", async ({ file }) => {
+    await commit(code);
+    await writeFile(join(work, file), "export const dirty = true;\n");
+
+    const result = await push(["origin", "main"]);
+
+    expect(result).toMatchObject({ code: 0, pnpm: "verify\n" });
+    expect(result.stderr).toContain(
+      "pre-push: warning: the working tree has uncommitted changes or untracked files, and verify tests the working tree.",
+    );
+  });
+
+  test("a new branch uses the remote name that git passes, not origin", async () => {
+    await git(work, ["remote", "rename", "origin", "upstream"]);
+    await git(work, ["switch", "-q", "-c", "docs"]);
+    await commit(docs);
+
+    const result = await push(["upstream", "docs"]);
+
+    expect(result).toMatchObject({ code: 0, pnpm: "" });
+    expect(result.stderr).toContain(skipLine);
+  });
+
+  test("a new branch falls back to verify when it has no merge base to compare with", async () => {
+    await git(work, ["switch", "-q", "-c", "docs"]);
+    await commit(docs);
+
+    // A push to a URL has no remote-tracking main branch.
+    expect(await push(["../remote.git", "docs"])).toMatchObject({ code: 0, pnpm: "verify\n" });
+  });
 });

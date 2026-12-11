@@ -1,6 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync, realpathSync } from "node:fs";
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // Decides what `.githooks/pre-push` does, and does it. git starts the hook in the
@@ -35,15 +34,19 @@ export function parsePushedRefs(input) {
 }
 
 /**
- * Reads the `files` field of the root `package.json`. It returns null when the file
- * or the field cannot be read, so that no Markdown file counts as safe to skip.
- * @param {string} root
+ * Reads the `files` field of the root `package.json` in the commit `sha`, which is
+ * the commit that the push sends. It returns null when the file or the field cannot
+ * be read, so that no Markdown file counts as safe to skip.
+ * @param {string} cwd
+ * @param {string} sha
  * @returns {string[] | null}
  */
-export function readPackageFiles(root) {
+export function readPackageFiles(cwd, sha) {
+  const text = git(cwd, ["show", `${sha}:package.json`]);
+  if (text === null) return null;
   try {
     /** @type {unknown} */
-    const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+    const pkg = JSON.parse(text);
     const files = pkg && typeof pkg === "object" && "files" in pkg ? pkg.files : undefined;
     if (!Array.isArray(files) || !files.every((entry) => typeof entry === "string")) return null;
     return files;
@@ -54,14 +57,15 @@ export function readPackageFiles(root) {
 
 /**
  * Tells whether a repository path is shipped in the package or read by a test.
- * These are the root `README.md`, anything under `skills/`, and any path that
- * an entry of `packageFiles` (the `package.json` `files` field) includes. An entry
- * with glob characters, or a missing `files` field, counts as including every path.
+ * These are the root `README.md`, anything under `skills/` or `tests/`, and any
+ * path that an entry of `packageFiles` (the `package.json` `files` field) includes.
+ * An entry with glob characters, or a missing `files` field, counts as including
+ * every path.
  * @param {string} file
  * @param {readonly string[] | null} packageFiles
  */
 export function isShippedOrTested(file, packageFiles) {
-  if (file === "README.md" || file.startsWith("skills/")) return true;
+  if (file === "README.md" || file.startsWith("skills/") || file.startsWith("tests/")) return true;
   if (packageFiles === null) return true;
   return packageFiles.some((entry) => {
     if (/[*?[\]{}!]/.test(entry)) return true;
@@ -112,20 +116,21 @@ function changedFiles(cwd, remote, ref) {
 
 /**
  * Decides what the hook does for the pushed refs of the repository at `cwd`.
- * @param {{ cwd: string, remote: string, refs: readonly PushedRef[], head: string | null, packageFiles: readonly string[] | null }} options
+ * @param {{ cwd: string, remote: string, refs: readonly PushedRef[], head: string | null }} options
  * @returns {PushPlan}
  */
-export function planPush({ cwd, remote, refs, head, packageFiles }) {
+export function planPush({ cwd, remote, refs, head }) {
   let verify = false;
   let docsOnly = false;
   for (const ref of refs) {
     if (isZero(ref.localSha)) continue; // A delete sends no commits.
-    if (ref.remoteRef.startsWith("refs/tags/")) continue; // A tag adds no code to test.
+    // Only a branch gets code to test. Tags, notes and other refs do not.
+    if (!ref.remoteRef.startsWith("refs/heads/")) continue;
 
     const files = changedFiles(cwd, remote, ref);
     if (files !== null) {
       if (files.length === 0) continue; // Nothing changed.
-      if (isDocsOnly(files, packageFiles)) {
+      if (isDocsOnly(files, readPackageFiles(cwd, ref.localSha))) {
         docsOnly = true;
         continue;
       }
@@ -151,7 +156,6 @@ function runHook(cwd, remote, input) {
     remote,
     refs: parsePushedRefs(input),
     head: git(cwd, ["rev-parse", "HEAD"]),
-    packageFiles: readPackageFiles(cwd),
   });
   switch (plan.action) {
     case "skip":
@@ -176,7 +180,16 @@ function runHook(cwd, remote, input) {
     );
   }
   console.error("pre-push: running pnpm verify (CI's checks except pnpm test:large, on your Node.js version only)");
-  const result = spawnSync("pnpm", ["verify"], { cwd, stdio: ["ignore", "inherit", "inherit"] });
+  // On Windows, pnpm is a `pnpm.cmd` file, which only a shell can start.
+  const result = spawnSync("pnpm", ["verify"], {
+    cwd,
+    stdio: ["ignore", "inherit", "inherit"],
+    shell: process.platform === "win32",
+  });
+  if (result.error) {
+    console.error(`pre-push: could not start pnpm: ${result.error.message}`);
+    return 1;
+  }
   if (result.status !== 0) {
     console.error("pre-push: pnpm verify failed, so the push stopped. In an emergency, use `git push --no-verify`.");
     return 1;

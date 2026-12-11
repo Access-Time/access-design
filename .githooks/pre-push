@@ -1,8 +1,8 @@
 #!/bin/sh
 # Runs `pnpm verify` before a push, when the push needs it. That is CI's checks
 # except `pnpm test:large`, on your Node.js version only. scripts/prePush.mjs
-# decides: it skips deletes, tags, and pushes that change only Markdown files
-# that are not shipped or tested.
+# decides: it skips deletes, refs that are not branches, and branches that
+# change nothing or only Markdown files that are not shipped or tested.
 # In an emergency, skip this hook with `git push --no-verify`.
 #
 # git starts this hook in the top folder of the work tree, so the relative path
