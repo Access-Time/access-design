@@ -285,6 +285,14 @@ test("decodes images off the main thread unless the design chooses how", async (
   expect(find(screen, "#sync").getAttribute("decoding")).toBe("sync");
 });
 
+test("carries the file problems that the design files report, and none otherwise", async () => {
+  const { prepared } = await mountScreen({ "screens/home.html": "<p>Home</p>" });
+  expect(prepared.fileProblems).toEqual([]);
+  const { files } = memoryDesignFiles({ "screens/home.html": '<img src="gone.png">' });
+  const reporting = { ...files, readScreen: (path: string) => ({ ...files.readScreen(path), problems: () => ["The export does not contain screens/gone.png."] }) };
+  expect((await prepareScreen("screens/home.html", reporting)).fileProblems).toEqual(["The export does not contain screens/gone.png."]);
+});
+
 test("adopts the screen styles with the font installer of the design files", async () => {
   const installFonts = vi.fn(() => () => {});
   const { files } = memoryDesignFiles({ "screens/home.html": "<style>p { color: rgb(9, 8, 7); }</style><p>Home</p>" }, { installFonts });

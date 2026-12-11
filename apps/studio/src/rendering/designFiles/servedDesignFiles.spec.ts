@@ -32,6 +32,7 @@ test("versions the URL of each design file that a screen uses, and records it, a
     "screens/home.html", "shared/theme.css", "shared/missing.css", "shared/fonts.css",
     "assets/paper.png", "assets/logo.png", "assets/logo-2x.png",
   ]));
+  expect(prepared.fileProblems).toEqual([]);
 
   const files = servedDesignFiles((path) => versions[path] ?? 0).readScreen("screens/home.html");
   expect(files.link(new URL(href("assets/logo.png")))).toBe(`${href("assets/logo.png")}?ad-v=7`);

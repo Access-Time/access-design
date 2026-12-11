@@ -61,6 +61,17 @@ function version(log: () => string[], name: string, size: PartialScreenSize = {}
 
 const settle = async () => { await Promise.resolve(); await Promise.resolve(); };
 
+test("shows the file problems of a screen after its metadata diagnostics", async () => {
+  const load = vi.fn<Load>().mockResolvedValue({ ...prepared(true), fileProblems: ["The export does not contain gone.png."] });
+  const frame = watch(load);
+  try {
+    await settle();
+    expect(frame.ready().messages).toEqual(["Invalid width", "The export does not contain gone.png."]);
+  } finally {
+    frame.stop();
+  }
+});
+
 test("frame size takes each axis from metadata, then authored CSS, then the fallback size", () => {
   expect(resolveFrameSize({ width: 390, height: 844 }, { width: 800, height: 600 })).toEqual({ width: 390, height: 844 });
   expect(resolveFrameSize({ width: 390 }, { width: 800, height: 600 })).toEqual({ width: 390, height: 600 });

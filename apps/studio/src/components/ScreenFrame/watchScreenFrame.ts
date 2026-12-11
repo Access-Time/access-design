@@ -192,7 +192,9 @@ function frameState(version: Version, mounted: Mounted | undefined, attachFor: (
     status: "ready",
     name: screen.name,
     size: resolveFrameSize(screen.size, cssSize),
-    messages: rejected ? [...rejected, retainedVersionMessage] : screen.diagnostics.map((diagnostic) => diagnostic.message),
+    messages: rejected
+      ? [...rejected, retainedVersionMessage]
+      : [...screen.diagnostics.map((diagnostic) => diagnostic.message), ...screen.fileProblems],
     attach: attachFor(screen),
   };
 }

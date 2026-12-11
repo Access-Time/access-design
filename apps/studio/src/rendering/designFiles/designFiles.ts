@@ -32,4 +32,6 @@ export interface ScreenFiles {
    * exist, so creating one of them later can load the screen again.
    */
   readonly dependencies: ReadonlySet<string>;
+  /** Problems with the files of the screen that its frame shows, such as a file an export does not contain. */
+  problems(): readonly string[];
 }
