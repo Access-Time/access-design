@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import type { ScreenRecord } from "@access-design/shared/snapshot";
 import { useDesignChanges } from "../../hooks/useDesignChanges";
-import type { ScreenLink } from "../../rendering";
+import { embeddedDesignFiles, servedDesignFiles, type ScreenLink } from "../../rendering";
 import { studioReducer } from "./studioState";
 import { shownScreens, canvasMessage, startStudio } from "./appModel";
 import { escapeClearsFocus } from "./escapeKey";
@@ -13,6 +13,7 @@ export function useApp() {
   const embedded = start.data.embeddedFiles !== undefined;
   const [panelOpen, setPanelOpen] = useState(true);
   const feed = useDesignChanges(start.data);
+  const [files] = useState(() => (feed.embeddedFiles ? embeddedDesignFiles(feed.embeddedFiles) : servedDesignFiles(feed.versionOf)));
 
   useEffect(() => feed.subscribe(() => dispatch({ type: "dataLoaded", data: feed.data(), readError: feed.readError() })), [feed]);
 
@@ -61,6 +62,7 @@ export function useApp() {
     panelOpen,
     screenListsKey: start.screenListsKey,
     feed,
+    files,
     screens,
     selectPage,
     showAllScreens: () => selectPage(null),

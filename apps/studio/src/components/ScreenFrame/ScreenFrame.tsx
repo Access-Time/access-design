@@ -1,5 +1,6 @@
 import { memo, useId, type ReactNode, type Ref } from "react";
 import type { DesignChangeFeed } from "../../lib/designChangeFeed";
+import type { DesignFiles } from "../../rendering";
 import { frameDiagnostics } from "./frameDiagnostics";
 import { useScreenFrame } from "./useScreenFrame";
 import type { FrameArrangementMetadataReport, FrameSize, FrameSizeReport } from "./watchScreenFrame";
@@ -7,6 +8,7 @@ import type { FrameArrangementMetadataReport, FrameSize, FrameSizeReport } from 
 export interface ScreenFrameProps {
   path: string;
   changes: DesignChangeFeed;
+  files: DesignFiles;
   focused?: boolean;
   /** Problems with the screen's place in its page's screen arrangement. */
   arrangementMessages?: readonly string[];
@@ -18,12 +20,13 @@ export interface ScreenFrameProps {
 export const ScreenFrame = memo(function ScreenFrame({
   path,
   changes,
+  files,
   focused = false,
   arrangementMessages,
   onFrameSize,
   onArrangementMetadata,
 }: ScreenFrameProps) {
-  const state = useScreenFrame(path, changes, onFrameSize, onArrangementMetadata);
+  const state = useScreenFrame(path, changes, files, onFrameSize, onArrangementMetadata);
 
   if (state.status === "loading") return <Frame name={path} focused={focused} busy />;
   if (state.status === "failed") {

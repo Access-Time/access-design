@@ -1,24 +1,25 @@
 import { afterEach, expect, test, vi } from "vitest";
 import type { ArrangementMetadataDiagnostic, PartialScreenSize } from "@access-design/shared/screenMetadata";
 import type { PreparedScreen } from "../../rendering";
-import { embeddedDesignUrl } from "../../lib/designResourceUrl";
 import { changeFeed, deferred } from "../../test/async";
-import { serveDesignFiles, type DesignFile } from "../../test/designFiles";
+import type { DesignFile } from "../../test/designFiles";
+import { memoryDesignFiles } from "../../test/memoryDesignFiles";
 import { prepared } from "../../test/preparedScreen";
 import { resolveFrameSize, watchScreenFrame, type FrameState } from "./watchScreenFrame";
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   document.body.replaceChildren();
 });
 
-type Load = NonNullable<Parameters<typeof watchScreenFrame>[3]>;
+type Load = NonNullable<Parameters<typeof watchScreenFrame>[4]>;
+
+const noFiles = memoryDesignFiles({}).files;
 
 /** Watches `screens/a.html` and records each state, each mount and removal, and each reported size in one log. */
 function watch(load: Load, changes = changeFeed()) {
   const log: string[] = [];
   let state: FrameState | undefined;
-  const stop = watchScreenFrame("screens/a.html", changes.feed, {
+  const stop = watchScreenFrame("screens/a.html", changes.feed, noFiles, {
     onState(next) {
       state = next;
       log.push(next.status === "ready" ? `state ${next.name} ${next.size.width}x${next.size.height}` : `state ${next.status}`);
@@ -59,24 +60,6 @@ function version(log: () => string[], name: string, size: PartialScreenSize = {}
 }
 
 const settle = async () => { await Promise.resolve(); await Promise.resolve(); };
-
-test("loads an exported screen relative to the embedded base with its embedded files", async () => {
-  const changes = changeFeed();
-  const path = "screens/a.html";
-  const files = { text: { [path]: "<title>Exported</title>" }, assets: {} };
-  changes.feed.embeddedFiles = files;
-  const load = vi.fn<Load>().mockResolvedValue(prepared());
-  const frame = watch(load, changes);
-  try {
-    await settle();
-    expect(load).toHaveBeenCalledExactlyOnceWith(
-      new URL(path, embeddedDesignUrl), path, changes.feed.versionOf, expect.any(AbortSignal), files,
-    );
-    expect(frame.state().status).toBe("ready");
-  } finally {
-    frame.stop();
-  }
-});
 
 test("frame size takes each axis from metadata, then authored CSS, then the fallback size", () => {
   expect(resolveFrameSize({ width: 390, height: 844 }, { width: 800, height: 600 })).toEqual({ width: 390, height: 844 });
@@ -236,12 +219,12 @@ test("keeps old and rejected dependencies until a valid replacement removes obso
 });
 
 test("mounts a real screen and reports the size from its authored CSS", async () => {
-  serveDesignFiles({
+  const { files } = memoryDesignFiles({
     "screens/a.html": "<!doctype html><html><head><style>html { width: 390px; } body { height: 844px; }</style></head><body><p>Inside</p></body></html>",
   });
   const sizes: unknown[] = [];
   let state: FrameState | undefined;
-  const stop = watchScreenFrame("screens/a.html", changeFeed().feed, {
+  const stop = watchScreenFrame("screens/a.html", changeFeed().feed, files, {
     onState: (next) => { state = next; },
     onFrameSize: (_path, size) => sizes.push(size),
   });
@@ -262,10 +245,10 @@ test("mounts a real screen and reports the size from its authored CSS", async ()
 
 test("a fix to a stylesheet that failed to load reloads the screen and clears the rejection", async () => {
   const files: Record<string, DesignFile> = { "screens/a.html": "<!doctype html><p>One</p>" };
-  serveDesignFiles(files);
+  const memory = memoryDesignFiles(files);
   const changes = changeFeed();
   let state: FrameState | undefined;
-  const stop = watchScreenFrame("screens/a.html", changes.feed, { onState: (next) => { state = next; } });
+  const stop = watchScreenFrame("screens/a.html", changes.feed, memory.files, { onState: (next) => { state = next; } });
   await vi.waitFor(() => expect(state?.status).toBe("ready"));
 
   // The screen links a new stylesheet that cannot be read yet, for example during a save.
@@ -286,14 +269,13 @@ test("a fix to a stylesheet that failed to load reloads the screen and clears th
   stop();
 });
 
-test("loads with the screen URL, path, and versions, and stopping the frame aborts the load", async () => {
+test("loads with the screen path and the design files, and stopping the frame aborts the load", async () => {
   const pending = deferred<PreparedScreen>();
-  const load = vi.fn((_url: URL, _path: string, _versionOf: (path: string) => number, _signal: AbortSignal) => pending.promise);
+  const load = vi.fn<Load>(() => pending.promise);
   const frame = watch(load);
-  const [url, path, versionOf, signal] = load.mock.calls[0] ?? [];
-  expect(url?.pathname).toBe("/screens/a.html");
+  const [path, files, signal] = load.mock.calls[0] ?? [];
   expect(path).toBe("screens/a.html");
-  expect(versionOf).toBe(frame.changes.feed.versionOf);
+  expect(files).toBe(noFiles);
   expect(signal?.aborted).toBe(false);
   frame.stop();
   expect(signal?.aborted).toBe(true);
@@ -309,7 +291,7 @@ test("reports the arrangement metadata of the shown version when it changes, kee
     .mockResolvedValueOnce(arranged({ diagnostics: [invalidRow] }));
   const changes = changeFeed();
   const reports: unknown[] = [];
-  const stop = watchScreenFrame("screens/a.html", changes.feed, {
+  const stop = watchScreenFrame("screens/a.html", changes.feed, noFiles, {
     onState() {},
     onArrangementMetadata: (path, metadata) => reports.push([path, metadata]),
   }, load);

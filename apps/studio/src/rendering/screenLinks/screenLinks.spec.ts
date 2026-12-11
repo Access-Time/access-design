@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { DesignFolderData } from "@access-design/shared/snapshot";
-import { designResourceUrl } from "../../lib/designResourceUrl";
-import { serveDesignFiles, type DesignFile } from "../../test/designFiles";
+import type { DesignFile } from "../../test/designFiles";
+import { memoryDesignFiles } from "../../test/memoryDesignFiles";
 import { prepareScreen } from "../prepareScreen";
 import { createScreenLinkFlash, markScreenLinkAvailability, prepareScreenLink, screenLinkAt, screenLinkTarget } from ".";
 
@@ -22,11 +22,11 @@ const data: DesignFolderData = { pages: [{ path: "booking" }, { path: "library" 
 
 /** Prepares and mounts the screens at `paths` in one canvas world, as Studio shows them. */
 async function mountWorld(files: Record<string, DesignFile>, paths: string[]): Promise<HTMLElement> {
-  serveDesignFiles(files);
+  const memory = memoryDesignFiles(files);
   const world = document.createElement("div");
   document.body.append(world);
   for (const path of paths) {
-    const prepared = await prepareScreen(designResourceUrl(path), path);
+    const prepared = await prepareScreen(path, memory.files);
     const host = document.createElement("div");
     world.append(host);
     mountedScreens.push(prepared.mount(host));

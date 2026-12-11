@@ -12,6 +12,7 @@ export function App() {
     panelOpen,
     screenListsKey,
     feed,
+    files,
     screens,
     selectPage,
     showAllScreens,
@@ -39,6 +40,7 @@ export function App() {
       <Canvas
         screens={screens}
         changes={feed}
+        files={files}
         focusedScreen={focusedScreen}
         viewRequest={viewRequest}
         panelOpen={panelOpen && !embedded}
