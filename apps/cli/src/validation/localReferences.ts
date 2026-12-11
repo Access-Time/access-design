@@ -1,6 +1,6 @@
 import { readdir, realpath, stat } from "node:fs/promises";
 import path from "node:path";
-import { isLocalReference } from "@access-design/shared/resourceRules";
+import { resolveDesignPath } from "@access-design/shared/designPaths";
 import { isInsideFolder } from "../designFolder/isInsideFolder.js";
 import { isMissingPath } from "../designFolder/readDesignFolder.js";
 
@@ -19,9 +19,6 @@ export interface ReferenceProblem {
   message: string;
 }
 
-/** A placeholder URL of the design folder. Only URL path resolution matters; nothing is fetched. */
-const designFolderUrl = "http://access-design.invalid/design/";
-
 /**
  * Resolves local references the way Studio loads them: relative to the
  * file that contains them, inside the design folder.
@@ -38,29 +35,30 @@ export class LocalReferences {
    * fragments (`#id`), and URLs with a scheme (`https:`, `data:`) or host (`//cdn`).
    */
   async resolve(url: string, fromPath: string, label: string): Promise<ResolvedFile | ReferenceProblem | undefined> {
-    if (!isLocalReference(url)) return undefined;
-    const trimmed = url.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, "");
+    const target = resolveDesignPath(fromPath, url);
     const subject = `The ${label} reference ${JSON.stringify(url)}`;
-    if (/^[/\\]/.test(trimmed)) {
-      return outside(
-        `${subject} starts with "/", so it resolves against the server root, which is not the design folder when the folder is hosted below a path. Use a path relative to this file.`,
-      );
+    switch (target.kind) {
+      case "empty":
+      case "fragment":
+      case "external":
+        return undefined;
+      case "absolute-path":
+        return outside(
+          `${subject} starts with "/", so it resolves against the server root, which is not the design folder when the folder is hosted below a path. Use a path relative to this file.`,
+        );
+      case "outside":
+        return outside(
+          `${subject} resolves outside the design folder, which Studio cannot serve. Move the file into the design folder and use a relative path.`,
+        );
+      case "invalid":
+        return missing(
+          target.reason === "percent-encoding"
+            ? `${subject} is not a valid percent-encoded path.`
+            : `${subject} has an encoded "/" or "\\" (%2F or %5C) inside a name. It does not separate folders, so the reference names no file. Use a plain "/" between folders.`,
+        );
+      case "path":
+        return this.findFile(target.path, subject);
     }
-
-    const folder = new URL(designFolderUrl);
-    const { pathname } = new URL(trimmed, new URL(fromPath.split("/").map(encodeURIComponent).join("/"), folder));
-    if (!pathname.startsWith(folder.pathname)) {
-      return outside(
-        `${subject} resolves outside the design folder, which Studio cannot serve. Move the file into the design folder and use a relative path.`,
-      );
-    }
-    let relativePath: string;
-    try {
-      relativePath = decodeURIComponent(pathname.slice(folder.pathname.length));
-    } catch {
-      return missing(`${subject} is not a valid percent-encoded path.`);
-    }
-    return this.findFile(relativePath, subject);
   }
 
   /** Walks the path one segment at a time, so letter case is checked on every file system. */

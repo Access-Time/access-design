@@ -144,6 +144,19 @@ test("serves design files at the root, preserves bytes, and rejects escaping lin
   }
 });
 
+test("keeps an encoded separator inside one name, so it never reaches a file in a subfolder", async ({ onTestFinished }) => {
+  const { designDir } = await folder(onTestFinished, "access-design-separators-");
+  await mkdir(path.join(designDir, "screens"));
+  await writeFile(path.join(designDir, "screens/home.html"), "<p>Home</p>");
+  const server = await startServer({ designDir, template, port: 0 });
+  onTestFinished(() => server.close());
+
+  expect((await fetch(`${server.url}screens/home.html`)).status).toBe(200);
+  for (const file of ["screens%2Fhome.html", "screens%2fhome.html", "screens%5Chome.html", "screens%5chome.html"]) {
+    expect((await fetch(`${server.url}${file}`)).status, file).toBe(404);
+  }
+});
+
 test("lets the browser keep a design file and checks with the server before it uses the kept copy", async ({ onTestFinished }) => {
   const { designDir } = await folder(onTestFinished, "access-design-etag-");
   const file = path.join(designDir, "font.woff2");
