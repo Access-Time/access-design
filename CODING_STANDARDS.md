@@ -82,6 +82,8 @@ For example, asserting that `screensFolder` equals `"screens"` adds little by it
 4. Run the relevant tests and type checks. Passing end-to-end tests alone does not establish module coverage.
 5. Report the tests added or updated and the checks run. If existing coverage is sufficient, explain which tests cover the behavior.
 
+`pnpm check:specs` fails when a logic module has no sibling `.spec.ts` or `.spec.tsx`. It checks `.ts` files in `apps/*/src`, `apps/*/build`, and `packages/*/src`. It skips `.tsx` files, React hooks (files named `use` followed by an upper-case letter, such as `usePanel.ts`), `.d.ts` files, specs (`name.spec.ts` and `name.spec.tsx`), and modules that only declare types or re-export. It fails when a source root matches no folder or when it finds no source file. To exempt a file, add its path and a short reason to `scripts/spec-exemptions.json`. The reason must be a case from "What does not need a standalone test", "test support module used only by specs" for a helper that only specs import, or "trivial entry" for a process entry point that only calls a tested module, when a package or workflow test starts that entry. The reason names that test. The check only confirms that a spec exists. Reviewers still judge whether the tests are useful.
+
 A review must flag missing coverage for behavior as a required fix. A passing build or application suite does not waive this requirement.
 
 ## Folder structure

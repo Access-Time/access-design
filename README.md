@@ -283,11 +283,11 @@ pnpm skill:link         # links skills/access-design into .claude/skills/ and .a
 pnpm design             # builds, then serves this repo's own .design/ folder
 ```
 
-Run `pnpm --filter @access-design/shared test:watch` to watch shared tests. Replace the package name with `@access-design/cli` or `@access-design/studio` to watch that app. Vitest runs TypeScript tests directly; `pnpm typecheck` checks their types separately. Each workspace package declares its own test dependencies. Studio runs its `src/rendering/` specs, its screen frame specs (`watchScreenFrame.spec.ts` and `loadScreen.spec.ts`), and its canvas world spec (`worldTransform.spec.ts`) in headless Chromium through Vitest browser mode, so install Chromium with `pnpm exec playwright install chromium` first.
+Run `pnpm --filter @access-design/shared test:watch` to watch shared tests. Replace the package name with `@access-design/cli` or `@access-design/studio` to watch that app, or with `@access-design/scripts` to watch the repository script tests. Vitest runs TypeScript tests directly; `pnpm typecheck` checks their types separately. Each workspace package declares its own test dependencies. Studio runs its `src/rendering/` specs, its screen frame specs (`watchScreenFrame.spec.ts` and `loadScreen.spec.ts`), and its canvas world spec (`worldTransform.spec.ts`) in headless Chromium through Vitest browser mode, so install Chromium with `pnpm exec playwright install chromium` first.
 
 ### Repository structure
 
-The repository is a pnpm workspace with two private apps and a private shared package. The root package assembles and publishes one `@accesstime/access-design` npm package.
+The repository is a pnpm workspace with two private apps, a private shared package, and a private package for the repository scripts. The root package assembles and publishes one `@accesstime/access-design` npm package.
 
 ```text
 apps/
@@ -295,6 +295,7 @@ apps/
   studio/
 packages/
   shared/
+scripts/
 skills/
   access-design/
     SKILL.md
@@ -307,6 +308,7 @@ tests/
 | `apps/cli/` | Own the `access-design` command. Read `.design` folders, discover pages and screens, parse HTML metadata, and validate files. Run the local HTTP server and file watcher. Make the entry document from the Studio template and the design folder data, serve it and the design files, and send the live events. Write the static entry document and protect authored files at its path. Handle terminal output and process shutdown. |
 | `apps/studio/` | Own the React interface. Render screens and styles, load resources, and resolve dimensions that require browser layout. Handle page navigation, collapsed screen lists, diagnostics display, screen focus, pan, and zoom. Read the entry document once into a design source: the design folder data and its changes, access to the design files, and what the kind of document allows, such as URL history. Build `entry-document.html`, the template of the entry document, with the Studio script and styles inside. |
 | `packages/shared/` | Own types and rules that both apps need, such as screen records, change-event definitions, the screen metadata rules, and the resource rules that decide which attributes and links load design files. Both apps declare this package as a dependency. Keep it free of Node.js, DOM, and React dependencies. Add code here only when both apps need it. |
+| `scripts/` | Own the repository scripts: `assemble.mjs` copies the app builds into `dist/`, and `checkSpecs.mjs` runs `pnpm check:specs` with the exemptions in `spec-exemptions.json`. A private workspace package declares their test tools. These scripts are not published. |
 | `skills/access-design/` | Own the installable agent instructions and example design folder. Keep the skill at the repository root and include it in the published npm package. Support installation from GitHub and from the installed package. |
 | `tests/` | Check complete application workflows and installation of the published package. Keep unit tests and tests for one module beside the code they test in each app or package. |
 

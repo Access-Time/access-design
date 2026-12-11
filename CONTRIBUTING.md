@@ -116,17 +116,18 @@ Run commands from the repository root.
 | Command | Purpose |
 | --- | --- |
 | `pnpm typecheck` | Check types in workspace source and tests. |
+| `pnpm check:specs` | Check that each logic module has a sibling spec or an exemption. See [Testing](CODING_STANDARDS.md#testing). |
 | `pnpm test:unit` | Run workspace Vitest tests without building Studio. Studio rendering specs run in headless Chromium. |
 | `pnpm test` | Build the package, then run workspace tests and Playwright application tests. |
 | `pnpm test:package` | Pack and install the package in a temporary npm project, then test that installation. This can need registry access. |
 | `pnpm test:large` | Build the package, then run the large-folder test alone on one worker. It opens 240 screens, follows edits, pans, and zooms, and records timings in the log. The timings are evidence, not pass limits. |
 | `pnpm design:validate` | Build the CLI and validate this repository's `.design/` folder. |
 
-For a shorter feedback cycle, run `pnpm --filter @access-design/cli test:watch`. Use `@access-design/studio` or `@access-design/shared` for the other packages.
+For a shorter feedback cycle, run `pnpm --filter @access-design/cli test:watch`. Use `@access-design/studio`, `@access-design/shared`, or `@access-design/scripts` for the other packages.
 
 Add direct module tests for new or changed logic. Add a regression test for a bug fix. Cover observable behavior, relevant boundary cases, and errors. Follow the [testing standards](CODING_STANDARDS.md#testing) for details.
 
-Before submitting code, run `pnpm typecheck`, `pnpm test`, and `pnpm test:package`. CI runs these checks on Node.js 22 and 24. CI also runs `pnpm test:large` on Node.js 24 only. Run it yourself when a change can affect how Studio handles many screens. Documentation-only changes need a check of links, commands, and accuracy; they do not need the application test suites.
+Before submitting code, run `pnpm typecheck`, `pnpm check:specs`, `pnpm test`, and `pnpm test:package`. CI runs these checks on Node.js 22 and 24. CI also runs `pnpm test:large` on Node.js 24 only. Run it yourself when a change can affect how Studio handles many screens. Documentation-only changes need a check of links, commands, and accuracy; they do not need the application test suites.
 
 ### Optional test settings
 

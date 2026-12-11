@@ -19,6 +19,7 @@
     "build:node": "pnpm --filter @access-design/cli build && node scripts/assemble.mjs cli",
     "prepack": "pnpm run build",
     "typecheck": "pnpm -r typecheck && tsc -p tests/tsconfig.json",
+    "check:specs": "node scripts/checkSpecs.mjs",
     "test": "pnpm run build && pnpm -r test && playwright test",
     "test:package": "playwright test -c playwright.package.config.ts",
     "test:large": "pnpm run build && playwright test -c playwright.large.config.ts",
