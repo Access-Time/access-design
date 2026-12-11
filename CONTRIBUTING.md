@@ -123,11 +123,11 @@ Run commands from the repository root.
 | `pnpm test:large` | Build the package, then run the large-folder test alone on one worker. It opens 240 screens, follows edits, pans, and zooms, and records timings in the log. The timings are evidence, not pass limits. |
 | `pnpm design:validate` | Build the CLI and validate this repository's `.design/` folder. |
 
-For a shorter feedback cycle, run `pnpm --filter @access-design/cli test:watch`. Use `@access-design/studio` or `@access-design/shared` for the other packages.
+For a shorter feedback cycle, run `pnpm --filter @access-design/cli test:watch`. Use `@access-design/studio`, `@access-design/shared`, or `@access-design/scripts` for the other packages.
 
 Add direct module tests for new or changed logic. Add a regression test for a bug fix. Cover observable behavior, relevant boundary cases, and errors. Follow the [testing standards](CODING_STANDARDS.md#testing) for details.
 
-Before submitting code, run `pnpm typecheck`, `pnpm test`, and `pnpm test:package`. CI runs these checks on Node.js 22 and 24. CI also runs `pnpm test:large` on Node.js 24 only. Run it yourself when a change can affect how Studio handles many screens. Documentation-only changes need a check of links, commands, and accuracy; they do not need the application test suites.
+Before submitting code, run `pnpm typecheck`, `pnpm check:specs`, `pnpm test`, and `pnpm test:package`. CI runs these checks on Node.js 22 and 24. CI also runs `pnpm test:large` on Node.js 24 only. Run it yourself when a change can affect how Studio handles many screens. Documentation-only changes need a check of links, commands, and accuracy; they do not need the application test suites.
 
 ### Optional test settings
 
