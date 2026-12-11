@@ -141,6 +141,8 @@ test("installs Studio, the CLI, the skill, and the documentation from the packag
     expect(files, expected).toContain(expected);
   }
   expect(files.filter((file) => /^(docs|src|tests|\.james|node_modules)\//.test(file))).toEqual([]);
+  // The CLI is one entry and the writer chunk. A top-level await in the entry once split shared code into a third chunk.
+  expect(files.filter((file) => file.startsWith("dist/cli/")).sort()).toEqual(["dist/cli/main.js", `dist/${entryDocumentWriter}`]);
   // Studio ships as the entry document template only, with no separate script or style files.
   expect(files.filter((file) => file.startsWith("dist/studio/")).sort()).toEqual(["dist/studio/THIRD-PARTY-LICENSES.md", "dist/studio/entry-document.html"]);
   expect(files.filter((file) => file.startsWith("dist/") && !/^dist\/(cli|studio)\//.test(file))).toEqual([]);

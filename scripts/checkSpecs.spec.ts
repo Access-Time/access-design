@@ -124,6 +124,15 @@ test("components, hooks, specs, declaration files, and declaration-only modules 
   expect(await checkSpecs(root, {})).toEqual([]);
 });
 
+test("a logic module named use without an upper-case letter after it is not a hook and fails", async () => {
+  await write({ "apps/cli/src/user.ts": logic, "apps/cli/src/useful.ts": logic });
+
+  expect(await checkSpecs(root, {})).toEqual([
+    { file: "apps/cli/src/useful.ts", problem: "has no spec. Add apps/cli/src/useful.spec.ts." },
+    { file: "apps/cli/src/user.ts", problem: "has no spec. Add apps/cli/src/user.spec.ts." },
+  ]);
+});
+
 test("an exempted file passes without a spec", async () => {
   await write({ "apps/cli/src/main.ts": logic });
 
