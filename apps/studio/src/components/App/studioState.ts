@@ -2,6 +2,7 @@ import { isInPage } from "@access-design/shared/pages";
 import type { DesignFolderData, ScreenRecord } from "@access-design/shared/snapshot";
 import type { ViewRequest } from "../Canvas";
 import { navigationPages } from "../../lib/navigationPages";
+// The screen link module, not the rendering entry point: the entry point loads prepareScreen, which needs a DOM, and this reducer and its spec run in Node.
 import { screenLinkTarget, type ScreenLink } from "../../rendering/screenLinks";
 
 /** The canvas message after a reviewer follows a screen link whose target is not available. */

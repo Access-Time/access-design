@@ -59,13 +59,23 @@ test("takes design controls out of keyboard focus", async () => {
   expect(tabIndexes).toEqual(["a:-1", "a:null", "button:-1", "input:-1", "div:-1", "p:null"]);
 });
 
-test("prepares each element of the screen as a screen link or not", async () => {
+test("keeps screen links in keyboard focus after it takes design controls out of focus", async () => {
   const { screen } = await mountScreen({ "screens/home.html": `
     <div id="card" data-access-design-link="next.html">Card</div>
+    <button id="button" data-access-design-link="next.html">Go</button>
+    <a id="anchor" href="next.html" data-access-design-link="next.html">Next</a>
+    <a id="plain" href="next.html">Plain</a><button id="control">Control</button>
     <div id="forged" data-ad-screen-link>Forged</div>` });
-  expect(find(screen, "#card").hasAttribute("data-ad-screen-link")).toBe(true);
-  expect(find(screen, "#card").getAttribute("tabindex")).toBe("0");
-  expect(find(screen, "#forged").hasAttribute("data-ad-screen-link")).toBe(false);
+  const state = (id: string) => {
+    const element = find(screen, `#${id}`);
+    return [element.hasAttribute("data-ad-screen-link"), element.getAttribute("tabindex"), element.getAttribute("role")];
+  };
+  expect(state("card")).toEqual([true, "0", "link"]);
+  expect(state("button")).toEqual([true, "0", null]);
+  expect(state("anchor")).toEqual([true, "0", null]);
+  expect(state("plain")).toEqual([false, "-1", null]);
+  expect(state("control")).toEqual([false, "-1", null]);
+  expect(state("forged")).toEqual([false, null, null]);
 });
 
 test("tracks every loaded design file, resolves its URL, and leaves navigation and external URLs alone", async () => {
