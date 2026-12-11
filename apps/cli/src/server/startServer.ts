@@ -5,6 +5,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { connect } from "node:net";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
+import { decodeDesignPath } from "@access-design/shared/designPaths";
 import { entryDocumentName } from "@access-design/shared/entryDocument";
 import { designEventsPath } from "@access-design/shared/snapshot";
 import { errorMessage } from "../commands/commandErrors.js";
@@ -237,16 +238,15 @@ async function sendFile(request: IncomingMessage, response: ServerResponse, root
   }
 }
 
-/** The absolute path that an encoded URL path names in root, or `undefined` for a path that is invalid or outside root. */
+/**
+ * The absolute path that an encoded URL path names in root, or `undefined`
+ * for a path that is invalid or outside root. An encoded separator such as
+ * `%2F` stays inside one name, as it does for screen links and `validate`.
+ */
 function designFolderPath(root: string, encodedPath: string): string | undefined {
-  let relativePath: string;
-  try {
-    relativePath = decodeURIComponent(encodedPath);
-  } catch {
-    return undefined;
-  }
-  if (relativePath.includes("\0")) return undefined;
-  const candidate = path.resolve(root, relativePath);
+  const decoded = decodeDesignPath(encodedPath);
+  if (decoded.kind !== "path" || decoded.path.includes("\0")) return undefined;
+  const candidate = path.resolve(root, decoded.path);
   return isInsideFolder(root, candidate) ? candidate : undefined;
 }
 
