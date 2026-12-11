@@ -1,44 +1,18 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { designResourceUrl, embeddedDesignUrl } from "../lib/designResourceUrl";
-import { serveDesignFiles, type DesignFile } from "../test/designFiles";
+import { designResourceUrl } from "../lib/designResourceUrl";
+import { memoryDesignFiles, memoryDesignUrl } from "../test/memoryDesignFiles";
+import type { DesignFile } from "../test/designFiles";
 import { prepareScreen, ScreenLoadError } from "./prepareScreen";
 
 const mountedScreens: { remove(): void }[] = [];
 beforeEach(() => { vi.spyOn(console, "warn").mockImplementation(() => {}); });
 afterEach(() => {
   for (const mounted of mountedScreens.splice(0)) mounted.remove();
-  vi.unstubAllGlobals();
   vi.restoreAllMocks();
   document.body.replaceChildren();
 });
 
-const href = (path: string) => designResourceUrl(path).href;
-
-test("loads embedded screen HTML, stylesheets, and images without fetching design files", async () => {
-  const files = serveDesignFiles({});
-  const path = "screens/home.html";
-  const image = "data:image/svg+xml;base64,PHN2Zy8+";
-  const prepared = await prepareScreen(designResourceUrl(path, embeddedDesignUrl), path, undefined, undefined, {
-    text: {
-      [path]: '<link rel="stylesheet" href="../theme.css"><p>Home</p><img src="../mark.svg?v=1#logo">',
-      "theme.css": '@import "tokens.css"; p { color: var(--color); }',
-      "tokens.css": ":root { --color: rgb(10, 20, 30); }",
-    },
-    assets: { "mark.svg": image },
-  });
-  const host = document.createElement("div");
-  document.body.append(host);
-  mountedScreens.push(prepared.mount(host));
-  expect(getComputedStyle(find(host, "p")).color).toBe("rgb(10, 20, 30)");
-  expect(find(host, "img").getAttribute("src")).toBe(`${image}#logo`);
-  expect(files.requested()).toEqual([]);
-});
-
-test("reports a screen whose source is missing from the exported files", async () => {
-  const path = "screens/home.html";
-  await expect(prepareScreen(designResourceUrl(path, embeddedDesignUrl), path, undefined, undefined, { text: {}, assets: {} }))
-    .rejects.toThrow("The export does not contain screens/home.html.");
-});
+const href = (path: string) => designResourceUrl(path, memoryDesignUrl).href;
 
 function find(root: ParentNode, selector: string): Element {
   const element = root.querySelector(selector);
@@ -46,9 +20,9 @@ function find(root: ParentNode, selector: string): Element {
   return element;
 }
 
-async function mountScreen(files: Record<string, DesignFile>, path = "screens/home.html", versionOf?: (path: string) => number) {
-  const served = serveDesignFiles(files);
-  const prepared = await prepareScreen(designResourceUrl(path), path, versionOf);
+async function mountScreen(files: Record<string, DesignFile>, path = "screens/home.html") {
+  const served = memoryDesignFiles(files);
+  const prepared = await prepareScreen(path, served.files);
   const host = document.createElement("div");
   document.body.append(host);
   const mounted = prepared.mount(host);
@@ -94,8 +68,7 @@ test("prepares each element of the screen as a screen link or not", async () => 
   expect(find(screen, "#forged").hasAttribute("data-ad-screen-link")).toBe(false);
 });
 
-test("tracks every loaded design file, versions its URL, and leaves navigation and external URLs alone", async () => {
-  const versions: Record<string, number> = { "shared/theme.css": 4, "assets/logo.png": 7 };
+test("tracks every loaded design file, resolves its URL, and leaves navigation and external URLs alone", async () => {
   const { served, prepared, screen } = await mountScreen({
     "screens/home.html": `<!doctype html><html><head>
       <link rel="stylesheet" href="../shared/theme.css">
@@ -110,27 +83,18 @@ test("tracks every loaded design file, versions its URL, and leaves navigation a
     </body></html>`,
     "shared/theme.css": '@import url("fonts.css"); body { background: url("../assets/paper.png"); }',
     "shared/fonts.css": '@font-face { font-family: Brand; src: url("../assets/brand.woff2"); }',
-  }, "screens/home.html", (path) => versions[path] ?? 0);
+  });
 
   expect(prepared.dependencies).toEqual(new Set([
     "screens/home.html", "shared/theme.css", "shared/missing.css", "shared/fonts.css",
     "assets/paper.png", "assets/brand.woff2", "assets/logo.png", "assets/logo-2x.png", "assets/banner.png",
   ]));
-  // The screen source is never cached, so it needs no version.
-  expect(served.requested()).toEqual(["screens/home.html", "shared/theme.css?ad-v=4", "shared/missing.css?ad-v=0", "shared/fonts.css?ad-v=0"]);
-  expect(screen.querySelector("#logo")?.getAttribute("src")).toBe(`${href("assets/logo.png")}?ad-v=7`);
-  expect(screen.querySelector("#logo")?.getAttribute("srcset")).toBe(`${href("assets/logo-2x.png")}?ad-v=0 2x`);
-  expect(screen.querySelector("#banner")?.getAttribute("style")).toBe(`background: url("${href("assets/banner.png")}?ad-v=0")`);
+  expect(served.requested()).toEqual(["screens/home.html", "shared/theme.css", "shared/missing.css", "shared/fonts.css"]);
+  expect(screen.querySelector("#logo")?.getAttribute("src")).toBe(href("assets/logo.png"));
+  expect(screen.querySelector("#logo")?.getAttribute("srcset")).toBe(`${href("assets/logo-2x.png")} 2x`);
+  expect(screen.querySelector("#banner")?.getAttribute("style")).toBe(`background: url("${href("assets/banner.png")}")`);
   expect(screen.querySelector("#next")?.getAttribute("href")).toBe(href("screens/next.html"));
   expect(screen.querySelector("#remote")?.getAttribute("src")).toBe("https://example.com/remote.png");
-});
-
-test("reads linked and imported stylesheets through the given reader, at their versioned URLs", async () => {
-  serveDesignFiles({ "screens/home.html": '<link rel="stylesheet" href="../shared/theme.css">' });
-  const styles: Record<string, string> = { "/shared/theme.css": '@import url("fonts.css"); p { color: red; }', "/shared/fonts.css": "p { margin: 0; }" };
-  const read = vi.fn(async (url: URL) => styles[url.pathname]);
-  await prepareScreen(designResourceUrl("screens/home.html"), "screens/home.html", () => 2, read);
-  expect(read.mock.calls.map(([url]) => url.href)).toEqual([`${href("shared/theme.css")}?ad-v=2`, `${href("shared/fonts.css")}?ad-v=2`]);
 });
 
 test("reads stylesheet links whose link type has any letter case and skips disabled links", async () => {
@@ -138,7 +102,7 @@ test("reads stylesheet links whose link type has any letter case and skips disab
     "screens/home.html": '<link rel="StyleSheet" href="cased.css"><link rel="stylesheet" disabled href="disabled.css">',
     "screens/cased.css": "p { color: red; }",
   });
-  expect(served.requested()).toEqual(["screens/home.html", "screens/cased.css?ad-v=0"]);
+  expect(served.requested()).toEqual(["screens/home.html", "screens/cased.css"]);
 });
 
 test("loads a screen whose url() values hold out-of-range CSS escapes", async () => {
@@ -147,16 +111,16 @@ test("loads a screen whose url() values hold out-of-range CSS escapes", async ()
       <div id="banner" style="background: url(../assets/banner\\110000.png)"></div>`,
   });
   expect(prepared.dependencies).toEqual(new Set(["screens/home.html", "assets/paper\uFFFD.png", "assets/banner\uFFFD.png"]));
-  expect(screen.querySelector("#banner")?.getAttribute("style")).toBe(`background: url("${href("assets/banner\uFFFD.png")}?ad-v=0")`);
+  expect(screen.querySelector("#banner")?.getAttribute("style")).toBe(`background: url("${href("assets/banner\uFFFD.png")}")`);
 });
 
 test("reads the name, size, and metadata diagnostics from the source that it renders", async () => {
-  serveDesignFiles({
+  const { files } = memoryDesignFiles({
     "screens/sized.html": `<title> Small\n foundations </title><meta name=" Access-Design-Width " content="500">
       <meta name="access-design-height" content="400"><template><meta name="access-design-width" content="1"></template>`,
     "screens/booking-flow_start.html": '<svg><title>Icon</title></svg><meta name="access-design-height" content="tall"><p>Start</p>',
   });
-  const prepare = (path: string) => prepareScreen(designResourceUrl(path), path);
+  const prepare = (path: string) => prepareScreen(path, files);
   expect(await prepare("screens/sized.html")).toMatchObject({ name: "Small foundations", size: { width: 500, height: 400 }, diagnostics: [] });
   // Without an HTML title, the name comes from the file name. A title inside SVG does not count.
   expect(await prepare("screens/booking-flow_start.html")).toMatchObject({
@@ -166,22 +130,20 @@ test("reads the name, size, and metadata diagnostics from the source that it ren
   });
 });
 
-test("rejects when the screen is missing, empty, or cannot be read, or one of its stylesheets cannot be read", async () => {
-  serveDesignFiles({
+test("rejects when the screen or one of its stylesheets cannot be read", async () => {
+  const { files } = memoryDesignFiles({
     "screens/locked.html": { status: 500 },
-    "screens/empty.html": " \n",
     "screens/home.html": '<link rel="stylesheet" href="theme.css">',
     "screens/theme.css": { status: 500 },
   });
-  const prepare = (path: string) => prepareScreen(designResourceUrl(path), path);
+  const prepare = (path: string) => prepareScreen(path, files);
   await expect(prepare("screens/locked.html")).rejects.toThrow("Could not load screens/locked.html.");
   await expect(prepare("screens/missing.html")).rejects.toThrow("Could not load screens/missing.html.");
-  await expect(prepare("screens/empty.html")).rejects.toThrow("screens/empty.html is empty. It may still be being written.");
   await expect(prepare("screens/home.html")).rejects.toThrow("Could not load screens/theme.css.");
 });
 
 test("a rejection carries the design files found before the failure", async () => {
-  serveDesignFiles({
+  const { files } = memoryDesignFiles({
     "screens/locked.html": { status: 500 },
     "screens/home.html": `<link rel="stylesheet" href="../shared/theme.css"><link rel="stylesheet" href="../shared/new.css">
       <link rel="stylesheet" href="../shared/later.css">`,
@@ -190,7 +152,7 @@ test("a rejection carries the design files found before the failure", async () =
     "shared/later.css": "p { margin: 0; }",
   });
   const failure = async (path: string) => {
-    const error: unknown = await prepareScreen(designResourceUrl(path), path).catch((reason: unknown) => reason);
+    const error: unknown = await prepareScreen(path, files).catch((reason: unknown) => reason);
     if (!(error instanceof ScreenLoadError)) throw new Error("prepareScreen did not reject with a ScreenLoadError.");
     return error;
   };
@@ -248,10 +210,10 @@ test("removing a mounted screen removes its element, its stylesheet, and its ine
 });
 
 async function mountScreens(files: Record<string, DesignFile>, paths: string[]) {
-  serveDesignFiles(files);
+  const memory = memoryDesignFiles(files);
   const screens: HTMLElement[] = [];
   for (const path of paths) {
-    const prepared = await prepareScreen(designResourceUrl(path), path);
+    const prepared = await prepareScreen(path, memory.files);
     const host = document.createElement("div");
     document.body.append(host);
     mountedScreens.push(prepared.mount(host));
@@ -311,4 +273,14 @@ test("decodes images off the main thread unless the design chooses how", async (
   const { screen } = await mountScreen({ "screens/home.html": '<img id="plain" alt=""><img id="sync" decoding="sync" alt="">' });
   expect(find(screen, "#plain").getAttribute("decoding")).toBe("async");
   expect(find(screen, "#sync").getAttribute("decoding")).toBe("sync");
+});
+
+test("adopts the screen styles with the font installer of the design files", async () => {
+  const installFonts = vi.fn(() => () => {});
+  const { files } = memoryDesignFiles({ "screens/home.html": "<style>p { color: rgb(9, 8, 7); }</style><p>Home</p>" }, { installFonts });
+  const prepared = await prepareScreen("screens/home.html", files);
+  const host = document.createElement("div");
+  document.body.append(host);
+  mountedScreens.push(prepared.mount(host));
+  expect(installFonts).toHaveBeenCalledOnce();
 });

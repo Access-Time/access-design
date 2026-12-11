@@ -1,6 +1,6 @@
 import type { ScreenRecord } from "@access-design/shared/snapshot";
 import type { DesignChangeFeed } from "../../lib/designChangeFeed";
-import type { ScreenLink } from "../../rendering";
+import type { DesignFiles, ScreenLink } from "../../rendering";
 
 export interface CanvasMessage {
   title: string;
@@ -18,6 +18,7 @@ export type ViewRequest = { id: number; kind: "fit" } | { id: number; kind: "foc
 export interface CanvasProps {
   screens: readonly ScreenRecord[];
   changes: DesignChangeFeed;
+  files: DesignFiles;
   focusedScreen: string | null;
   viewRequest: ViewRequest;
   panelOpen: boolean;

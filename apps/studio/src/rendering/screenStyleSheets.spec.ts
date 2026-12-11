@@ -1,7 +1,8 @@
 import fixtureFont from "../../../../skills/access-design/example/.design/shared/fonts/pacifico-latin-400-normal.woff2?inline";
 import { afterEach, expect, test } from "vitest";
+import { installEmbeddedFonts } from "./embeddedFonts";
 import type { ScreenCss } from "./screenStyles";
-import { adoptScreenStyles, screenStylesAttribute, type AdoptedScreenStyles } from "./screenStyleSheets";
+import { adoptScreenStyles, screenStylesAttribute, type AdoptedScreenStyles, type InstallFonts } from "./screenStyleSheets";
 
 const adopted: AdoptedScreenStyles[] = [];
 afterEach(() => {
@@ -15,8 +16,8 @@ const blue = css("rgb(0, 0, 255)");
 const green = css("rgb(0, 128, 0)");
 
 /** Adopts the styles of a screen and gives the colour of a paragraph in it. */
-function screen(sheets: ScreenCss[], embedded = false): { styles: AdoptedScreenStyles; color: () => string } {
-  const styles = adoptScreenStyles(sheets, embedded);
+function screen(sheets: ScreenCss[], installFonts?: InstallFonts): { styles: AdoptedScreenStyles; color: () => string } {
+  const styles = adoptScreenStyles(sheets, installFonts);
   adopted.push(styles);
   const element = document.createElement("div");
   element.setAttribute(screenStylesAttribute, styles.keys);
@@ -83,9 +84,9 @@ test("registers one embedded font until the last screen using it is released", (
   const faceName = "SharedExportFont";
   const withFont = css("rgb(1, 2, 3)", [`@font-face { font-family: ${faceName}; src: url("${fixtureFont}"); }`]);
   const registeredFonts = () => [...document.fonts].filter((font) => font.family === faceName);
-  const first = screen([withFont], true);
+  const first = screen([withFont], installEmbeddedFonts);
   expect(registeredFonts()).toEqual([expect.objectContaining({ status: "loaded" })]);
-  const second = screen([withFont], true);
+  const second = screen([withFont], installEmbeddedFonts);
   expect(second.styles.keys).toBe(first.styles.keys);
   expect(registeredFonts()).toHaveLength(1);
   first.styles.release();
@@ -94,9 +95,9 @@ test("registers one embedded font until the last screen using it is released", (
   expect(registeredFonts()).toHaveLength(0);
 });
 
-test("an embedded screen does not share an ordinary stylesheet with identical CSS", () => {
+test("a screen whose fonts are installed does not share an ordinary stylesheet with identical CSS", () => {
   const ordinary = screen([red]);
-  const embedded = screen([red], true);
+  const embedded = screen([red], installEmbeddedFonts);
   expect(embedded.styles.keys).not.toBe(ordinary.styles.keys);
   expect(embedded.color()).toBe(ordinary.color());
 });

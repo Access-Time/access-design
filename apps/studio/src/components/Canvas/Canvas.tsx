@@ -6,7 +6,7 @@ import type { CanvasProps } from "./canvas.types";
 export type { CanvasMessage, ViewRequest } from "./canvas.types";
 
 export function Canvas(props: CanvasProps) {
-  const { changes, focusedScreen, message } = props;
+  const { changes, files, focusedScreen, message } = props;
   const { canvasRef, listeners, worldRef, groups, arrangementMessages, reportFrameSize, reportArrangementMetadata, percentage, zoomOut, zoomIn, fit } = useCanvas(props);
   return (
     <>
@@ -15,6 +15,7 @@ export function Canvas(props: CanvasProps) {
           <CanvasWorld
             groups={groups}
             changes={changes}
+            files={files}
             focusedScreen={focusedScreen}
             arrangementMessages={arrangementMessages}
             onFrameSize={reportFrameSize}
