@@ -1,7 +1,73 @@
 #!/bin/sh
-# Runs the CI checks before a push. In an emergency, skip it with `git push --no-verify`.
-echo "pre-push: running pnpm verify (the checks that CI runs)" >&2
+# Runs `pnpm verify` before a push. That is CI's checks except `pnpm test:large`,
+# on your Node.js version only. Pushes that change only Markdown files skip it.
+# In an emergency, skip this hook with `git push --no-verify`.
+#
+# git writes one line per pushed ref on stdin:
+#   <local ref> <local sha> <remote ref> <remote sha>
+# A sha of only zeros means "none": a delete, or a branch new to the remote.
+
+is_zero() {
+  case $1 in
+    *[!0]*) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+
+# Prints the files that a pushed ref changes. Fails when there is nothing to
+# compare with, so the caller runs verify to be safe.
+changed_files() {
+  if is_zero "$2"; then
+    base=$(git merge-base origin/main "$1" 2>/dev/null) || return 1
+  else
+    base=$2
+  fi
+  git diff --name-only "$base" "$1" 2>/dev/null
+}
+
+head=$(git rev-parse HEAD)
+run_verify=false
+docs_only=false
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if is_zero "$local_sha"; then
+    continue # A delete sends no commits.
+  fi
+  case $local_ref in
+    refs/tags/*) continue ;; # A tag adds no code to test.
+  esac
+
+  if files=$(changed_files "$local_sha" "$remote_sha"); then
+    if [ -z "$files" ]; then
+      continue # Nothing changed.
+    fi
+    if ! printf '%s\n' "$files" | grep -qv '\.md$'; then
+      docs_only=true
+      continue
+    fi
+  fi
+
+  if [ "$local_sha" != "$head" ]; then
+    echo "pre-push: $local_ref is not checked out, and verify tests the checked-out files." >&2
+    echo "pre-push: check out that branch first, or push with \`git push --no-verify\`." >&2
+    exit 1
+  fi
+  run_verify=true
+done
+
+if [ "$run_verify" = false ]; then
+  if [ "$docs_only" = true ]; then
+    echo "pre-push: only Markdown files changed, so the tests are skipped for this docs-only push." >&2
+  fi
+  exit 0
+fi
+
+if ! git diff --quiet HEAD --; then
+  echo "pre-push: warning: tracked files have uncommitted changes, and verify tests the working tree." >&2
+fi
+
+echo "pre-push: running pnpm verify (CI's checks except pnpm test:large, on your Node.js version only)" >&2
 if ! pnpm verify; then
-  echo "pre-push: pnpm verify failed, so the push stopped" >&2
+  echo "pre-push: pnpm verify failed, so the push stopped. In an emergency, use \`git push --no-verify\`." >&2
   exit 1
 fi

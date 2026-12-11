@@ -17,7 +17,7 @@
   "scripts": {
     "build": "pnpm --filter @access-design/studio build && pnpm --filter @access-design/cli build && node scripts/assemble.mjs",
     "build:node": "pnpm --filter @access-design/cli build && node scripts/assemble.mjs cli",
-    "prepare": "git rev-parse --is-inside-work-tree >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
+    "prepare": "node scripts/install-git-hooks.mjs",
     "prepack": "pnpm run build",
     "typecheck": "pnpm -r typecheck && tsc -p tests/tsconfig.json",
     "test": "pnpm run build && pnpm -r test && playwright test",

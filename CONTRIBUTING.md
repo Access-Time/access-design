@@ -126,7 +126,7 @@ For a shorter feedback cycle, run `pnpm --filter @access-design/cli test:watch`.
 
 Add direct module tests for new or changed logic. Add a regression test for a bug fix. Cover observable behavior, relevant boundary cases, and errors. Follow the [testing standards](CODING_STANDARDS.md#testing) for details.
 
-Before submitting code, run `pnpm verify`. It runs the same checks as CI, except `pnpm test:large`. After `pnpm install`, a pre-push hook in `.githooks/` runs `pnpm verify` on each push. CI runs these checks on Node.js 22 and 24. CI also runs `pnpm test:large` on Node.js 24 only. Run it yourself when a change can affect how Studio handles many screens. Documentation-only changes need a check of links, commands, and accuracy; they do not need the application test suites.
+Before submitting code, run `pnpm verify`. It runs the same checks as CI, except `pnpm test:large`. After `pnpm install`, a pre-push hook in `.githooks/` runs `pnpm verify` on each push. The hook skips a push that changes only Markdown files. In an emergency, skip the hook with `git push --no-verify`. CI runs these checks on Node.js 22 and 24. CI also runs `pnpm test:large` on Node.js 24 only. Run it yourself when a change can affect how Studio handles many screens. Documentation-only changes need a check of links, commands, and accuracy; they do not need the application test suites.
 
 ### Optional test settings
 
