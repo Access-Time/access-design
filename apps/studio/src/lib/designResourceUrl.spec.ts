@@ -27,10 +27,12 @@ test("uses the folder of the entry document as the design folder, at any hosting
 test("an encoded separator names no design file, so it is never tracked as the file in a subfolder", () => {
   stubPage("https://example.test/team/designs/");
   expect(designPathOf(new URL("https://example.test/team/designs/shared/theme.css"))).toBe("shared/theme.css");
-  for (const encoded of ["shared%2Ftheme.css", "shared%2ftheme.css", "shared%5Ctheme.css"]) {
+  for (const encoded of ["shared%2Ftheme.css", "shared%2ftheme.css"]) {
     expect(designPathOf(new URL(`https://example.test/team/designs/${encoded}`)), encoded).toBeUndefined();
   }
   expect(designPathOf(new URL("https://example.test/team/designs/100%25.css"))).toBe("100%.css");
+  // An encoded backslash is a character of one name, as a POSIX file name can hold it.
+  expect(designPathOf(new URL("https://example.test/team/designs/shared%5Ctheme.css"))).toBe("shared\\theme.css");
 });
 
 const designs = "https://example.test/team/designs/";

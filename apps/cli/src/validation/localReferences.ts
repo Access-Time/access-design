@@ -54,7 +54,7 @@ export class LocalReferences {
         return missing(
           target.reason === "percent-encoding"
             ? `${subject} is not a valid percent-encoded path.`
-            : `${subject} has an encoded "/" or "\\" (%2F or %5C) inside a name. It does not separate folders, so the reference names no file. Use a plain "/" between folders.`,
+            : `${subject} has an encoded "/" (%2F) inside a name. It does not separate folders, so the reference names no file. Use a plain "/" between folders.`,
         );
       case "path":
         return this.findFile(target.path, subject);

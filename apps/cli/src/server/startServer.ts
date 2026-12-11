@@ -246,6 +246,8 @@ async function sendFile(request: IncomingMessage, response: ServerResponse, root
 function designFolderPath(root: string, encodedPath: string): string | undefined {
   const decoded = decodeDesignPath(encodedPath);
   if (decoded.kind !== "path" || decoded.path.includes("\0")) return undefined;
+  // A decoded "\\" is a character of a name. On Windows, a name cannot hold it, and path.resolve would split there.
+  if (path.sep === "\\" && decoded.path.includes("\\")) return undefined;
   const candidate = path.resolve(root, decoded.path);
   return isInsideFolder(root, candidate) ? candidate : undefined;
 }
