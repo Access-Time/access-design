@@ -157,6 +157,18 @@ test("keeps an encoded separator inside one name, so it never reaches a file in 
   }
 });
 
+test.skipIf(process.platform === "win32")("serves a screen whose POSIX name holds a backslash through an encoded backslash", async ({ onTestFinished }) => {
+  const { designDir } = await folder(onTestFinished, "access-design-backslash-");
+  await mkdir(path.join(designDir, "screens"));
+  await writeFile(path.join(designDir, "screens/a\\b.html"), "<p>A</p>");
+  const server = await startServer({ designDir, template, port: 0 });
+  onTestFinished(() => server.close());
+
+  const response = await fetch(`${server.url}screens/a%5Cb.html`);
+  expect(response.status).toBe(200);
+  expect(await response.text()).toBe("<p>A</p>");
+});
+
 test("lets the browser keep a design file and checks with the server before it uses the kept copy", async ({ onTestFinished }) => {
   const { designDir } = await folder(onTestFinished, "access-design-etag-");
   const file = path.join(designDir, "font.woff2");

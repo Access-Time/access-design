@@ -175,7 +175,7 @@ A screen link is an element that leads to another screen. Mark it with a `data-a
 - Write the value as a path to a screen file, relative to the screen that contains the attribute, as for other local references: `reset-password/mobile.html`, `../checkout/mobile.html`.
 - A `?query` and a `#fragment` are ignored. `next.html#top` leads to `next.html`.
 - Percent-escapes are decoded. `choose%20a%20space.html` leads to `choose a space.html`.
-- An encoded `/` (`%2F`) or `\` (`%5C`) stays part of one name and does not separate folders. `mobile%2Fstart.html` leads to no screen. Write `mobile/start.html`.
+- An encoded `/` (`%2F`) stays part of one name and does not separate folders. `mobile%2Fstart.html` leads to no screen. Write `mobile/start.html`.
 - A plain `<a href>` stays inert. Studio and `validate` ignore `href`. Add the attribute only where the element is a flow step. You can keep `href` beside the attribute.
 - Each screen link has one target. To show a branching flow, mark two elements with two different targets.
 - A screen link to its own screen is valid. It focuses the same screen again.
@@ -199,7 +199,7 @@ A screen link is unavailable when its value is one of these:
 - Keep every local file inside the design folder. Copy brand files in. References that start with `/`, go above the design folder, or reach a symlink that leaves it are errors.
 - Write references relative to the file that contains them. A `url()` in a stylesheet is relative to that stylesheet. A screen one folder deeper needs one more `../`.
 - Match the letter case of each file name exactly. A case mismatch works on macOS but fails on Linux.
-- Write a plain `/` between folders. An encoded `/` (`%2F`) or `\` (`%5C`) stays part of one name, so the reference names no file, and `validate` reports it as missing.
+- Write a plain `/` between folders. An encoded `/` (`%2F`) stays part of one name, so the reference names no file, and `validate` reports it as missing.
 - Declare each font once, with `@font-face` in a shared stylesheet:
 
 `example/.design/shared/theme.css`:
