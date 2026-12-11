@@ -1,0 +1,17 @@
+@import "tokens.css";
+@import url("layout.css") screen and (min-width: 1px);
+
+@font-face {
+  font-family: "Parity Brand";
+  src: url("../fonts/brand.woff2") format("woff2"), url("../fonts/brand.woff2?fallback#x") format("woff2");
+}
+
+body {
+  margin: 0;
+  background-image: url("../images/paper.svg");
+}
+
+.brand {
+  font-family: "Parity Brand", cursive;
+  color: var(--ink);
+}

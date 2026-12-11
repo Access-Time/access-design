@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Parity home</title>
+  <meta name="access-design-width" content="390">
+  <meta name="access-design-height" content="844">
+  <link rel="stylesheet" href="../../shared/theme.css">
+  <link rel="StyleSheet" href="../../shared/extra.css" media="screen">
+  <link rel="alternate stylesheet" href="../../shared/alternate.css" title="Alternate">
+  <link rel="icon" href="../../images/mark.svg">
+  <style>
+    @import url("../../shared/print.css") print;
+    header { background-image: url("../../images/paper.svg"); }
+    main { background-image: image-set("../../images/mark.svg" 1x, "../../images/a%20b.svg" 2x); }
+  </style>
+</head>
+<body style="background: url('../../images/paper.svg?v=2#tile')">
+  <header><img src="../../images/mark.svg#logo" alt="Mark"></header>
+  <main>
+    <img src="../../images/a b.svg" alt="Spaced">
+    <img src="../../images/a%20b.svg?v=1" srcset="../../images/mark.svg 1x, ../../images/a%20b.svg 2x" alt="Encoded">
+    <picture>
+      <source srcset="../../images/mark.svg" media="(min-width: 600px)">
+      <img src="../../images/paper.svg" alt="Picture">
+    </picture>
+    <video poster="../../images/paper.svg"></video>
+    <input type="image" src="../../images/mark.svg" alt="Submit">
+    <svg width="20" height="20">
+      <defs><symbol id="dot"><circle cx="10" cy="10" r="10"/></symbol></defs>
+      <use href="#dot"></use>
+      <image href="../../images/mark.svg" width="20" height="20"></image>
+    </svg>
+    <div style="background-image: url(../../images/mark.svg)">Inline</div>
+    <a href="../flows/nested/step.html" data-access-design-link="../flows/nested/step.html">Next</a>
+    <a href="https://example.com/away">Away</a>
+    <form action="done.html"><button formaction="other.html">Send</button></form>
+  </main>
+</body>
+</html>
