@@ -82,6 +82,8 @@ For example, asserting that `screensFolder` equals `"screens"` adds little by it
 4. Run the relevant tests and type checks. Passing end-to-end tests alone does not establish module coverage.
 5. Report the tests added or updated and the checks run. If existing coverage is sufficient, explain which tests cover the behavior.
 
+`pnpm check:specs` fails when a logic module has no sibling spec. The rules are in `scripts/checkSpecs.mjs`. To exempt a file that needs no standalone test, add its path and a short reason to `scripts/spec-exemptions.json`. The check only confirms that a spec exists. Reviewers still judge whether the tests are useful.
+
 A review must flag missing coverage for behavior as a required fix. A passing build or application suite does not waive this requirement.
 
 ## Folder structure
