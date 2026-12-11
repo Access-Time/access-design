@@ -1,16 +1,8 @@
-import type { EmbeddedFiles } from "@access-design/shared/entryDocument";
-import { screenLinkAttribute } from "@access-design/shared/screenLinks";
-import { focusableSelector, hasInteractiveRole, makeInteractionsInert } from "./inertInteractions";
-import { designPathOf, embeddedDesignUrl } from "../lib/designResourceUrl";
-import { fetchWithRetry } from "../lib/fetchWithRetry";
+import { focusableSelector, makeInteractionsInert } from "./inertInteractions";
 import { resolveInlineStyleUrls, resolveReference, resolveSrcset, type LinkResource } from "./resourceUrls";
-import {
-  flashScreenLinksAttribute,
-  installScreenBaseStyles,
-  screenAttribute,
-  studioScreenLinkAttribute,
-  unavailableScreenLinkAttribute,
-} from "./screenBaseStyles";
+import { screenAttribute } from "./screenAttribute";
+import { installScreenBaseStyles } from "./screenBaseStyles";
+import { prepareScreenLink } from "./screenLinks";
 import {
   readScreenMetadata,
   type PartialScreenSize,
@@ -20,12 +12,15 @@ import {
 import { removedElementNames } from "@access-design/shared/removedElements";
 import { attributeAction, isStylesheetLink } from "@access-design/shared/resourceRules";
 import { readAuthoredCssSize } from "./authoredCssSize";
-import { collectScreenCss, fetchText, type CssSource, type ReadStyleSheet, type ScreenCss } from "./screenStyles";
+import { collectScreenCss, type CssSource, type ReadStyleSheet, type ScreenCss } from "./screenStyles";
+import type { DesignFiles } from "./designFiles";
 import { adoptScreenStyles, screenStylesAttribute } from "./screenStyleSheets";
 
 export interface PreparedScreen extends ScreenMetadata {
   /** Track missing resources too, so creating them later triggers a reload. */
   dependencies: ReadonlySet<string>;
+  /** Problems with the files of the screen, such as a file that an export does not contain. */
+  fileProblems: readonly string[];
   mount(host: HTMLElement): MountedScreen;
 }
 
@@ -35,9 +30,6 @@ export interface MountedScreen {
 }
 
 const removedElements = removedElementNames.join(", ");
-
-/** Version resource URLs to bypass cached images and fonts after edits. */
-const versionParameter = "ad-v";
 
 /**
  * A screen that could not be prepared. `dependencies` holds the design files
@@ -54,48 +46,28 @@ export class ScreenLoadError extends Error {
  * Use real DOM instead of an iframe so hit testing and feedback tools reach internal elements.
  * The metadata comes from the same source that is rendered, so a screen that
  * changes during a save never shows one version at the size of another.
- * Rejects with a `ScreenLoadError`. `readStyleSheet` reads each linked and
- * imported stylesheet at its versioned URL.
+ * `files` reads the screen, its stylesheets, and gives the URLs of its
+ * resources. Rejects with a `ScreenLoadError`.
  */
-export async function prepareScreen(
-  sourceUrl: URL,
-  screenPath: string,
-  versionOf: (path: string) => number = () => 0,
-  readStyleSheet: ReadStyleSheet = fetchText,
-  embeddedFiles?: EmbeddedFiles,
-): Promise<PreparedScreen> {
-  const dependencies = new Set([screenPath]);
-  const link: LinkResource = (url) => {
-    if (embeddedFiles) {
-      const path = designPathOf(url, embeddedDesignUrl);
-      const asset = path !== undefined && Object.hasOwn(embeddedFiles.assets, path) ? embeddedFiles.assets[path] : undefined;
-      return asset === undefined ? url.href : asset + url.hash;
-    }
-    const dependency = designPathOf(url);
-    if (dependency === undefined) return url.href;
-    dependencies.add(dependency);
-    const versioned = new URL(url);
-    versioned.searchParams.set(versionParameter, String(versionOf(dependency)));
-    return versioned.href;
-  };
+export async function prepareScreen(screenPath: string, files: DesignFiles): Promise<PreparedScreen> {
+  const sourceUrl = files.urlOf(screenPath);
+  const reads = files.readScreen(screenPath);
+  const { link, readStyleSheet } = reads;
   let source: Document, metadata: ScreenMetadata, css: ScreenCss[];
   try {
-    const html = embeddedFiles
-      ? embeddedText(embeddedFiles, sourceUrl)
-      : await loadScreenSource(sourceUrl, screenPath);
-    if (html === undefined) throw new Error(`The export does not contain ${screenPath}.`);
-    const read = embeddedFiles ? (url: URL) => readEmbeddedStyleSheet(embeddedFiles, url) : readStyleSheet;
+    const html = await reads.source();
     source = new DOMParser().parseFromString(html, "text/html");
     metadata = readScreenMetadata(readScreenHead(source), screenPath.slice(screenPath.lastIndexOf("/") + 1));
-    css = await collectScreenCss(await readCssSources(source, sourceUrl, link, read), link, read);
+    css = await collectScreenCss(await readCssSources(source, sourceUrl, link, readStyleSheet), link, readStyleSheet);
     sanitizeAndResolve(source, sourceUrl, link);
   } catch (error) {
-    throw new ScreenLoadError(error, dependencies);
+    throw new ScreenLoadError(error, new Set(reads.dependencies));
   }
 
   return {
     ...metadata,
-    dependencies,
+    dependencies: new Set(reads.dependencies),
+    fileProblems: reads.problems(),
     mount(host) {
       installScreenBaseStyles();
       const screen = document.createElement("div");
@@ -103,7 +75,7 @@ export async function prepareScreen(
 
       screen.append(createDocumentCopy(source));
       // Shared sheets are counted, so adopt them only after the copy that could fail.
-      const styles = adoptScreenStyles(css, embeddedFiles !== undefined);
+      const styles = adoptScreenStyles(css, files.installFonts);
       screen.setAttribute(screenStylesAttribute, styles.keys);
       host.append(screen);
       propagateCanvasBackground(screen);
@@ -121,16 +93,6 @@ export async function prepareScreen(
   };
 }
 
-function embeddedText(files: EmbeddedFiles, url: URL): string | undefined {
-  const path = designPathOf(url, embeddedDesignUrl);
-  return path !== undefined && Object.hasOwn(files.text, path) ? files.text[path] : undefined;
-}
-
-async function readEmbeddedStyleSheet(files: EmbeddedFiles, url: URL): Promise<string | undefined> {
-  if (url.protocol === "data:") return (await fetch(url)).text();
-  return embeddedText(files, url);
-}
-
 /**
  * The title and metadata tags as the CLI reads them: HTML elements only, and
  * not inside `<template>` content.
@@ -140,14 +102,6 @@ function readScreenHead(source: Document): ScreenHead {
     .filter((element) => element instanceof HTMLMetaElement && element.hasAttribute("name"))
     .map((element) => ({ name: element.getAttribute("name") ?? "", content: element.getAttribute("content") }));
   return { title: source.title, meta };
-}
-
-async function loadScreenSource(url: URL, screenPath: string): Promise<string> {
-  const response = await fetchWithRetry(url, { cache: "no-store" });
-  if (!response.ok) throw new Error(`Could not load ${screenPath}.`);
-  const text = await response.text();
-  if (text.trim() === "") throw new Error(`${screenPath} is empty. It may still be being written.`);
-  return text;
 }
 
 async function readCssSources(
@@ -207,22 +161,6 @@ function sanitizeAndResolve(source: Document, sourceUrl: URL, link: LinkResource
     // A large page shows hundreds of images. Decoding them must not block the canvas.
     if (element.localName === "img" && !element.hasAttribute("decoding")) element.setAttribute("decoding", "async");
   }
-}
-
-/**
- * Screen links stay in keyboard focus so a reviewer can follow them.
- * The design cannot set the Studio states itself.
- */
-function prepareScreenLink(element: Element): void {
-  // A forged screen attribute would change the screen that links resolve from.
-  element.removeAttribute(screenAttribute);
-  element.removeAttribute(flashScreenLinksAttribute);
-  element.removeAttribute(unavailableScreenLinkAttribute);
-  const isScreenLink = element.hasAttribute(screenLinkAttribute);
-  element.toggleAttribute(studioScreenLinkAttribute, isScreenLink);
-  if (!isScreenLink) return;
-  element.setAttribute("tabindex", "0");
-  if (!hasInteractiveRole(element)) element.setAttribute("role", "link");
 }
 
 function createDocumentCopy(source: Document): HTMLElement {

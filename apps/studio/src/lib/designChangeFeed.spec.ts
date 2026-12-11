@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
-import type { EntryDocumentData } from "@access-design/shared/entryDocument";
-import { createDesignChangeFeed } from "./designChangeFeed";
+import type { LiveRevision } from "@access-design/shared/snapshot";
+import { fixedChangeFeed, liveChangeFeed } from "./designChangeFeed";
 
 class Events {
   static latest: Events;
@@ -16,9 +16,9 @@ const folder = (name: string) => ({ pages: [], screens: [screen(name)] });
 const message = (instanceId: string, revision: number, name: string, paths?: unknown): string =>
   JSON.stringify({ instanceId, revision, ...folder(name), ...(paths === undefined ? {} : { paths }) });
 
-function openFeed(start: EntryDocumentData = { ...folder("Start"), live: { instanceId: "a", revision: 5 } }) {
+function openFeed(start = folder("Start"), revision: LiveRevision = { instanceId: "a", revision: 5 }) {
   vi.stubGlobal("EventSource", Events);
-  const stream = createDesignChangeFeed(start);
+  const stream = liveChangeFeed(start, revision);
   const seen: unknown[] = [];
   const unsubscribe = stream.feed.subscribe((changes) => seen.push([changes, stream.feed.versionOf("screens/a.html"), stream.feed.data().screens[0]?.name]));
   const stop = stream.connect();
@@ -64,18 +64,20 @@ test("reads everything after changes before the stream opened, or after a restar
   expect(seen).toEqual([["all", 1, "Changed"], ["all", 2, "Restarted"], [["screens/a.html"], 3, "Next"]]);
 });
 
-test("never opens the event stream for a built entry document", () => {
-  const events = vi.fn();
-  vi.stubGlobal("EventSource", events);
-  const stream = createDesignChangeFeed(folder("Built"));
-  const stop = stream.connect();
-  expect(events).not.toHaveBeenCalled();
-  expect(stream.feed.data()).toEqual(folder("Built"));
-  stop();
+test("a fixed feed keeps the data of the entry document without other fields, and never notifies", () => {
+  const built = { ...folder("Built"), kind: "static" };
+  const feed = fixedChangeFeed(built);
+  const listener = vi.fn();
+  const unsubscribe = feed.subscribe(listener);
+  expect(feed.data()).toEqual(folder("Built"));
+  expect(feed.versionOf("screens/a.html")).toBe(0);
+  expect(feed.readError()).toBeUndefined();
+  unsubscribe();
+  expect(listener).not.toHaveBeenCalled();
 });
 
 test("gives the read error of the entry document, and of each later message", () => {
-  const { events, stream } = openFeed({ pages: [], screens: [], live: { instanceId: "a", revision: 0, readError: "denied" } });
+  const { events, stream } = openFeed({ pages: [], screens: [] }, { instanceId: "a", revision: 0, readError: "denied" });
   expect(stream.feed.readError()).toBe("denied");
   events.send(JSON.stringify({ instanceId: "a", revision: 1, ...folder("Readable"), paths: null }));
   expect(stream.feed.readError()).toBeUndefined();

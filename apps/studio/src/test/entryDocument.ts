@@ -1,6 +1,8 @@
-import { entryDocumentDataId, type EntryDocumentData } from "@access-design/shared/entryDocument";
+import { entryDocumentDataId, type StaticEntryDocumentData } from "@access-design/shared/entryDocument";
 
-export const entryData: EntryDocumentData = {
+/** The data of a built entry document. */
+export const entryData: StaticEntryDocumentData = {
+  kind: "static",
   pages: [{ path: "booking" }, { path: "empty" }],
   screens: [
     { path: "screens/booking/a #.html", page: "booking", name: "Choose" },

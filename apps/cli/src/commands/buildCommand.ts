@@ -23,7 +23,7 @@ export async function buildCommand(options: BuildOptions): Promise<number> {
   const data = await readDesignFolderData(designDir);
   let target;
   try {
-    target = await writeEntryDocument(designDir, createEntryDocument(template, data));
+    target = await writeEntryDocument(designDir, createEntryDocument(template, { kind: "static", ...data }));
   } catch (error) {
     if (error instanceof EntryDocumentConflictError) return reportCommandError(error.message);
     throw error;

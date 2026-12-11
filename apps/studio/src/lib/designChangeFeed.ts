@@ -1,4 +1,3 @@
-import type { EmbeddedFiles, EntryDocumentData } from "@access-design/shared/entryDocument";
 import { designEventsPath, type DesignChange, type DesignFolderData, type LiveRevision } from "@access-design/shared/snapshot";
 import type { DesignChangeSet } from "./designChanges";
 import { isDesignFolderData, isLiveRevision } from "./designFolderData";
@@ -8,8 +7,6 @@ export type ChangeListener = (changes: DesignChangeSet) => void;
 
 /** The design folder data and its changes. */
 export interface DesignChangeFeed {
-  /** Files carried in the entry document for an exported canvas. */
-  embeddedFiles?: EmbeddedFiles;
   subscribe(listener: ChangeListener): () => void;
   /** Counts the changes to `path`, so resource URLs change when the file changes. */
   versionOf(path: string): number;
@@ -19,22 +16,32 @@ export interface DesignChangeFeed {
   readError(): string | undefined;
 }
 
+/** The data of an entry document that does not change, such as a built or exported one. */
+export function fixedChangeFeed(start: DesignFolderData): DesignChangeFeed {
+  const data: DesignFolderData = { pages: start.pages, screens: start.screens };
+  return {
+    subscribe: () => () => {},
+    versionOf: () => 0,
+    data: () => data,
+    readError: () => undefined,
+  };
+}
+
 /**
- * Starts from the data of the entry document. Only a live document follows the
+ * Starts from the data and revision of a live entry document, then follows the
  * event stream of the local process. Each message carries the data at its
  * revision. A message at the known revision changes nothing. The next revision
  * notifies its paths. A message that skips revisions, or one from a restarted
  * process, means that changes were missed, so listeners get `"all"`.
  * `EventSource` reconnects by itself.
  */
-export function createDesignChangeFeed(start: EntryDocumentData) {
+export function liveChangeFeed(start: DesignFolderData, revision: LiveRevision) {
   const listeners = new Set<ChangeListener>();
   const versions = new ResourceVersions();
   let data: DesignFolderData = { pages: start.pages, screens: start.screens };
-  let known: LiveRevision | undefined = start.live;
-  let readError = start.live?.readError;
+  let known: LiveRevision = revision;
+  let readError = revision.readError;
   const feed: DesignChangeFeed = {
-    ...(start.embeddedFiles && { embeddedFiles: start.embeddedFiles }),
     subscribe(listener) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
@@ -45,7 +52,7 @@ export function createDesignChangeFeed(start: EntryDocumentData) {
   };
   const receive = (message: unknown): void => {
     const change = readChange(message);
-    if (!change || !known) return;
+    if (!change) return;
     const previous = known;
     known = { instanceId: change.instanceId, revision: change.revision };
     const sameProcess = change.instanceId === previous.instanceId;
@@ -60,9 +67,8 @@ export function createDesignChangeFeed(start: EntryDocumentData) {
   };
   return {
     feed,
-    /** Opens the event stream of a live document. Returns the function that closes it. */
+    /** Opens the event stream. Returns the function that closes it. */
     connect(): () => void {
-      if (!start.live) return () => {};
       const events = new EventSource(designEventsPath.slice(1));
       events.onmessage = (event: MessageEvent<unknown>) => receive(event.data);
       return () => events.close();

@@ -1,6 +1,7 @@
 import { memo } from "react";
 import { pageTitle } from "@access-design/shared/pages";
 import type { DesignChangeFeed } from "../../lib/designChangeFeed";
+import type { DesignFiles } from "../../rendering";
 import type { ArrangementMetadata } from "@access-design/shared/screenMetadata";
 import { ScreenFrame, type FrameSize } from "../ScreenFrame";
 import type { PlacedGroup } from "./placement";
@@ -8,6 +9,7 @@ import type { PlacedGroup } from "./placement";
 interface CanvasWorldProps {
   groups: readonly PlacedGroup[];
   changes: DesignChangeFeed;
+  files: DesignFiles;
   focusedScreen: string | null;
   /** Arrangement problems keyed by screen path. */
   arrangementMessages: ReadonlyMap<string, readonly string[]>;
@@ -18,6 +20,7 @@ interface CanvasWorldProps {
 export const CanvasWorld = memo(function CanvasWorld({
   groups,
   changes,
+  files,
   focusedScreen,
   arrangementMessages,
   onFrameSize,
@@ -30,6 +33,7 @@ export const CanvasWorld = memo(function CanvasWorld({
           <ScreenFrame
             path={placed.screen.path}
             changes={changes}
+            files={files}
             focused={placed.screen.path === focusedScreen}
             arrangementMessages={arrangementMessages.get(placed.screen.path)}
             onFrameSize={onFrameSize}

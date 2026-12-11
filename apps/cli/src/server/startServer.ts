@@ -177,7 +177,7 @@ async function handleRequest(
   if (requested !== undefined && isEntryDocumentPath(designDir, requested)) {
     const { instanceId, revision, readError, pages, screens } = changes.current();
     const live = readError === undefined ? { instanceId, revision } : { instanceId, revision, readError };
-    const html = createEntryDocument(template, { pages, screens, live, designFolderId });
+    const html = createEntryDocument(template, { kind: "live", pages, screens, live, designFolderId });
     response.writeHead(200, {
       "Content-Type": contentTypeFor(entryDocumentName),
       "Content-Length": Buffer.byteLength(html),

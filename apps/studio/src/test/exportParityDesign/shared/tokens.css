@@ -1,0 +1,6 @@
+@import url("theme.css");
+
+:root {
+  --ink: rgb(17, 24, 39);
+  --mark: url("../images/mark.svg");
+}

@@ -1,13 +1,11 @@
-import { canvasClick, canvasKey, canvasPress, canvasWheel } from "./canvasEvents";
+import { createCanvasInteraction, type CanvasIntent } from "./canvasInteraction";
 import { updateFrameSizes, collectFrameBounds, createViewRequests } from "./canvasModel";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
-import { findScreenLink } from "../../rendering";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { createScreenLinkFlash, type ScreenLinkFlash } from "../../rendering";
 import { resolveFrameSize, type FrameSize } from "../ScreenFrame";
 import type { ArrangementMetadata } from "@access-design/shared/screenMetadata";
 import { arrangeScreens, recordArrangementMetadata } from "./arrangement";
 import { placeScreens } from "./placement";
-import { usePanGesture } from "./usePanGesture";
-import { useScreenLinkFlash } from "./useScreenLinkFlash";
 import { useWorldTransform } from "./useWorldTransform";
 import {
   fitView,
@@ -92,16 +90,44 @@ export function useCanvas({ screens, viewRequest, panelOpen, onClearFocus, onFol
     setView((previous) => panView(previous, dx, dy));
   };
 
-  const linkActions = { screenLinkAt: findScreenLink, followScreenLink: onFollowScreenLink };
-  const flashScreenLinks = useScreenLinkFlash(worldRef);
-  const { pressMoved, ...pan } = usePanGesture((event) => canvasPress(event, { ...linkActions, clearFocus: onClearFocus }), panBy);
-  const onClick = (event: MouseEvent<HTMLElement>): void =>
-    canvasClick({ target: event.target, detail: event.detail, moved: pressMoved() }, { ...linkActions, flashScreenLinks });
+  const flash = useRef<ScreenLinkFlash | undefined>(undefined);
+  useEffect(() => {
+    const world = worldRef.current;
+    if (!world) return;
+    const created = createScreenLinkFlash(world);
+    flash.current = created;
+    return () => {
+      created.stop();
+      flash.current = undefined;
+    };
+  }, [worldRef]);
 
-  // Wheel pans, and Ctrl or Cmd with the wheel zooms. React wheel listeners are
-  // passive, so this one is added directly to cancel page scrolling and browser zoom.
+  const perform = (intent: CanvasIntent | undefined): void => {
+    switch (intent?.kind) {
+      case "pan": return panBy(intent.dx, intent.dy);
+      case "zoom": return zoomBy(intent.factor);
+      case "clearFocus": return onClearFocus();
+      case "follow": return onFollowScreenLink(intent.link);
+      case "flash": return flash.current?.flash();
+      case undefined: return;
+      default: return intent satisfies never;
+    }
+  };
+
+  const [interaction] = useState(createCanvasInteraction);
+  const onPointerEnd = (event: PointerEvent<HTMLElement>): void => perform(interaction.pointerEnd(event));
+  const listeners = {
+    onPointerDown: (event: PointerEvent<HTMLElement>): void => perform(interaction.pointerDown(event)),
+    onPointerMove: (event: PointerEvent<HTMLElement>): void => perform(interaction.pointerMove(event)),
+    onPointerUp: onPointerEnd,
+    onPointerCancel: onPointerEnd,
+    onClick: (event: MouseEvent<HTMLElement>): void => perform(interaction.click(event)),
+    onKeyDown: (event: KeyboardEvent<HTMLElement>): void => perform(interaction.key(event)),
+  };
+
+  // React wheel listeners are passive, so this one is added directly to cancel page scrolling and browser zoom.
   const wheel = useRef<(event: WheelEvent) => void>(() => undefined);
-  wheel.current = (event) => canvasWheel(event, { panBy, zoomBy });
+  wheel.current = (event) => perform(interaction.wheel(event));
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -110,14 +136,9 @@ export function useCanvas({ screens, viewRequest, panelOpen, onClearFocus, onFol
     return () => canvas.removeEventListener("wheel", onWheel);
   }, []);
 
-  const onKeyDown = (event: KeyboardEvent<HTMLElement>): void =>
-    canvasKey(event, { panBy, zoomBy, ...linkActions });
-
   return {
     canvasRef,
-    onKeyDown,
-    onClick,
-    pan,
+    listeners,
     worldRef,
     groups,
     arrangementMessages: arrangement.messages,

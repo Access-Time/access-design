@@ -5,10 +5,8 @@ import {
   type ScreenAxis,
 } from "@access-design/shared/screenMetadata";
 import type { DesignChangeFeed } from "../../lib/designChangeFeed";
-import { designResourceUrl, embeddedDesignUrl } from "../../lib/designResourceUrl";
 import { followRead } from "../../lib/followRead";
-import { knownScreenPaths } from "../../lib/knownScreenPaths";
-import { markScreenLinkAvailability, ScreenLoadError, type PreparedScreen } from "../../rendering";
+import { markScreenLinkAvailability, ScreenLoadError, type DesignFiles, type PreparedScreen } from "../../rendering";
 import { loadScreen, type LoadScreen } from "./loadScreen";
 
 export interface FrameSize {
@@ -79,8 +77,8 @@ interface Mounted {
 }
 
 /**
- * Loads the screen at `path`, follows changes to the files it depends on, and
- * decides what its frame shows and which size it reports.
+ * Loads the screen at `path` from `files`, follows changes to the files it
+ * depends on, and decides what its frame shows and which size it reports.
  *
  * Order of work, whatever order the caller attaches and detaches in:
  * - Attach: mount the screen, read its authored CSS size, publish the state, then report the size.
@@ -91,6 +89,7 @@ interface Mounted {
 export function watchScreenFrame(
   path: string,
   changes: DesignChangeFeed,
+  files: DesignFiles,
   { onState, onFrameSize, onArrangementMetadata }: ScreenFrameListeners,
   load: LoadScreen = loadScreen,
 ): () => void {
@@ -109,7 +108,7 @@ export function watchScreenFrame(
 
   // The data can change without a change to this screen, such as when a linked screen is removed.
   const markLinks = (): void => {
-    if (mounted) markScreenLinkAvailability(mounted.host, knownScreenPaths(changes.data()));
+    if (mounted) markScreenLinkAvailability(mounted.host, changes.data());
   };
   const stopMarking = changes.subscribe(markLinks);
 
@@ -146,10 +145,9 @@ export function watchScreenFrame(
   };
 
   onState(loadingFrame);
-  const { embeddedFiles } = changes;
   const read = followRead(changes, {
     watch: [path],
-    load: () => load(designResourceUrl(path, embeddedFiles ? embeddedDesignUrl : undefined), path, changes.versionOf, loads.signal, embeddedFiles),
+    load: () => load(path, files, loads.signal),
     loaded(screen, watched) {
       version = acceptVersion(version, screen);
       publish();
@@ -194,7 +192,9 @@ function frameState(version: Version, mounted: Mounted | undefined, attachFor: (
     status: "ready",
     name: screen.name,
     size: resolveFrameSize(screen.size, cssSize),
-    messages: rejected ? [...rejected, retainedVersionMessage] : screen.diagnostics.map((diagnostic) => diagnostic.message),
+    messages: rejected
+      ? [...rejected, retainedVersionMessage, ...screen.fileProblems]
+      : [...screen.diagnostics.map((diagnostic) => diagnostic.message), ...screen.fileProblems],
     attach: attachFor(screen),
   };
 }
