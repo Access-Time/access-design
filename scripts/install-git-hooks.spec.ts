@@ -1,0 +1,81 @@
+import { execFile } from "node:child_process";
+import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { afterEach, beforeEach, expect, test } from "vitest";
+import { git, gitTestEnv } from "./gitTestEnv.js";
+
+const script = fileURLToPath(new URL("./install-git-hooks.mjs", import.meta.url));
+let dir = "";
+
+beforeEach(async () => {
+  dir = await realpath(await mkdtemp(join(tmpdir(), "install-git-hooks-")));
+});
+
+afterEach(async () => {
+  await rm(dir, { recursive: true, force: true });
+});
+
+async function install(cwd: string) {
+  const { stdout } = await promisify(execFile)(process.execPath, [script], { cwd, env: gitTestEnv() });
+  return stdout;
+}
+
+async function hooksPath(cwd: string) {
+  return git(cwd, ["config", "--get", "core.hooksPath"]).catch(() => null);
+}
+
+test("an unset hooks path is set to .githooks, with a line about .git/hooks/ and worktrees", async () => {
+  await git(dir, ["init", "-q"]);
+
+  const output = await install(dir);
+
+  expect(await hooksPath(dir)).toBe(".githooks");
+  expect(output).toBe(
+    "prepare: set core.hooksPath=.githooks for all worktrees of this repository, so hooks in .git/hooks/ no longer run.\n",
+  );
+});
+
+test.each([
+  { name: ".githooks", value: () => ".githooks" },
+  { name: ".githooks/", value: () => ".githooks/" },
+  { name: "./.githooks", value: () => "./.githooks" },
+  { name: "an absolute path to .githooks", value: () => join(dir, ".githooks") },
+])("a hooks path of $name already means .githooks, so it stays and nothing prints", async ({ value }) => {
+  await git(dir, ["init", "-q"]);
+  await git(dir, ["config", "core.hooksPath", value()]);
+
+  const output = await install(dir);
+
+  expect(await hooksPath(dir)).toBe(value());
+  expect(output).toBe("");
+});
+
+test("another hooks path stays, and one line says the pre-push hook is not active", async () => {
+  await git(dir, ["init", "-q"]);
+  await git(dir, ["config", "core.hooksPath", ".husky"]);
+
+  const output = await install(dir);
+
+  expect(await hooksPath(dir)).toBe(".husky");
+  expect(output).toBe(
+    "prepare: kept core.hooksPath=.husky, so .githooks/pre-push is not active. Run `pnpm verify` before you push.\n",
+  );
+});
+
+test("outside a git work tree, nothing is set and nothing prints", async () => {
+  expect(await install(dir)).toBe("");
+});
+
+test("in a folder below the top of another repository, the hooks path is not set", async () => {
+  await git(dir, ["init", "-q"]);
+  const nested = join(dir, "vendor", "access-design");
+  await mkdir(nested, { recursive: true });
+
+  const output = await install(nested);
+
+  expect(await hooksPath(dir)).toBeNull();
+  expect(output).toBe("");
+});

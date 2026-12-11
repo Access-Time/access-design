@@ -2,10 +2,16 @@
 // `.githooks/`, so the pre-push hook runs `pnpm verify`. It keeps a hooks path
 // that the contributor already set to a different folder.
 import { execFileSync } from "node:child_process";
+import { realpathSync } from "node:fs";
+import { resolve } from "node:path";
 
 const HOOKS_PATH = ".githooks";
 
-// Returns the trimmed output, or null when git is missing or the command fails.
+/**
+ * Returns the trimmed output, or null when git is missing or the command fails.
+ * @param {string[]} args
+ * @returns {string | null}
+ */
 function git(args) {
   try {
     return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
@@ -14,13 +20,31 @@ function git(args) {
   }
 }
 
+/**
+ * Resolves a path, and follows symlinks when the path exists.
+ * @param {string} path
+ */
+function realOrResolved(path) {
+  try {
+    return realpathSync(path);
+  } catch {
+    return resolve(path);
+  }
+}
+
 // Outside a git work tree, such as a package install, there is nothing to set.
-if (git(["rev-parse", "--is-inside-work-tree"]) === "true") {
-  // `git config --get` fails when the key is unset.
-  const current = git(["config", "--get", "core.hooksPath"]);
+// Below the top folder, this package is inside another repository, so leave it alone.
+if (git(["rev-parse", "--is-inside-work-tree"]) === "true" && git(["rev-parse", "--show-prefix"]) === "") {
+  const top = git(["rev-parse", "--show-toplevel"]) ?? process.cwd();
+  // `git config --get` fails when the key is unset. `--type=path` expands `~/`.
+  const current = git(["config", "--type=path", "--get", "core.hooksPath"]);
   if (current === null) {
-    git(["config", "core.hooksPath", HOOKS_PATH]);
-  } else if (current !== HOOKS_PATH) {
+    if (git(["config", "core.hooksPath", HOOKS_PATH]) !== null) {
+      console.log(
+        `prepare: set core.hooksPath=${HOOKS_PATH} for all worktrees of this repository, so hooks in .git/hooks/ no longer run.`,
+      );
+    }
+  } else if (realOrResolved(resolve(top, current)) !== realOrResolved(resolve(top, HOOKS_PATH))) {
     console.log(
       `prepare: kept core.hooksPath=${current}, so ${HOOKS_PATH}/pre-push is not active. Run \`pnpm verify\` before you push.`,
     );
