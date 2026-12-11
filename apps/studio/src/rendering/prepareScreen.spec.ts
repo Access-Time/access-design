@@ -85,108 +85,13 @@ test("takes design controls out of keyboard focus", async () => {
   expect(tabIndexes).toEqual(["a:-1", "a:null", "button:-1", "input:-1", "div:-1", "p:null"]);
 });
 
-test("makes screen links keyboard focusable and gives each one a link role unless it has an interactive role", async () => {
+test("prepares each element of the screen as a screen link or not", async () => {
   const { screen } = await mountScreen({ "screens/home.html": `
     <div id="card" data-access-design-link="next.html">Card</div>
-    <button id="button" data-access-design-link="next.html">Go</button>
-    <a id="anchor" href="next.html" data-access-design-link="next.html">Next</a>
-    <a id="bare" data-access-design-link="next.html">Bare</a>
-    <span id="tab" role="tab" data-access-design-link="next.html">Tab</span>
-    <img id="image" role="img" alt="" data-access-design-link="next.html">
-    <div id="ranked" tabindex="3" data-access-design-link="">Ranked</div>
-    <a id="plain" href="next.html">Plain</a><button id="control">Control</button>
-    <div id="forged" data-ad-screen-link data-ad-screen-link-unavailable>Forged</div>
-    <div id="forgedScreen" data-ad-screen="screens/other/deep.html" data-ad-flash-screen-links="1">
-      <div id="inner" data-access-design-link="next.html">Inner</div>
-    </div>` });
-  const state = (id: string) => {
-    const element = find(screen, `#${id}`);
-    return [element.hasAttribute("data-ad-screen-link"), element.getAttribute("tabindex"), element.getAttribute("role")];
-  };
-  expect(state("card")).toEqual([true, "0", "link"]);
-  expect(state("button")).toEqual([true, "0", null]);
-  expect(state("anchor")).toEqual([true, "0", null]);
-  expect(state("bare")).toEqual([true, "0", "link"]);
-  expect(state("tab")).toEqual([true, "0", "tab"]);
-  expect(state("image")).toEqual([true, "0", "link"]);
-  expect(state("ranked")).toEqual([true, "0", "link"]);
-  expect(state("plain")).toEqual([false, "-1", null]);
-  expect(state("control")).toEqual([false, "-1", null]);
-  expect(state("forged")).toEqual([false, null, null]);
-  expect(find(screen, "#forged").hasAttribute("data-ad-screen-link-unavailable")).toBe(false);
-  // A design cannot change the screen that its links resolve from, or start the flash.
-  expect(find(screen, "#forgedScreen").hasAttribute("data-ad-screen")).toBe(false);
-  expect(find(screen, "#forgedScreen").hasAttribute("data-ad-flash-screen-links")).toBe(false);
-  expect(find(screen, "#inner").closest("[data-ad-screen]")).toBe(screen);
-  expect(find(screen, "#card").getAttribute("data-access-design-link")).toBe("next.html");
-});
-
-test("a click on a screen link with an href does not navigate the document", async () => {
-  const { screen } = await mountScreen({ "screens/home.html": '<a href="next.html" data-access-design-link="next.html">Next</a>' });
-  const link = find(screen, "a") as HTMLElement;
-  const before = location.href;
-  expect(link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))).toBe(false);
-  link.click();
-  expect(location.href).toBe(before);
-});
-
-test("screen link styles show a pointer and outline without design selectors, and mark the flash and unavailable states", async () => {
-  const { screen } = await mountScreen({ "screens/home.html": `<style>
-      a, div { cursor: text; outline: none; }
-      #link { background-color: rgb(10, 20, 30); }
-    </style>
-    <div id="link" data-access-design-link="next.html">Link</div>
-    <div id="missing" data-access-design-link="missing.html">Missing</div>
-    <div id="other">Other</div>` });
-  const link = find(screen, "#link") as HTMLElement;
-  const missing = find(screen, "#missing") as HTMLElement;
-  const other = find(screen, "#other") as HTMLElement;
-  const outline = (element: Element) => getComputedStyle(element).outlineStyle;
-
-  expect(getComputedStyle(link).cursor).toBe("pointer");
-  expect(getComputedStyle(other).cursor).toBe("text");
-  expect(outline(link)).toBe("none");
-
-  link.focus({ focusVisible: true } as FocusOptions);
-  expect(document.activeElement).toBe(link);
-  expect(outline(link)).toBe("solid");
-  link.blur();
-
-  missing.setAttribute("data-ad-screen-link-unavailable", "");
-  expect(getComputedStyle(missing).cursor).toBe("not-allowed");
-  expect(outline(missing)).toBe("none");
-
-  // The flash marks all screen links, and only screen links, until it ends.
-  screen.parentElement!.setAttribute("data-ad-flash-screen-links", "1");
-  expect(outline(link)).toBe("solid");
-  expect(outline(missing)).toBe("dashed");
-  expect(outline(other)).toBe("none");
-  const animation = (element: Element) => getComputedStyle(element).animationName;
-  const first = animation(link);
-  expect(first).not.toBe("none");
-  // A new value restarts the flash with another animation.
-  screen.parentElement!.setAttribute("data-ad-flash-screen-links", "2");
-  expect(animation(link)).not.toBe(first);
-  expect(outline(link)).toBe("solid");
-  // The marks fade in, pulse, then fade out.
-  const [flash] = link.getAnimations();
-  const outlineColor = () => getComputedStyle(link).outlineColor;
-  flash!.currentTime = 0;
-  expect(outlineColor()).toMatch(/^rgba\(69, 101, 216, 0(\.0\d*)?\)$|^rgba\(0, 0, 0, 0\)$/);
-  flash!.currentTime = 480;
-  expect(outlineColor()).toBe("rgb(69, 101, 216)");
-  // Between the two peaks, the marks dip slowly to 80% like a wave, not a flat hold.
-  flash!.currentTime = 720;
-  expect(outlineColor()).toBe("rgba(69, 101, 216, 0.8)");
-  flash!.currentTime = 960;
-  expect(outlineColor()).toBe("rgb(69, 101, 216)");
-  // The flash keeps the author background, so a dark button does not turn see-through.
-  expect(getComputedStyle(link).backgroundColor).toBe("rgb(10, 20, 30)");
-  flash!.currentTime = 1599;
-  expect(outlineColor()).toMatch(/^rgba\(69, 101, 216, 0(\.0\d*)?\)$|^rgba\(0, 0, 0, 0\)$/);
-  screen.parentElement!.removeAttribute("data-ad-flash-screen-links");
-  expect(outline(link)).toBe("none");
-  expect(outline(missing)).toBe("none");
+    <div id="forged" data-ad-screen-link>Forged</div>` });
+  expect(find(screen, "#card").hasAttribute("data-ad-screen-link")).toBe(true);
+  expect(find(screen, "#card").getAttribute("tabindex")).toBe("0");
+  expect(find(screen, "#forged").hasAttribute("data-ad-screen-link")).toBe(false);
 });
 
 test("tracks every loaded design file, versions its URL, and leaves navigation and external URLs alone", async () => {

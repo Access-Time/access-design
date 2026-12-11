@@ -7,7 +7,6 @@ import {
 import type { DesignChangeFeed } from "../../lib/designChangeFeed";
 import { designResourceUrl, embeddedDesignUrl } from "../../lib/designResourceUrl";
 import { followRead } from "../../lib/followRead";
-import { knownScreenPaths } from "../../lib/knownScreenPaths";
 import { markScreenLinkAvailability, ScreenLoadError, type PreparedScreen } from "../../rendering";
 import { loadScreen, type LoadScreen } from "./loadScreen";
 
@@ -109,7 +108,7 @@ export function watchScreenFrame(
 
   // The data can change without a change to this screen, such as when a linked screen is removed.
   const markLinks = (): void => {
-    if (mounted) markScreenLinkAvailability(mounted.host, knownScreenPaths(changes.data()));
+    if (mounted) markScreenLinkAvailability(mounted.host, changes.data());
   };
   const stopMarking = changes.subscribe(markLinks);
 

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { screenLinkFlashStrength } from "./screenBaseStyles";
+import { screenLinkFlashStrength } from "./screenLinkStyles";
 
 const samples = Array.from({ length: 1001 }, (_, step) => screenLinkFlashStrength(step / 1000));
 

@@ -1,16 +1,11 @@
 import type { EmbeddedFiles } from "@access-design/shared/entryDocument";
-import { screenLinkAttribute } from "@access-design/shared/screenLinks";
-import { focusableSelector, hasInteractiveRole, makeInteractionsInert } from "./inertInteractions";
+import { focusableSelector, makeInteractionsInert } from "./inertInteractions";
 import { designPathOf, embeddedDesignUrl } from "../lib/designResourceUrl";
 import { fetchWithRetry } from "../lib/fetchWithRetry";
 import { resolveInlineStyleUrls, resolveReference, resolveSrcset, type LinkResource } from "./resourceUrls";
-import {
-  flashScreenLinksAttribute,
-  installScreenBaseStyles,
-  screenAttribute,
-  studioScreenLinkAttribute,
-  unavailableScreenLinkAttribute,
-} from "./screenBaseStyles";
+import { screenAttribute } from "./screenAttribute";
+import { installScreenBaseStyles } from "./screenBaseStyles";
+import { prepareScreenLink } from "./screenLinks";
 import {
   readScreenMetadata,
   type PartialScreenSize,
@@ -207,22 +202,6 @@ function sanitizeAndResolve(source: Document, sourceUrl: URL, link: LinkResource
     // A large page shows hundreds of images. Decoding them must not block the canvas.
     if (element.localName === "img" && !element.hasAttribute("decoding")) element.setAttribute("decoding", "async");
   }
-}
-
-/**
- * Screen links stay in keyboard focus so a reviewer can follow them.
- * The design cannot set the Studio states itself.
- */
-function prepareScreenLink(element: Element): void {
-  // A forged screen attribute would change the screen that links resolve from.
-  element.removeAttribute(screenAttribute);
-  element.removeAttribute(flashScreenLinksAttribute);
-  element.removeAttribute(unavailableScreenLinkAttribute);
-  const isScreenLink = element.hasAttribute(screenLinkAttribute);
-  element.toggleAttribute(studioScreenLinkAttribute, isScreenLink);
-  if (!isScreenLink) return;
-  element.setAttribute("tabindex", "0");
-  if (!hasInteractiveRole(element)) element.setAttribute("role", "link");
 }
 
 function createDocumentCopy(source: Document): HTMLElement {

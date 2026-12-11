@@ -1,6 +1,6 @@
 import type { ScreenRecord } from "@access-design/shared/snapshot";
 import type { DesignChangeFeed } from "../../lib/designChangeFeed";
-import type { ScreenLinkTarget } from "../../rendering";
+import type { ScreenLink } from "../../rendering";
 
 export interface CanvasMessage {
   title: string;
@@ -22,7 +22,7 @@ export interface CanvasProps {
   viewRequest: ViewRequest;
   panelOpen: boolean;
   onClearFocus(): void;
-  onFollowScreenLink(link: ScreenLinkTarget): void;
+  onFollowScreenLink(link: ScreenLink): void;
   message?: CanvasMessage;
 }
 

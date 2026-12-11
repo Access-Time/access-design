@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import type { ScreenRecord } from "@access-design/shared/snapshot";
 import { useDesignChanges } from "../../hooks/useDesignChanges";
-import type { ScreenLinkTarget } from "../../rendering";
+import type { ScreenLink } from "../../rendering";
 import { studioReducer } from "./studioState";
 import { shownScreens, canvasMessage, startStudio } from "./appModel";
 import { escapeClearsFocus } from "./escapeKey";
@@ -40,7 +40,7 @@ export function useApp() {
   const selectPage = (page: string | null): void => dispatch({ type: "selectPage", page });
   const focusScreen = (screen: ScreenRecord): void => dispatch({ type: "focusScreen", screen });
   const clearFocus = useCallback(() => dispatch({ type: "clearFocus" }), []);
-  const followScreenLink = ({ source, value }: ScreenLinkTarget): void => dispatch({ type: "followScreenLink", source, value });
+  const followScreenLink = (link: ScreenLink): void => dispatch({ type: "followScreenLink", link });
 
   // Listen on the document so Escape works wherever keyboard focus is, such as
   // on a Pages panel button right after a screen is chosen.

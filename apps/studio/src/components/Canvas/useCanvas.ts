@@ -1,7 +1,7 @@
 import { canvasClick, canvasKey, canvasPress, canvasWheel } from "./canvasEvents";
 import { updateFrameSizes, collectFrameBounds, createViewRequests } from "./canvasModel";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
-import { findScreenLink } from "../../rendering";
+import { screenLinkAt } from "../../rendering";
 import { resolveFrameSize, type FrameSize } from "../ScreenFrame";
 import type { ArrangementMetadata } from "@access-design/shared/screenMetadata";
 import { arrangeScreens, recordArrangementMetadata } from "./arrangement";
@@ -92,7 +92,7 @@ export function useCanvas({ screens, viewRequest, panelOpen, onClearFocus, onFol
     setView((previous) => panView(previous, dx, dy));
   };
 
-  const linkActions = { screenLinkAt: findScreenLink, followScreenLink: onFollowScreenLink };
+  const linkActions = { screenLinkAt, followScreenLink: onFollowScreenLink };
   const flashScreenLinks = useScreenLinkFlash(worldRef);
   const { pressMoved, ...pan } = usePanGesture((event) => canvasPress(event, { ...linkActions, clearFocus: onClearFocus }), panBy);
   const onClick = (event: MouseEvent<HTMLElement>): void =>

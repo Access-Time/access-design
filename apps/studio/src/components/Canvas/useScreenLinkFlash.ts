@@ -1,5 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
-import { createScreenLinkFlash, type ScreenLinkFlash } from "./screenLinkFlash";
+import { createScreenLinkFlash, type ScreenLinkFlash } from "../../rendering";
 
 /** Connects the screen link flash to the canvas world in `worldRef`. Returns the function that starts a flash. */
 export function useScreenLinkFlash(worldRef: RefObject<HTMLElement | null>): () => void {

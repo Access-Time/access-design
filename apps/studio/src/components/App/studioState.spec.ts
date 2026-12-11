@@ -147,7 +147,7 @@ describe("following a screen link", () => {
   const onStart = studioReducer(studioReducer(initialStudioState, { type: "dataLoaded", data: linked }), { type: "focusScreen", screen: start });
   const message = "The linked screen is not available.";
   const follow = (state: StudioState, value: string, source = start.path) =>
-    studioReducer(state, { type: "followScreenLink", source, value });
+    studioReducer(state, { type: "followScreenLink", link: { source, value } });
 
   test("an available link on the same page focuses its target like a screen choice", () => {
     const followed = follow(onStart, "choose.html#step");

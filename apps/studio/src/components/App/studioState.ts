@@ -1,9 +1,8 @@
 import { isInPage } from "@access-design/shared/pages";
-import { resolveScreenLink } from "@access-design/shared/screenLinks";
 import type { DesignFolderData, ScreenRecord } from "@access-design/shared/snapshot";
 import type { ViewRequest } from "../Canvas";
-import { knownScreenPaths } from "../../lib/knownScreenPaths";
 import { navigationPages } from "../../lib/navigationPages";
+import { screenLinkTarget, type ScreenLink } from "../../rendering/screenLinks";
 
 /** The canvas message after a reviewer follows a screen link whose target is not available. */
 export const unavailableScreenLinkMessage = "The linked screen is not available.";
@@ -49,8 +48,8 @@ export type StudioAction =
   | { type: "selectPage"; page: string | null }
   | { type: "focusScreen"; screen: ScreenRecord }
   | { type: "clearFocus" }
-  /** Follow the screen link with the raw `value` in the screen at the `source` path. */
-  | { type: "followScreenLink"; source: string; value: string }
+  /** Follow a screen link that a reviewer chose in a screen. */
+  | { type: "followScreenLink"; link: ScreenLink }
   /** Show what a URL names, such as a shared link or a Back or Forward step. */
   | { type: "openLocation"; location: StudioLocation };
 
@@ -72,7 +71,7 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
     case "focusScreen":
       return { ...showScreen(withoutMessage(state), action.screen, state.selectedPage), historyEntry: "push" };
     case "followScreenLink":
-      return followScreenLink(state, action.source, action.value);
+      return followScreenLink(state, action.link);
     case "clearFocus":
       // With nothing focused, a press on the canvas is not a navigation, so the message stays.
       if (state.focusedScreen === null) return state;
@@ -86,10 +85,9 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
  * An available target shows as a screen choice does. An unavailable one keeps
  * the view, the focus, and the history, and sets the message.
  */
-function followScreenLink(state: StudioState, source: string, value: string): StudioState {
+function followScreenLink(state: StudioState, link: ScreenLink): StudioState {
   if (!state.data) return state;
-  const target = resolveScreenLink(source, value, knownScreenPaths(state.data));
-  const screen = target.kind === "screen" ? state.data.screens.find((candidate) => candidate.path === target.path) : undefined;
+  const screen = screenLinkTarget(link, state.data);
   if (!screen) return { ...state, historyEntry: "replace", screenLinkMessage: unavailableScreenLinkMessage };
   return { ...showScreen(withoutMessage(state), screen, state.selectedPage), historyEntry: "push" };
 }

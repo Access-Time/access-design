@@ -1,4 +1,4 @@
-import type { ScreenLinkTarget } from "../../rendering";
+import type { ScreenLink } from "../../rendering";
 import { keyboardMovement } from "./canvasModel";
 import { wheelZoomStep } from "./view";
 
@@ -9,8 +9,8 @@ interface CanvasActions {
 
 interface ScreenLinkActions {
   /** The screen link that holds the event target, if any. */
-  screenLinkAt(target: unknown): ScreenLinkTarget | undefined;
-  followScreenLink(link: ScreenLinkTarget): void;
+  screenLinkAt(target: unknown): ScreenLink | undefined;
+  followScreenLink(link: ScreenLink): void;
 }
 
 export function canvasWheel(event: Pick<WheelEvent, "preventDefault" | "ctrlKey" | "metaKey" | "deltaX" | "deltaY">, actions: CanvasActions): void {
