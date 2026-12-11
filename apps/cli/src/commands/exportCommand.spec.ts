@@ -79,6 +79,7 @@ test("lists the exported screens with every page that holds them", async ({ root
   expect(await exportCommand({ designDir: root, studioDir: root, output, selectors: ["Step"] })).toBe(0);
   const data = /<script type="application\/json" id="access-design-data">(.*?)<\/script>/s.exec(await readFile(output, "utf8"))?.[1];
   expect(JSON.parse(data ?? "null")).toMatchObject({
+    kind: "export",
     pages: [{ path: "sign-in" }, { path: "sign-in/reset" }, { path: "sign-in/reset/mobile" }],
     screens: [{ path: "screens/sign-in/reset/mobile/step.html", page: "sign-in/reset/mobile", name: "Step" }],
   });

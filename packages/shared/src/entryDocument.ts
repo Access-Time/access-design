@@ -1,27 +1,40 @@
 import type { DesignFolderData, LiveRevision } from "./snapshot.js";
 
 /**
- * The data in an entry document. `access-design build` writes the document to
- * the design folder. `access-design run` makes the same document in memory for
- * each request. `access-design export` includes the selected screens and their
- * resources. The data gives Studio the screen names and paths in each case.
+ * The data in an entry document. Its `kind` names the command that made the
+ * document, and each kind carries only its own fields. The data gives Studio
+ * the pages and screens in each case.
  */
-export interface EntryDocumentData extends DesignFolderData {
+export type EntryDocumentData = LiveEntryDocumentData | StaticEntryDocumentData | ExportEntryDocumentData;
+
+/** The document that `access-design run` makes in memory for each request. */
+export interface LiveEntryDocumentData extends DesignFolderData {
+  kind: "live";
+  /** Studio follows the live event stream from this revision. */
+  live: LiveRevision;
   /**
-   * Only in a document that `access-design run` serves. Studio follows the
-   * live event stream from this revision. A built document has none, so Studio
-   * never requests the event stream.
+   * An opaque ID of the design folder. Every process serves its folder at the
+   * root of the same default origin, so Studio uses the ID to keep browser
+   * storage of one folder apart from another.
    */
-  live?: LiveRevision;
-  /**
-   * Only in a document that `access-design run` serves: an opaque ID of the
-   * design folder. Every process serves its folder at the root of the same
-   * default origin, so Studio uses the ID to keep browser storage of one
-   * folder apart from another. A built document has none.
-   */
-  designFolderId?: string;
-  /** Present only in a self-contained export. */
-  embeddedFiles?: EmbeddedFiles;
+  designFolderId: string;
+}
+
+/**
+ * The document that `access-design build` writes to the design folder. Studio
+ * reads the design files beside it and never requests the event stream.
+ */
+export interface StaticEntryDocumentData extends DesignFolderData {
+  kind: "static";
+}
+
+/**
+ * The self-contained document that `access-design export` writes. It lists the
+ * selected screens and every page that holds one of them, and carries their files.
+ */
+export interface ExportEntryDocumentData extends DesignFolderData {
+  kind: "export";
+  embeddedFiles: EmbeddedFiles;
 }
 
 export interface EmbeddedFiles {

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { canvasMessage, shownScreens, startStudio } from "./appModel";
+import { designSourceOf, readDesignSource } from "./designSource";
 import { initialStudioState } from "./studioState";
 import { entryData, entryPage } from "../../test/entryDocument";
 
@@ -36,50 +37,44 @@ test("distinguishes loading, initial failure, empty design folder, and empty pag
   expect(canvasMessage({ ...initialStudioState, data }, data.screens)).toBeUndefined();
 });
 
-test("starts from the data of the entry document", () => {
-  const live = { ...entryData, live: { instanceId: "a", revision: 2 } };
-  const start = startStudio(entryPage(JSON.stringify(live)));
-  expect(start.data).toEqual(live);
-  expect(start.state).toEqual({ ...initialStudioState, data: entryData, selectedPage: "booking" });
+const folderData = { pages: entryData.pages, screens: entryData.screens };
+const liveData = (readError?: string) => ({
+  ...entryData, kind: "live" as const, designFolderId: "a1",
+  live: readError === undefined ? { instanceId: "a", revision: 2 } : { instanceId: "a", revision: 0, readError },
+});
+const exportData = (screens = data.screens) => ({ kind: "export" as const, pages: data.pages, screens, embeddedFiles: { text: {}, assets: {} } });
+
+test("starts from the data of a live or built design source on its first page", () => {
+  const expected = { ...initialStudioState, data: folderData, selectedPage: "booking" };
+  expect(startStudio(designSourceOf(liveData(), "/"), "")).toEqual(expected);
+  expect(startStudio(designSourceOf(entryData, "/"), "")).toEqual(expected);
 });
 
 test("starts on the page and screen that the URL hash names", () => {
   const path = "screens/booking/a #.html";
-  const start = startStudio(entryPage(JSON.stringify(entryData), "/", "#page=booking&screen=screens/booking/a%20%23.html"));
-  expect(start.state).toMatchObject({ selectedPage: "booking", focusedScreen: path, viewRequest: { kind: "focus", path } });
-  expect(startStudio(entryPage(JSON.stringify(entryData), "/", "#page=missing")).state.selectedPage).toBe("booking");
+  const source = designSourceOf(entryData, "/");
+  expect(startStudio(source, "#page=booking&screen=screens/booking/a%20%23.html"))
+    .toMatchObject({ selectedPage: "booking", focusedScreen: path, viewRequest: { kind: "focus", path } });
+  expect(startStudio(source, "#page=missing").selectedPage).toBe("booking");
 });
 
-test("starts an export in Fit with the pages and screens of its data", () => {
-  const exported = { ...entryData, screens: data.screens, embeddedFiles: { text: {}, assets: {} } };
-  const start = startStudio(entryPage(JSON.stringify(exported), "/", "#screen=screens/booking/a.html"));
-  expect(start.data).toEqual(exported);
-  expect(start.state).toEqual({ ...initialStudioState, data: { pages: entryData.pages, screens: data.screens } });
-  expect(start.screenListsKey).toBeUndefined();
-});
-
-test("stores screen list choices per design folder: by folder ID when served live, by document URL when built", () => {
-  const live = JSON.stringify({ ...entryData, designFolderId: "a1", live: { instanceId: "a", revision: 0 } });
-  const other = JSON.stringify({ ...entryData, designFolderId: "b2", live: { instanceId: "b", revision: 0 } });
-  expect(startStudio(entryPage(live, "/")).screenListsKey).not.toBe(startStudio(entryPage(other, "/")).screenListsKey);
-  expect(startStudio(entryPage(live, "/")).screenListsKey).toBe(startStudio(entryPage(live, "/index.html")).screenListsKey);
-  const built = startStudio(entryPage(undefined, "/one/.design/index.html")).screenListsKey;
-  expect(startStudio(entryPage(undefined, "/one/.design/")).screenListsKey).toBe(built);
-  expect(startStudio(entryPage(undefined, "/two/.design/index.html")).screenListsKey).not.toBe(built);
-  expect(startStudio(entryPage(null, "/one/.design/")).screenListsKey).toBe(built);
+test("starts a source that shows all screens in Fit with every screen, whatever the URL hash names", () => {
+  const source = designSourceOf(exportData(), "/");
+  const state = startStudio(source, "#screen=screens/booking/a.html");
+  expect(state).toEqual({ ...initialStudioState, data: { pages: data.pages, screens: data.screens } });
+  expect(shownScreens(state, source.capabilities.showAllScreens)).toEqual(data.screens);
 });
 
 test("shows an error over an empty folder when the entry document has no valid data", () => {
-  const start = startStudio(entryPage(null));
-  expect(start.data).toEqual({ pages: [], screens: [] });
-  expect(canvasMessage(start.state, [])).toEqual({ title: expect.stringContaining("Run access-design build again"), alert: true });
+  const state = startStudio(readDesignSource(entryPage(null)), "#page=booking");
+  expect(state).toEqual({ ...initialStudioState, loadError: expect.stringContaining("Run access-design build again") });
+  expect(canvasMessage(state, [])).toEqual({ title: expect.stringContaining("Run access-design build again"), alert: true });
 });
 
-test("shows why the local process could not read the design folder", () => {
-  const failed = { pages: [], screens: [], live: { instanceId: "a", revision: 0, readError: "Could not read the design folder: EACCES" } };
-  const start = startStudio(entryPage(JSON.stringify(failed), "/", "#page=booking"));
-  expect(start.data).toEqual(failed);
-  expect(start.state.data).toBeUndefined();
-  expect(start.state.pendingLocation).toEqual({ page: "booking", screen: null });
-  expect(canvasMessage(start.state, [])).toEqual({ title: "Could not read the design folder: EACCES", alert: true });
+test("shows why the local process could not read the design folder, and keeps the URL location for the first data", () => {
+  const failed = { ...liveData("Could not read the design folder: EACCES"), pages: [], screens: [] };
+  const state = startStudio(designSourceOf(failed, "/"), "#page=booking");
+  expect(state.data).toBeUndefined();
+  expect(state.pendingLocation).toEqual({ page: "booking", screen: null });
+  expect(canvasMessage(state, [])).toEqual({ title: "Could not read the design folder: EACCES", alert: true });
 });

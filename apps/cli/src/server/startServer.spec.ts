@@ -102,6 +102,7 @@ test("answers / and /index.html with a live entry document of the current folder
     expect(entryData(html)).toEqual({
       pages: [{ path: "booking" }],
       screens: [{ path: "screens/booking/a.html", page: "booking", name: "Choose" }],
+      kind: "live",
       live: { instanceId: expect.any(String), revision: 0 },
       designFolderId: expect.any(String),
     });
@@ -341,6 +342,7 @@ test.skipIf(process.getuid?.() === 0)("serves an entry document that says why th
   expect(entryData(await (await fetch(server.url)).text())).toEqual({
     pages: [],
     screens: [],
+    kind: "live",
     live: { instanceId: expect.any(String), revision: 0, readError: expect.stringMatching(/^Could not read the design folder: .*EACCES/) },
     designFolderId: expect.any(String),
   });

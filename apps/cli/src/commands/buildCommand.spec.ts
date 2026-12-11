@@ -32,7 +32,7 @@ test("writes the entry document, reports it, and returns zero", async ({ folders
   await writeFile(path.join(folders.designDir, "screens/home.html"), "<title>Home</title>");
   expect(await buildCommand(folders)).toBe(0);
   const target = path.join(folders.designDir, "index.html");
-  expect(await readFile(target, "utf8")).toContain('"name":"Home"');
+  expect(await readFile(target, "utf8")).toContain('{"kind":"static","pages":[],"screens":[{"path":"screens/home.html","page":"","name":"Home"}]}');
   expect(stdout).toHaveBeenCalledWith(`Built ${target} with 1 screen.`);
   expect(await buildCommand(folders)).toBe(0);
 });

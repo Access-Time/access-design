@@ -17,7 +17,7 @@ const test = base.extend<{ designDir: string }>({
 });
 
 const generated = (title: string): string =>
-  createEntryDocument(`<!doctype html><html><head><title>${title}</title></head><body></body></html>`, { pages: [], screens: [] });
+  createEntryDocument(`<!doctype html><html><head><title>${title}</title></head><body></body></html>`, { kind: "static", pages: [], screens: [] });
 
 test("writes a new entry document and replaces one that an earlier build wrote", async ({ designDir }) => {
   const target = path.join(designDir, "index.html");

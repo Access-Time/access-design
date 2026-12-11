@@ -14,6 +14,7 @@ const template = `<!doctype html>
 `;
 
 const data: EntryDocumentData = {
+  kind: "static",
   pages: [{ path: "booking" }],
   screens: [{
     path: "screens/booking/a.html",
@@ -45,6 +46,8 @@ test("puts the data in one JSON element that survives HTML parsing", () => {
 
 test("recognizes its own documents and not authored ones", () => {
   expect(isGeneratedEntryDocument(createEntryDocument(template, data))).toBe(true);
+  const live = { ...data, kind: "live", live: { instanceId: "a", revision: 0 }, designFolderId: "3f2a" } as const;
+  expect(isGeneratedEntryDocument(createEntryDocument(template, live))).toBe(true);
   expect(isGeneratedEntryDocument(template)).toBe(false);
   expect(isGeneratedEntryDocument("<!doctype html><title>My index</title>")).toBe(false);
   expect(isGeneratedEntryDocument("")).toBe(false);
@@ -54,7 +57,7 @@ test("recognizes its own documents and not authored ones", () => {
 
 test("preserves embedded source text and prevents a static build from replacing the export", () => {
   const files = { text: { "screens/a.html": "<script>globalThis.ran = true;</script>" }, assets: {} };
-  const exported = { ...data, embeddedFiles: files };
+  const exported = { ...data, kind: "export", embeddedFiles: files } as const;
   const html = createEntryDocument(template, exported);
   expect(JSON.parse(dataElementText(html))).toEqual(exported);
   expect(html.indexOf('<meta charset="utf-8">')).toBeLessThan(html.indexOf('type="application/json"'));
@@ -65,7 +68,7 @@ test("preserves embedded source text and prevents a static build from replacing 
 test("keeps the existing UTF-8 declaration before the embedded data", () => {
   const charset = '<meta charset="utf-8" />';
   const source = template.replace("<head>", `<head>\n    ${charset}`);
-  const exported = { ...data, embeddedFiles: { text: {}, assets: {} } };
+  const exported = { ...data, kind: "export", embeddedFiles: { text: {}, assets: {} } } as const;
   const html = createEntryDocument(source, exported);
   expect(html.match(/<meta charset="utf-8"\s*\/?>/gi)).toEqual([charset]);
   expect(html.indexOf(charset)).toBeLessThan(html.indexOf('type="application/json"'));
