@@ -109,6 +109,8 @@ export function useCanvas({ screens, viewRequest, panelOpen, onClearFocus, onFol
       case "clearFocus": return onClearFocus();
       case "follow": return onFollowScreenLink(intent.link);
       case "flash": return flash.current?.flash();
+      case undefined: return;
+      default: return intent satisfies never;
     }
   };
 
