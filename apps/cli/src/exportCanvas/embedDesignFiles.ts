@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { EmbeddedFiles } from "@access-design/shared/entryDocument";
-import { isLocalReference } from "@access-design/shared/resourceRules";
+import { classifyReference } from "@access-design/shared/designPaths";
 import { contentTypeFor } from "../server/contentTypes.js";
 import { readCssFacts, type CssSourceOptions } from "../validation/cssFacts.js";
 import { LocalReferences } from "../validation/localReferences.js";
@@ -66,8 +66,8 @@ class DesignFileBundle {
   }
 
   private async requireLocalFile({ url, label }: FileReference, fromPath: string) {
-    const value = url.trim().replace(/[\t\r\n]/g, "");
-    if (!isLocalReference(value) && value !== "" && !value.startsWith("#") && !/^data:/i.test(value)) {
+    const { kind, value } = classifyReference(url);
+    if (kind === "external" && !/^data:/i.test(value)) {
       throw new Error(`${fromPath}: The ${label} reference ${JSON.stringify(url)} is external. Copy the resource into the design folder before exporting.`);
     }
     const result = await this.references.resolve(url, fromPath, label);

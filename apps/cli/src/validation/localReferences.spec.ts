@@ -38,11 +38,11 @@ test("an encoded separator stays inside one name, so it names no file even when 
   const references = new LocalReferences(dir);
   const resolve = (url: string) => references.resolve(url, "screens/a.html", "<img src>");
   expect(await resolve("../assets/icons/logo.png")).toMatchObject({ ok: true, path: "assets/icons/logo.png" });
-  for (const url of ["../assets/icons%2Flogo.png", "../assets/icons%2flogo.png", "../assets/icons%5Clogo.png", "..%2Fassets/icons/logo.png"]) {
+  for (const url of ["../assets/icons%2Flogo.png", "../assets/icons%2flogo.png", "..%2Fassets/icons/logo.png"]) {
     expect(await resolve(url), url).toEqual({
       ok: false,
       code: "missing-resource",
-      message: `The <img src> reference ${JSON.stringify(url)} has an encoded "/" or "\\" (%2F or %5C) inside a name. It does not separate folders, so the reference names no file. Use a plain "/" between folders.`,
+      message: `The <img src> reference ${JSON.stringify(url)} has an encoded "/" (%2F) inside a name. It does not separate folders, so the reference names no file. Use a plain "/" between folders.`,
     });
   }
   expect(await resolve("../assets/%ZZ.png")).toMatchObject({
@@ -50,4 +50,24 @@ test("an encoded separator stays inside one name, so it names no file even when 
     code: "missing-resource",
     message: 'The <img src> reference "../assets/%ZZ.png" is not a valid percent-encoded path.',
   });
+});
+
+test.skipIf(process.platform === "win32")("finds a file whose POSIX name holds a backslash through an encoded backslash", async ({ onTestFinished }) => {
+  const dir = await mkdtemp(path.join(tmpdir(), "access-design-backslash-"));
+  onTestFinished(() => rm(dir, { recursive: true, force: true }));
+  await mkdir(path.join(dir, "assets"), { recursive: true });
+  await writeFile(path.join(dir, "assets/icons\\logo.png"), "image");
+  const references = new LocalReferences(dir);
+  expect(await references.resolve("../assets/icons%5Clogo.png", "screens/a.html", "<img src>")).toMatchObject({ ok: true, path: "assets/icons\\logo.png" });
+});
+
+test("reads surrounding control characters as the URL parser does", async ({ onTestFinished }) => {
+  const dir = await mkdtemp(path.join(tmpdir(), "access-design-controls-"));
+  onTestFinished(() => rm(dir, { recursive: true, force: true }));
+  await writeFile(path.join(dir, "x.png"), "image");
+  const references = new LocalReferences(dir);
+  const resolve = (url: string) => references.resolve(url, "index.html", "<img src>");
+  expect(await resolve("\u0001x.png\u001f")).toMatchObject({ ok: true, path: "x.png" });
+  expect(await resolve("\u0001https://cdn.test/x.png")).toBeUndefined();
+  expect(await resolve("\u0001/x.png")).toMatchObject({ ok: false });
 });

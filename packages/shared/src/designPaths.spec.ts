@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { decodeDesignPath, resolveDesignPath, type DecodedDesignPath, type DesignPathResolution } from "./designPaths.js";
+import { classifyReference, decodeDesignPath, resolveDesignPath, type DecodedDesignPath, type DesignPathResolution, type ReferenceKind } from "./designPaths.js";
 
 const from = "screens/booking/start.html";
 const path = (value: string): DecodedDesignPath => ({ kind: "path", path: value });
@@ -52,7 +52,7 @@ test.each<[string, string, DesignPathResolution]>([
   ["climbing out and back in by the other folder name", "../../../b/screens/home.html", { kind: "outside" }],
   ["an encoded slash", "mobile%2Fstart.html", { kind: "invalid", reason: "encoded-separator" }],
   ["an encoded slash in lower case", "mobile%2fstart.html", { kind: "invalid", reason: "encoded-separator" }],
-  ["an encoded backslash", "mobile%5Cstart.html", { kind: "invalid", reason: "encoded-separator" }],
+  ["an encoded backslash as a character of one name", "mobile%5Cstart.html", path("screens/booking/mobile\\start.html")],
   ["an encoded slash that would climb out", "..%2F..%2F..%2Foutside.html", { kind: "invalid", reason: "encoded-separator" }],
   ["invalid percent-encoding", "%ZZ.html", { kind: "invalid", reason: "percent-encoding" }],
   ["percent-encoding that is not UTF-8", "caf%E9.html", { kind: "invalid", reason: "percent-encoding" }],
@@ -76,9 +76,27 @@ test.each<[string, DecodedDesignPath]>([
   ["a//b.css", path("a//b.css")],
   ["%00.css", path("\0.css")],
   ["mobile%2Fstart.html", { kind: "invalid", reason: "encoded-separator" }],
-  ["mobile%5cstart.html", { kind: "invalid", reason: "encoded-separator" }],
+  ["mobile%5cstart.html", path("mobile\\start.html")],
   ["%2e%2e%2foutside.bin", { kind: "invalid", reason: "encoded-separator" }],
   ["%ZZ", { kind: "invalid", reason: "percent-encoding" }],
 ])("decodes the URL path %j one name at a time", (encoded, expected) => {
   expect(decodeDesignPath(encoded)).toStrictEqual(expected);
+});
+
+test.each<[string, ReferenceKind]>([
+  ["", "empty"],
+  [" \t\n", "empty"],
+  ["#top", "fragment"],
+  ["https://cdn.test/a.png", "external"],
+  ["\u0001https://cdn.test/a.png", "external"],
+  ["data:image/png;base64,AA", "external"],
+  ["//cdn.test/a.png", "external"],
+  ["\\\\cdn.test\\a.png", "external"],
+  ["\u0001/x.png", "absolute-path"],
+  ["/x.png", "absolute-path"],
+  ["\u0001x.png\u001f", "relative"],
+  ["ht\ttps://cdn.test/a.png", "external"],
+  ["x.png", "relative"],
+])("classifies %j as %s, ignoring control characters as the URL parser does", (reference, kind) => {
+  expect(classifyReference(reference).kind).toBe(kind);
 });
