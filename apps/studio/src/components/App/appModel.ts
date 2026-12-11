@@ -32,6 +32,7 @@ export function startStudio(source: DesignSource, hash: string): StudioState {
   if (source.loadError !== undefined) return { ...initialStudioState, loadError: source.loadError };
   const { changes, capabilities } = source;
   const data = changes.data();
+  // Only an export shows all screens, and its fixed feed never has a read error, so the read error is not passed on here.
   const loaded = capabilities.showAllScreens
     ? { ...initialStudioState, data }
     : studioReducer(initialStudioState, { type: "dataLoaded", data, readError: changes.readError() });
