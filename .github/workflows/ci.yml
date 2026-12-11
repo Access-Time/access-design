@@ -49,6 +49,8 @@ jobs:
 
       - run: pnpm typecheck
 
+      - run: pnpm check:specs
+
       - run: pnpm test
 
       - run: pnpm test:package

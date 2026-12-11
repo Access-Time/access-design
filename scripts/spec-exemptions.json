@@ -1,0 +1,10 @@
+{
+  "apps/cli/src/main.ts": "trivial entry that calls run.ts; tests/package/installedPackage.spec.ts starts it through the installed bin",
+  "apps/studio/src/test/async.ts": "test support module used only by specs",
+  "apps/studio/src/test/designFiles.ts": "test support module used only by specs",
+  "apps/studio/src/test/entryDocument.ts": "test support module used only by specs",
+  "apps/studio/src/test/memoryDesignFiles.ts": "test support module used only by specs",
+  "apps/studio/src/test/preparedScreen.ts": "test support module used only by specs",
+  "packages/shared/src/entryDocument.ts": "types and static names; writeEntryDocument.spec.ts and buildCommand.spec.ts check the index.html name",
+  "packages/shared/src/snapshot.ts": "types and one static path with no logic"
+}
