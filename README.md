@@ -278,6 +278,7 @@ pnpm typecheck
 pnpm test:unit          # runs workspace Vitest tests without building Studio
 pnpm test               # builds, then runs workspace module tests and Playwright tests
 pnpm test:package       # packs, installs into a temporary npm project, and tests the installed package
+pnpm verify             # runs typecheck, test, and test:package in that order (CI's checks except test:large)
 pnpm test:large         # builds, then runs the 240-screen large-folder test alone and logs its timings
 pnpm skill:link         # links skills/access-design into .claude/skills/ and .agents/skills/ for this repo
 pnpm design             # builds, then serves this repo's own .design/ folder
