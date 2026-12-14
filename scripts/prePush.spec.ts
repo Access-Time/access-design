@@ -34,8 +34,9 @@ describe("which files a docs-only push may change", () => {
     expect(isShippedOrTested("tests/x.md", ["dist"])).toBe(true);
   });
 
-  test("a files entry with ./ or a trailing slash still includes its folder", () => {
+  test("a files entry with ./, a leading slash, or a trailing slash still includes its folder", () => {
     expect(isShippedOrTested("docs/guide.md", ["./docs/"])).toBe(true);
+    expect(isShippedOrTested("docs/guide.md", ["/docs"])).toBe(true);
   });
 
   test("a glob entry, or a missing files field, counts as including every path", () => {

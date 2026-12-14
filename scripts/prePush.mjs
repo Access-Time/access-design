@@ -72,7 +72,7 @@ export function isShippedOrTested(file, packageFiles) {
   if (packageFiles === null) return true;
   return packageFiles.some((entry) => {
     if (/[*?[\]{}!]/.test(entry)) return true;
-    const path = entry.replace(/^\.\//, "").replace(/\/+$/, "");
+    const path = entry.replace(/^\.?\//, "").replace(/\/+$/, "");
     return path === "" || path === "." || file === path || file.startsWith(`${path}/`);
   });
 }
