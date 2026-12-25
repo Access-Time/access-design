@@ -8,7 +8,6 @@ import { arrangeScreens, recordArrangementMetadata } from "./arrangement";
 import { placeScreens } from "./placement";
 import { useWorldTransform } from "./useWorldTransform";
 import {
-  fitView,
   initialView,
   panView,
   zoomPercentage,
@@ -20,7 +19,7 @@ import {
 
 import type { CanvasProps } from "./canvas.types";
 
-export function useCanvas({ screens, viewRequest, panelOpen, onClearFocus, onFollowScreenLink }: CanvasProps) {
+export function useCanvas({ screens, viewRequest, panel, onClearFocus, onFollowScreenLink }: CanvasProps) {
   const [sizes, setSizes] = useState<ReadonlyMap<string, FrameSize>>(new Map());
   const [arrangementMetadata, setArrangementMetadata] = useState<ReadonlyMap<string, ArrangementMetadata>>(new Map());
   const [view, setView] = useState<CanvasView>(initialView);
@@ -62,21 +61,31 @@ export function useCanvas({ screens, viewRequest, panelOpen, onClearFocus, onFol
   // Apply each view request once, as soon as every shown screen has its final size.
   // With no shown screens there is nothing to fit, so the request waits. This also
   // covers the first render, before the screens have loaded.
-  const [applyRequest] = useState(createViewRequests);
+  const [viewRequests] = useState(createViewRequests);
   useLayoutEffect(() => {
-    const next = applyRequest(viewRequest, frameBounds, viewportSize, panelOpen);
+    const next = viewRequests.apply(viewRequest, frameBounds, viewportSize, panel);
     if (next) setView(next);
-  }, [applyRequest, viewRequest, frameBounds, panelOpen]);
+  }, [viewRequests, viewRequest, frameBounds, panel]);
 
   const fitNow = useRef<() => void>(() => undefined);
   fitNow.current = () => {
-    const next = frameBounds && fitView([...frameBounds.values()], viewportSize(), panelOpen);
+    const next = viewRequests.fit(frameBounds, viewportSize(), panel);
+    if (next) setView(next);
+  };
+
+  // Watch the canvas, not the window: a host such as Notion can size the frame
+  // after the first fit without a window resize.
+  const resizeNow = useRef<() => void>(() => undefined);
+  resizeNow.current = () => {
+    const next = viewRequests.resize(frameBounds, viewportSize(), panel);
     if (next) setView(next);
   };
   useEffect(() => {
-    const onResize = (): void => fitNow.current();
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const observer = new ResizeObserver(() => resizeNow.current());
+    observer.observe(canvas);
+    return () => observer.disconnect();
   }, []);
 
   const { worldRef, onMove } = useWorldTransform(`translate(${view.x}px, ${view.y}px) scale(${view.zoom})`, view.zoom);

@@ -10,7 +10,7 @@ export function App() {
     focusedScreen,
     viewRequest,
     panelOpen,
-    panelOverCanvas,
+    panelSpace,
     screenListsKey,
     changes,
     files,
@@ -44,7 +44,7 @@ export function App() {
         files={files}
         focusedScreen={focusedScreen}
         viewRequest={viewRequest}
-        panelOpen={panelOverCanvas}
+        panel={panelSpace}
         onClearFocus={clearFocus}
         onFollowScreenLink={followScreenLink}
         message={message}
