@@ -6,6 +6,8 @@ import { wheelZoomStep } from "./view";
 export type CanvasIntent =
   | { kind: "pan"; dx: number; dy: number }
   | { kind: "zoom"; factor: number }
+  /** Pan by the movement of the midpoint, then zoom by `factor` around the midpoint, in client coordinates. */
+  | { kind: "pinch"; factor: number; dx: number; dy: number; clientX: number; clientY: number }
   | { kind: "clearFocus" }
   | { kind: "follow"; link: ScreenLink }
   | { kind: "flash" };
@@ -44,7 +46,7 @@ export interface CanvasWheelEvent {
 }
 
 /**
- * The canvas gestures: drag to pan, wheel to pan or zoom, click or Enter to follow
+ * The canvas gestures: drag to pan, pinch with two fingers to zoom, wheel to pan or zoom, click or Enter to follow
  * a screen link, and click elsewhere to flash all screen links. Give it the
  * events of the canvas element as they arrive. Each method returns what the
  * canvas does, or `undefined` for nothing.
@@ -71,6 +73,25 @@ interface Drag {
   captured: boolean;
 }
 
+interface Contact {
+  pointerId: number;
+  x: number;
+  y: number;
+}
+
+interface Pinch {
+  first: Contact;
+  second: Contact;
+}
+
+function measure({ first, second }: Pinch) {
+  return {
+    distance: Math.hypot(second.x - first.x, second.y - first.y),
+    x: (first.x + second.x) / 2,
+    y: (first.y + second.y) / 2,
+  };
+}
+
 /**
  * The primary button pans when it drags on the background or on a screen body.
  * Screens never move.
@@ -85,29 +106,61 @@ interface Drag {
  * The browser can still send a click after a drag, to the link or to the canvas.
  * That click neither follows a link nor flashes. The drag stays known after the
  * release, because the click comes after `pointerup`, until the next press.
+ *
+ * A second finger that touches down during a drag starts a pinch. The pinch
+ * zooms around the midpoint of the two fingers and pans as the midpoint moves.
+ * It counts as movement, so the click after it does nothing. When one finger
+ * lifts, the other finger continues to pan. Other pointers are ignored.
  */
 export function createCanvasInteraction(): CanvasInteraction {
   let drag: Drag | undefined;
+  let pinch: Pinch | undefined;
   let moved = false;
+
+  const capture = (target: EventTarget | null, pointerId: number): void => {
+    if (target instanceof Element) target.setPointerCapture(pointerId);
+  };
 
   return {
     pointerDown(event) {
-      if (event.button !== 0 || !event.isPrimary) return undefined;
+      if (event.button !== 0) return undefined;
       const { pointerId, clientX: x, clientY: y } = event;
+      if (!event.isPrimary) {
+        if (!drag || pinch) return undefined;
+        pinch = { first: { pointerId: drag.pointerId, x: drag.lastX, y: drag.lastY }, second: { pointerId, x, y } };
+        if (!drag.captured) capture(event.currentTarget, drag.pointerId);
+        capture(event.currentTarget, pointerId);
+        drag = undefined;
+        moved = true;
+        return undefined;
+      }
       drag = { pointerId, startX: x, startY: y, lastX: x, lastY: y, captured: false };
+      pinch = undefined;
       moved = false;
       // A press on a screen link leaves the focus to the click that follows the link.
       return screenLinkAt(event.target) ? undefined : { kind: "clearFocus" };
     },
 
     pointerMove(event) {
+      if (pinch) {
+        const { first, second } = pinch;
+        const contact = [first, second].find((each) => each.pointerId === event.pointerId);
+        if (!contact) return undefined;
+        const before = measure(pinch);
+        contact.x = event.clientX;
+        contact.y = event.clientY;
+        const after = measure(pinch);
+        // Fingers at one spot give no distance to compare, so the zoom waits until they part.
+        const factor = before.distance > 0 && after.distance > 0 ? after.distance / before.distance : 1;
+        return { kind: "pinch", factor, dx: after.x - before.x, dy: after.y - before.y, clientX: after.x, clientY: after.y };
+      }
       const current = drag;
       if (!current || current.pointerId !== event.pointerId) return undefined;
       const travelled = Math.abs(event.clientX - current.startX) + Math.abs(event.clientY - current.startY);
       if (!current.captured && travelled > captureDistance) {
         current.captured = true;
         moved = true;
-        if (event.currentTarget instanceof Element) event.currentTarget.setPointerCapture(event.pointerId);
+        capture(event.currentTarget, event.pointerId);
       }
       const intent: CanvasIntent = { kind: "pan", dx: event.clientX - current.lastX, dy: event.clientY - current.lastY };
       current.lastX = event.clientX;
@@ -116,6 +169,15 @@ export function createCanvasInteraction(): CanvasInteraction {
     },
 
     pointerEnd(event) {
+      if (pinch) {
+        const { first, second } = pinch;
+        const remaining = first.pointerId === event.pointerId ? second : second.pointerId === event.pointerId ? first : undefined;
+        if (!remaining) return undefined;
+        const { pointerId, x, y } = remaining;
+        drag = { pointerId, startX: x, startY: y, lastX: x, lastY: y, captured: true };
+        pinch = undefined;
+        return undefined;
+      }
       if (drag?.pointerId === event.pointerId) drag = undefined;
       return undefined;
     },

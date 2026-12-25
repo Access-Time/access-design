@@ -203,3 +203,83 @@ test("the wheel pans by default, and Ctrl or Cmd with the wheel zooms in either 
     { kind: "zoom", factor: 1 / 1.05 },
   ]);
 });
+
+/** A second finger: a touch pointer that is not primary. */
+const finger = { pointerId: 2, isPrimary: false };
+
+test("a second finger during a drag pinches: it zooms by the change in distance around the moving midpoint", () => {
+  const { element, capture, press, move, intents } = canvas();
+  press(element, 100, 100);
+  press(element, 200, 100, finger);
+  expect(capture.mock.calls).toEqual([[1], [2]]);
+  move(element, 300, 100, finger);
+  move(element, 50, 100);
+  expect(intents).toEqual([
+    { kind: "clearFocus" },
+    { kind: "pinch", factor: 2, dx: 50, dy: 0, clientX: 200, clientY: 100 },
+    { kind: "pinch", factor: 1.25, dx: -25, dy: 0, clientX: 175, clientY: 100 },
+  ]);
+});
+
+test("when both fingers move by the same amount, the pinch steps add up to a pan without zoom", () => {
+  const { element, press, move, intents } = canvas();
+  press(element, 100, 100);
+  press(element, 200, 100, finger);
+  move(element, 100, 130);
+  move(element, 200, 130, finger);
+  const steps = intents.slice(1).filter((intent) => intent.kind === "pinch");
+  expect(steps).toHaveLength(2);
+  expect(steps[0]!.factor * steps[1]!.factor).toBeCloseTo(1, 10);
+  expect([steps[0]!.dx + steps[1]!.dx, steps[0]!.dy + steps[1]!.dy]).toEqual([0, 30]);
+  expect([steps[1]!.clientX, steps[1]!.clientY]).toEqual([150, 130]);
+});
+
+test("fingers that touch at one spot do not zoom until they part", () => {
+  const { element, press, move, intents } = canvas();
+  press(element, 100, 100);
+  press(element, 100, 100, finger);
+  move(element, 120, 100, finger);
+  move(element, 140, 100, finger);
+  expect(intents.slice(1)).toEqual([
+    { kind: "pinch", factor: 1, dx: 10, dy: 0, clientX: 110, clientY: 100 },
+    { kind: "pinch", factor: 2, dx: 10, dy: 0, clientX: 120, clientY: 100 },
+  ]);
+});
+
+test("after a pinch, the remaining finger pans, and the click after it neither follows a link nor flashes", () => {
+  const { byId, press, move, release, pointerClick, intents } = canvas();
+  press(byId("label"), 100, 100);
+  press(byId("label"), 200, 100, finger);
+  release(byId("label"), 100, 100);
+  move(byId("label"), 210, 105, finger);
+  release(byId("label"), 210, 105, finger);
+  move(byId("label"), 300, 300, finger);
+  pointerClick(byId("label"));
+  expect(intents).toEqual([{ kind: "pan", dx: 10, dy: 5 }]);
+});
+
+test("a pinch ignores a third finger and a pointer that is not part of it, and the next press starts a new drag", () => {
+  const { element, capture, press, move, release, intents } = canvas();
+  press(element, 100, 100);
+  press(element, 200, 100, finger);
+  press(element, 300, 100, { pointerId: 3, isPrimary: false });
+  move(element, 400, 100, { pointerId: 3, isPrimary: false });
+  release(element, 400, 100, { pointerId: 3, isPrimary: false });
+  move(element, 300, 100, finger);
+  expect(capture.mock.calls).toEqual([[1], [2]]);
+  expect(intents.at(-1)).toEqual({ kind: "pinch", factor: 2, dx: 50, dy: 0, clientX: 200, clientY: 100 });
+  element.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true, pointerId: 1 }));
+  element.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true, pointerId: 2 }));
+  intents.length = 0;
+  press(element, 10, 10);
+  move(element, 30, 10);
+  expect(intents).toEqual([{ kind: "clearFocus" }, { kind: "pan", dx: 20, dy: 0 }]);
+});
+
+test("a pinch does not capture the first finger again when its drag already captured it", () => {
+  const { element, capture, press, move } = canvas();
+  press(element, 100, 100);
+  move(element, 120, 100);
+  press(element, 200, 100, finger);
+  expect(capture.mock.calls).toEqual([[1], [2]]);
+});
