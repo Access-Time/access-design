@@ -25,3 +25,32 @@ test("registers local font bytes with the stylesheet descriptors and releases th
   }
   expect(fonts()).toHaveLength(0);
 });
+
+test("registers family names that the stylesheet serializes with quotes or escapes by their plain value", () => {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(`
+    @font-face { font-family: "Export Quoted Two"; src: url("${fixtureFont}"); }
+    @font-face { font-family: Export   Bare   Words; src: url("${fixtureFont}"); }
+    @font-face { font-family: "Export \\"Inner\\" \\\\ Slash"; src: url("${fixtureFont}"); }
+    @font-face { font-family: Export\\31 Hex\\ Space; src: url("${fixtureFont}"); }
+    @font-face { font-family: "Export\\9 Tab"; src: url("${fixtureFont}"); }
+  `);
+  const families = () =>
+    [...document.fonts]
+      .map((font) => font.family)
+      .filter((family) => family.includes("Export"))
+      .sort();
+  const release = installEmbeddedFonts(sheet);
+  try {
+    expect(families()).toEqual([
+      "Export\tTab",
+      'Export "Inner" \\ Slash',
+      "Export Bare Words",
+      "Export Quoted Two",
+      "Export1Hex Space",
+    ]);
+  } finally {
+    release();
+  }
+  expect(families()).toEqual([]);
+});
