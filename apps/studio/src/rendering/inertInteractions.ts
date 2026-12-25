@@ -17,6 +17,22 @@ export function makeInteractionsInert(screen: HTMLElement): () => void {
   };
 }
 
+/**
+ * The target that each link in a screen gets in place of its own. A host page
+ * can stop a click on a link before Studio receives it: a Notion HTML block
+ * stops each click on a link to another URL and asks to open that URL. It lets
+ * a link to a fragment of the same document through. The element stays a link,
+ * so its role, its link styles, and selectors such as `a[href]` still apply.
+ */
+export const inertLinkTarget = "#access-design-inert-link";
+
+/** Whether the attribute is the target of an `<a>` or `<area>` link, in HTML or SVG. */
+export function isLinkTarget(elementName: string, attributeName: string): boolean {
+  const element = elementName.toLowerCase();
+  const attribute = attributeName.toLowerCase();
+  return (element === "a" || element === "area") && (attribute === "href" || attribute === "xlink:href");
+}
+
 export const focusableSelector = "a[href], area[href], button, input, select, textarea, summary, iframe, [tabindex], [contenteditable]";
 
 const interactiveElementSelector = "a[href], area[href], button, input:not([type=hidden i]), select, textarea, summary";

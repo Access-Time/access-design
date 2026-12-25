@@ -214,3 +214,30 @@ base("in an export, a link to a screen the export left out is unavailable, and l
     await folder.dispose();
   }
 });
+
+base("in an export, screen links work when the host page stops clicks on links to other URLs, as a Notion HTML block does", async ({ page }) => {
+  const folder = await createDesignFolder(linkedFiles);
+  try {
+    const output = path.join(folder.projectDir, "flow.html");
+    const result = await runCli(["export", "screens/booking/start.html", "List", "--output", output], folder.projectDir);
+    expect(result.exitCode, result.stderr).toBe(0);
+    // Notion adds a capture listener to the document. It stops a click on a link to
+    // another URL and asks to open that URL, and it lets fragment links through.
+    await page.addInitScript(() => {
+      document.addEventListener("click", (event) => {
+        const link = event.target instanceof Element ? event.target.closest("a[href], area[href]") : null;
+        if (!link || link.getAttribute("href")?.startsWith("#")) return;
+        event.preventDefault();
+        event.stopPropagation();
+        document.documentElement.setAttribute("data-host-stopped-link", link.getAttribute("href") ?? "");
+      }, true);
+    });
+    await page.goto(pathToFileURL(output).href);
+
+    await screenLink(page, "Start", "Open library").click();
+    await expect(screenFigure(page, "List")).toHaveAttribute("aria-current", "true");
+    await expect(page.locator("html")).not.toHaveAttribute("data-host-stopped-link");
+  } finally {
+    await folder.dispose();
+  }
+});
