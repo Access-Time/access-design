@@ -247,7 +247,12 @@ for (const viewport of [
   { name: "narrow phone", width: 320, height: 568 },
 ]) {
   test(`shows the zoom controls at the top on a ${viewport.name}`, async ({ page }) => {
+    // Studio fits the view again on resize. Wait for it, so the zoom label below is the fitted one.
+    const resized = page.evaluate(
+      () => new Promise<void>((resolve) => window.addEventListener("resize", () => requestAnimationFrame(() => resolve()), { once: true })),
+    );
     await page.setViewportSize(viewport);
+    await resized;
     const toolbar = page.getByRole("toolbar", { name: "Canvas zoom controls" });
     const panel = page.getByRole("complementary", { name: "Page navigation" });
     const toolbarBox = (await toolbar.boundingBox())!;

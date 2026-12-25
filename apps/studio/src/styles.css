@@ -303,6 +303,7 @@
   }
 
   .surface-embedded .toolbar {
+    top: auto;
     left: 72px;
     right: 0;
     bottom: 8px;

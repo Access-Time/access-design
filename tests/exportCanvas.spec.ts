@@ -47,6 +47,11 @@ for (const target of ["file", "sandbox"] as const) {
 
       const pagesPanel = surface.getByRole("complementary", { name: "Page navigation" });
       await expect(pagesPanel.getByText("Pages", { exact: true })).toBeVisible();
+      // The export keeps its zoom controls at the bottom on a small viewport, at their own height.
+      const toolbarBox = (await surface.getByRole("toolbar", { name: "Canvas zoom controls" }).boundingBox())!;
+      const panelBox = (await pagesPanel.boundingBox())!;
+      expect(toolbarBox.height).toBeLessThan(50);
+      expect(toolbarBox.y).toBeGreaterThan(panelBox.y);
       const pageLinks = pagesPanel.getByRole("navigation", { name: "Folder pages" });
       const allScreens = pageLinks.getByRole("button", { name: "All screens" });
       await expect(allScreens).toHaveAttribute("aria-current", "page");
