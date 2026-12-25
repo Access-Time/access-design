@@ -40,13 +40,8 @@
   .surface {
     position: relative;
     height: 100dvh;
-    min-height: 500px;
     overflow: hidden;
     background: #f3f4f6;
-  }
-
-  .surface-embedded {
-    min-height: 0;
   }
 
   .canvas {
@@ -436,16 +431,35 @@
     line-height: 1.5;
   }
 
+  /*
+   * Some phone browsers, such as iOS in-app browsers, draw the page taller
+   * than its visible area and cut off the bottom. The top stays visible, so
+   * the zoom controls go there on small viewports.
+   */
+  @media (max-width: 540px), (max-height: 540px) {
+    .toolbar {
+      top: 20px;
+      right: 20px;
+      bottom: auto;
+      left: auto;
+      transform: none;
+    }
+  }
+
   @media (max-width: 540px) {
     .page-panel {
       left: 12px;
       top: 12px;
-      width: 184px;
+      /* Leaves room for the zoom controls on the right. */
+      width: min(184px, calc(100% - 210px));
       max-height: calc(100dvh - 180px);
     }
 
     .toolbar {
-      bottom: 18px;
+      top: 12px;
+      right: 12px;
+      padding: 4px;
+      gap: 2px;
     }
 
     .toolbar button {

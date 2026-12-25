@@ -239,6 +239,30 @@ test.describe("in a viewport larger than the screen", () => {
   });
 });
 
+// Some phone browsers cut off the bottom of the page, so the zoom controls
+// must sit at the top of a small viewport, beside the Pages panel.
+for (const viewport of [
+  { name: "phone in landscape", width: 874, height: 402 },
+  { name: "phone in portrait", width: 402, height: 755 },
+  { name: "narrow phone", width: 320, height: 568 },
+]) {
+  test(`shows the zoom controls at the top on a ${viewport.name}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const toolbar = page.getByRole("toolbar", { name: "Canvas zoom controls" });
+    const panel = page.getByRole("complementary", { name: "Page navigation" });
+    const toolbarBox = (await toolbar.boundingBox())!;
+    const panelBox = (await panel.boundingBox())!;
+
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(viewport.height);
+    expect(toolbarBox.y).toBe(panelBox.y);
+    expect(toolbarBox.x).toBeGreaterThan(panelBox.x + panelBox.width);
+    expect(toolbarBox.x + toolbarBox.width).toBeLessThanOrEqual(viewport.width);
+    const fitZoom = await zoomLabel(page).textContent();
+    await toolbarButton(page, "Zoom in").click();
+    await expect(zoomLabel(page)).not.toHaveText(fitZoom!);
+  });
+}
+
 test("pressing the canvas or Escape clears the focused screen without changing the view", async ({ page }) => {
   await navigationButton(page, "Reserve a desk").click();
   await expect(screenFigure(page, "Reserve a desk")).toHaveAttribute("aria-current", "true");
