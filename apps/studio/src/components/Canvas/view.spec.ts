@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { panView, fitView, focusView, zoomView, zoomPercentage } from "./view";
+import { panView, fitView, focusView, zoomView, zoomViewAt, zoomPercentage } from "./view";
 const viewport = { width: 1000, height: 800 };
 
 test("zoom clamps its limits and keeps the viewport centre anchored", () => {
@@ -55,4 +55,13 @@ test("fit combines bounds from staggered frames", () => {
     { x: 300, y: 235, width: 200, height: 100 },
     { x: 0, y: 335, width: 100, height: 232 },
   ], viewport, false)).toEqual({ x: 300, y: 100, zoom: 1 });
+});
+
+test("zoom at a point keeps the canvas point under it, within the zoom limits", () => {
+  // Canvas point (100, 50) is at viewport point (200, 150) before and after.
+  expect(zoomViewAt({ x: 100, y: 100, zoom: 1 }, 2, { x: 200, y: 150 })).toEqual({ x: 0, y: 50, zoom: 2 });
+  expect(zoomViewAt({ x: 100, y: 100, zoom: 1 }, 0.5, { x: 200, y: 150 })).toEqual({ x: 150, y: 125, zoom: 0.5 });
+  // The zoom stops at 2, so the view moves by a third of the distance to the point, not by all of it.
+  expect(zoomViewAt({ x: 0, y: 0, zoom: 1.5 }, 2, { x: 300, y: 150 })).toEqual({ x: -100, y: -50, zoom: 2 });
+  expect(zoomViewAt({ x: 0, y: 0, zoom: 1 }, 0.001, { x: 0, y: 0 })).toEqual({ x: 0, y: 0, zoom: 0.15 });
 });

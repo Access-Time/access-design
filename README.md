@@ -145,7 +145,7 @@ A command name counts only as the first argument. To serve a design folder named
 - Click a screen row to focus that screen. The canvas centres it at up to 100%, and the frame gets a blue outline.
 - Each frame label shows the screen name (from `<title>`) and its resolved size.
 - Drag the background or a screen to pan. Scroll to pan too. When the canvas has keyboard focus, the arrow keys also pan.
-- Use **−** and **+**, or Ctrl/Cmd and scroll, to zoom. **Fit** shows all visible screens.
+- Use **−** and **+**, or Ctrl/Cmd and scroll, to zoom. On a touch screen, pinch with two fingers to zoom around them. **Fit** shows all visible screens.
 - Below 25% zoom, the CSS animations in screens stop on their current frame. They continue when you zoom to 25% or more. Studio does not render screens outside the canvas until you pan them into view. These rules save work in Studio only; they do not change the screen files.
 - Press Escape to clear the focused screen. This works wherever keyboard focus is in Studio, including the Pages panel.
 - The URL names the shown page and the focused screen, for example `#page=booking&screen=screens/booking/choose.html`. Copy the URL to share that view; the link opens on the same page and screen. Each page or screen choice, and each cleared focus, is a browser history entry, so Back and Forward move between them. A page that Studio changes for you, such as when a live update removes the shown page, replaces the current entry instead. A link that names a page or screen that no longer exists opens on the first page.
@@ -193,7 +193,7 @@ The build replaces an `index.html` that an earlier build wrote. If `.design/inde
    The command reads `.design/` by default. Use `--design-folder <path>` to choose another design folder. If more than one screen has the same name, use the path shown in the error. Choose a new `.html` output path for each export.
 
 2. In your Notion spec, type `/html` to add an HTML block. Upload the generated file to that block. [Notion's HTML block documentation](https://developers.notion.com/reference/block#html-blocks)
-3. Select **Interact** if Notion shows it. Choose a page in the **Pages** panel at the top left, or choose **All screens**. Use the canvas controls to zoom or fit the screens. Drag the canvas or use the arrow keys to pan.
+3. Select **Interact** if Notion shows it. Choose a page in the **Pages** panel at the top left, or choose **All screens**. Use the canvas controls to zoom or fit the screens. On a phone or tablet, you can also pinch the canvas to zoom. Drag the canvas or use the arrow keys to pan.
 
 You can also open the HTML file directly in a browser. It contains the selected screens, their local stylesheets, fonts, and images, and the canvas controls. The controls work offline. Screen links between exported screens work as they do in Studio, but they make no browser history entries. A screen link to a screen that the export left out is unavailable. Ordinary links, forms, and scripts stay inactive as they do in Studio.
 

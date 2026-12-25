@@ -284,6 +284,39 @@ test("pans with the wheel and arrow keys, and zooms with Ctrl and the wheel", as
   await expect(zoomLabel(page)).toHaveText("46%");
 });
 
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true });
+
+  test("a two-finger pinch zooms around the fingers, and the finger that stays pans", async ({ page }) => {
+    const before = await figureBoxes(page);
+    const zoom = before["Foundations"]!.width / 860;
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", points: { x: number; y: number; id: number }[]) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
+
+    // The fingers move apart from 200 to 400 pixels around the fixed midpoint (600, 400).
+    await touch("touchStart", [{ x: 500, y: 400, id: 1 }]);
+    await touch("touchStart", [{ x: 500, y: 400, id: 1 }, { x: 700, y: 400, id: 2 }]);
+    for (let step = 1; step <= 10; step++) {
+      await touch("touchMove", [{ x: 500 - step * 10, y: 400, id: 1 }, { x: 700 + step * 10, y: 400, id: 2 }]);
+    }
+    await expect(zoomLabel(page)).toHaveText(`${Math.round(zoom * 2 * 100)}%`);
+    const pinched = await figureBoxes(page);
+    expect(pinched["Foundations"]!.width).toBeCloseTo(860 * zoom * 2, 3);
+    // The canvas point under the midpoint stays under it.
+    const canvasPointBefore = (600 - before["Foundations"]!.x) / zoom;
+    const canvasPointAfter = (600 - pinched["Foundations"]!.x) / (zoom * 2);
+    expect(canvasPointAfter).toBeCloseTo(canvasPointBefore, 3);
+
+    // A touch end lists the fingers that lift. The first finger lifts, and the second drags down.
+    await touch("touchEnd", [{ x: 400, y: 400, id: 1 }]);
+    await touch("touchMove", [{ x: 800, y: 430, id: 2 }]);
+    await touch("touchEnd", []);
+    expectBoxesClose(await figureBoxes(page), shifted(pinched, 0, 30));
+    await expect(zoomLabel(page)).toHaveText(`${Math.round(zoom * 2 * 100)}%`);
+  });
+});
+
 test("pans and zooms without changing an attribute that design selectors can match", async ({ page }) => {
   // A design rule such as `[style*="--k:0"] span` makes the browser check the
   // whole canvas again when an ancestor of the screens changes its style attribute.

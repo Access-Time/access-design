@@ -66,18 +66,24 @@ export function focusView(frame: FrameBounds, viewport: ViewportSize, panelOpen:
   };
 }
 
+/** Zooms around the centre of the viewport. */
+export function zoomView(view: CanvasView, factor: number, viewport: ViewportSize): CanvasView {
+  return zoomViewAt(view, factor, { x: viewport.width / 2, y: viewport.height / 2 });
+}
+
 /**
+ * Zooms around a point in viewport pixels, measured from the top left of the canvas.
+ * The canvas point under it stays under it.
+ *
  * Fit can go below the minimum zoom on a large page. From there, zooming out
  * keeps the zoom instead of jumping in to the minimum.
  */
-export function zoomView(view: CanvasView, factor: number, viewport: ViewportSize): CanvasView {
+export function zoomViewAt(view: CanvasView, factor: number, point: { x: number; y: number }): CanvasView {
   const min = Math.min(zoomLimits.min, view.zoom);
   const zoom = Math.max(min, Math.min(zoomLimits.max, view.zoom * factor));
-  const cx = viewport.width / 2;
-  const cy = viewport.height / 2;
   return {
-    x: cx - ((cx - view.x) * zoom) / view.zoom,
-    y: cy - ((cy - view.y) * zoom) / view.zoom,
+    x: point.x - ((point.x - view.x) * zoom) / view.zoom,
+    y: point.y - ((point.y - view.y) * zoom) / view.zoom,
     zoom,
   };
 }

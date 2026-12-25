@@ -14,6 +14,7 @@ import {
   zoomPercentage,
   zoomStep,
   zoomView,
+  zoomViewAt,
   type CanvasView,
   type ViewportSize,
 } from "./view";
@@ -90,6 +91,14 @@ export function useCanvas({ screens, viewRequest, panelOpen, onClearFocus, onFol
     setView((previous) => panView(previous, dx, dy));
   };
 
+  // Pinch midpoints come in client coordinates; the view measures from the top left of the canvas.
+  const pinchBy = ({ factor, dx, dy, clientX, clientY }: Extract<CanvasIntent, { kind: "pinch" }>): void => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    const point = { x: clientX - (rect?.left ?? 0), y: clientY - (rect?.top ?? 0) };
+    onMove();
+    setView((previous) => zoomViewAt(panView(previous, dx, dy), factor, point));
+  };
+
   const flash = useRef<ScreenLinkFlash | undefined>(undefined);
   useEffect(() => {
     const world = worldRef.current;
@@ -106,6 +115,7 @@ export function useCanvas({ screens, viewRequest, panelOpen, onClearFocus, onFol
     switch (intent?.kind) {
       case "pan": return panBy(intent.dx, intent.dy);
       case "zoom": return zoomBy(intent.factor);
+      case "pinch": return pinchBy(intent);
       case "clearFocus": return onClearFocus();
       case "follow": return onFollowScreenLink(intent.link);
       case "flash": return flash.current?.flash();
