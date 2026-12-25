@@ -54,7 +54,7 @@ const fontDescriptors = {
 } satisfies Record<string, keyof FontFaceDescriptors>;
 
 function readEmbeddedFont(style: CSSStyleDeclaration): FontFace | undefined {
-  const family = style.getPropertyValue("font-family");
+  const family = plainFamilyName(style.getPropertyValue("font-family"));
   if (family === "") return undefined;
   const descriptors: FontFaceDescriptors = {};
   for (const [property, descriptor] of Object.entries(fontDescriptors)) {
@@ -72,6 +72,23 @@ function readEmbeddedFont(style: CSSStyleDeclaration): FontFace | undefined {
     void font.loaded.catch(() => {});
   }
   return undefined;
+}
+
+/**
+ * The stylesheet serializes a family name with a space or an escape as a CSS
+ * string. `FontFace` keeps quotes and escapes as part of the name, so no rule
+ * that refers to the family would match it.
+ */
+function plainFamilyName(serialized: string): string {
+  const value = /^"(.*)"$/s.exec(serialized)?.[1] ?? serialized;
+  return value.replace(/\\(?:([0-9a-f]{1,6})[ \t\n\r\f]?|([\s\S]))/gi, (_, hex: string | undefined, char: string) =>
+    hex === undefined ? char : codePoint(Number.parseInt(hex, 16)),
+  );
+}
+
+function codePoint(value: number): string {
+  const valid = value > 0 && value <= 0x10ffff && (value < 0xd800 || value > 0xdfff);
+  return String.fromCodePoint(valid ? value : 0xfffd);
 }
 
 function decodeFont(family: string, source: string, descriptors: FontFaceDescriptors): FontFace | undefined {
