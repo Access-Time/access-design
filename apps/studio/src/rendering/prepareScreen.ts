@@ -1,4 +1,4 @@
-import { focusableSelector, makeInteractionsInert } from "./inertInteractions";
+import { focusableSelector, inertLinkTarget, isLinkTarget, makeInteractionsInert } from "./inertInteractions";
 import { resolveInlineStyleUrls, resolveReference, resolveSrcset, type LinkResource } from "./resourceUrls";
 import { screenAttribute } from "./screenAttribute";
 import { installScreenBaseStyles } from "./screenBaseStyles";
@@ -142,7 +142,7 @@ function sanitizeAndResolve(source: Document, sourceUrl: URL, link: LinkResource
           element.setAttribute(name, resolveReference(value, sourceUrl, link));
           break;
         case "navigate":
-          element.setAttribute(name, resolveReference(value, sourceUrl));
+          element.setAttribute(name, isLinkTarget(element.localName, name) ? inertLinkTarget : resolveReference(value, sourceUrl));
           break;
         case "srcset":
           element.setAttribute(name, resolveSrcset(value, sourceUrl, link));

@@ -103,8 +103,32 @@ test("tracks every loaded design file, resolves its URL, and leaves navigation a
   expect(screen.querySelector("#logo")?.getAttribute("src")).toBe(href("assets/logo.png"));
   expect(screen.querySelector("#logo")?.getAttribute("srcset")).toBe(`${href("assets/logo-2x.png")} 2x`);
   expect(screen.querySelector("#banner")?.getAttribute("style")).toBe(`background: url("${href("assets/banner.png")}")`);
-  expect(screen.querySelector("#next")?.getAttribute("href")).toBe(href("screens/next.html"));
+  expect(screen.querySelector("#next")?.getAttribute("href")).toBe("#access-design-inert-link");
   expect(screen.querySelector("#remote")?.getAttribute("src")).toBe("https://example.com/remote.png");
+});
+
+test("gives every link a target in the same document, so a host page does not stop its click, and keeps it a link", async () => {
+  const { screen } = await mountScreen({ "screens/home.html": `
+    <style>a[href] { color: rgb(1, 2, 3); } a:any-link { text-decoration-line: line-through; }</style>
+    <a id="relative" href="next.html">Next</a>
+    <a id="external" href="https://example.com/">External</a>
+    <a id="fragment" href="#top">Top</a>
+    <map name="m"><area id="area" href="next.html" alt="Next"></map>
+    <svg><a id="svg-link" href="next.html"><text>Next</text></a><a id="xlink" xlink:href="next.html"><text>Old</text></a></svg>
+    <form id="form" action="send.html"></form>
+    <blockquote id="quote" cite="source.html"></blockquote>` });
+  for (const id of ["relative", "external", "fragment", "area", "svg-link"]) {
+    expect(find(screen, `#${id}`).getAttribute("href"), id).toBe("#access-design-inert-link");
+  }
+  expect(find(screen, "#xlink").getAttribute("xlink:href")).toBe("#access-design-inert-link");
+  // Other navigation URLs are not links that a host page stops, so they stay resolved.
+  expect(find(screen, "#form").getAttribute("action")).toBe(href("screens/send.html"));
+  expect(find(screen, "#quote").getAttribute("cite")).toBe(href("screens/source.html"));
+
+  const link = find(screen, "#relative");
+  expect(link.matches(":any-link")).toBe(true);
+  expect(getComputedStyle(link).color).toBe("rgb(1, 2, 3)");
+  expect(getComputedStyle(link).textDecorationLine).toBe("line-through");
 });
 
 test("reads stylesheet links whose link type has any letter case and skips disabled links", async () => {

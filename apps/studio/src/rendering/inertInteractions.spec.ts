@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "vitest";
-import { hasInteractiveRole, makeInteractionsInert } from "./inertInteractions";
+import { hasInteractiveRole, isLinkTarget, makeInteractionsInert } from "./inertInteractions";
 
 afterEach(() => document.body.replaceChildren());
 
@@ -63,4 +63,15 @@ test("an element has an interactive role from its role attribute or, without one
     <button role="presentation">no</button><a href="next.html" role="img">no</a>`;
   const roles = Array.from(container.children, (element) => hasInteractiveRole(element));
   expect(roles).toEqual([true, false, true, true, false, true, true, true, false, true, true, false, false, false, false]);
+});
+
+test("a link target is the href or xlink:href of an a or area element, in any letter case", () => {
+  expect(isLinkTarget("a", "href")).toBe(true);
+  expect(isLinkTarget("AREA", "HREF")).toBe(true);
+  expect(isLinkTarget("a", "xlink:href")).toBe(true);
+  expect(isLinkTarget("link", "href")).toBe(false);
+  expect(isLinkTarget("use", "href")).toBe(false);
+  expect(isLinkTarget("form", "action")).toBe(false);
+  expect(isLinkTarget("button", "formaction")).toBe(false);
+  expect(isLinkTarget("a", "ping")).toBe(false);
 });
