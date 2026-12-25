@@ -27,10 +27,24 @@ export interface ViewportSize {
   height: number;
 }
 
-function availableArea(viewport: ViewportSize, panelOpen: boolean) {
-  const inset = panelOpen ? Math.min(260, viewport.width * 0.32) : 50;
-  // A short embed can be smaller than Studio's minimum canvas size.
-  const left = Math.min(inset, viewport.width / 3);
+/**
+ * The space the Pages panel takes at the left of the canvas. The panel floats
+ * over the canvas, so a fit or focus keeps screens out from under it. `studio`
+ * is the open panel in Studio. `embedded` is the open panel in an export,
+ * which is wider in a narrow embed. `none` is a collapsed panel.
+ */
+export type PanelSpace = "none" | "studio" | "embedded";
+
+function availableArea(viewport: ViewportSize, panel: PanelSpace) {
+  const insets: Record<PanelSpace, number> = {
+    none: 50,
+    studio: Math.min(260, viewport.width * 0.32),
+    embedded: Math.min(252, viewport.width * 0.48),
+  };
+  const inset = insets[panel];
+  // A short embed can be smaller than Studio's minimum canvas size. The embedded
+  // panel always covers its inset, so screens start after it even then.
+  const left = panel === "embedded" ? inset : Math.min(inset, viewport.width / 3);
   const top = Math.min(90, viewport.height / 4);
   return {
     left,
@@ -40,13 +54,13 @@ function availableArea(viewport: ViewportSize, panelOpen: boolean) {
   };
 }
 
-export function fitView(frames: readonly FrameBounds[], viewport: ViewportSize, panelOpen: boolean): CanvasView | undefined {
+export function fitView(frames: readonly FrameBounds[], viewport: ViewportSize, panel: PanelSpace): CanvasView | undefined {
   if (frames.length === 0) return undefined;
   const left = Math.min(...frames.map((frame) => frame.x));
   const top = Math.min(...frames.map((frame) => frame.y)) - 35;
   const right = Math.max(...frames.map((frame) => frame.x + frame.width));
   const bottom = Math.max(...frames.map((frame) => frame.y + frame.height + frameHeadHeight));
-  const area = availableArea(viewport, panelOpen);
+  const area = availableArea(viewport, panel);
   const zoom = Math.min(area.width / (right - left), area.height / (bottom - top), 1);
   return {
     x: area.left + (area.width - (right - left) * zoom) / 2 - left * zoom,
@@ -55,8 +69,8 @@ export function fitView(frames: readonly FrameBounds[], viewport: ViewportSize, 
   };
 }
 
-export function focusView(frame: FrameBounds, viewport: ViewportSize, panelOpen: boolean): CanvasView {
-  const area = availableArea(viewport, panelOpen);
+export function focusView(frame: FrameBounds, viewport: ViewportSize, panel: PanelSpace): CanvasView {
+  const area = availableArea(viewport, panel);
   const fullHeight = frame.height + frameHeadHeight;
   const zoom = Math.min(area.width / frame.width, area.height / fullHeight, 1);
   return {

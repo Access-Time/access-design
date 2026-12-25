@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { canvasMessage, shownScreens, startStudio } from "./appModel";
+import { canvasMessage, shownScreens, startStudio, panelSpace } from "./appModel";
 import { designSourceOf, readDesignSource } from "./designSource";
 import { initialStudioState } from "./studioState";
 import { entryData, entryPage } from "../../test/entryDocument";
@@ -77,4 +77,11 @@ test("shows why the local process could not read the design folder, and keeps th
   expect(state.data).toBeUndefined();
   expect(state.pendingLocation).toEqual({ page: "booking", screen: null });
   expect(canvasMessage(state, [])).toEqual({ title: "Could not read the design folder: EACCES", alert: true });
+});
+
+test("the panel space follows the open panel and the export layout", () => {
+  expect(panelSpace(false, false)).toBe("none");
+  expect(panelSpace(false, true)).toBe("none");
+  expect(panelSpace(true, false)).toBe("studio");
+  expect(panelSpace(true, true)).toBe("embedded");
 });

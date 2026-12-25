@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import type { ScreenRecord } from "@access-design/shared/snapshot";
 import type { ScreenLink } from "../../rendering";
 import { studioReducer } from "./studioState";
-import { shownScreens, canvasMessage, startStudio } from "./appModel";
+import { shownScreens, canvasMessage, panelSpace, startStudio } from "./appModel";
 import { readDesignSource } from "./designSource";
 import { escapeClearsFocus } from "./escapeKey";
 import { locationUpdate, readStudioLocation } from "./studioLocation";
@@ -60,8 +60,7 @@ export function useApp() {
     focusedScreen,
     viewRequest,
     panelOpen,
-    // In the embedded layout the canvas sits beside the panel, so the view leaves no room for it.
-    panelOverCanvas: panelOpen && !capabilities.embeddedLayout,
+    panelSpace: panelSpace(panelOpen, capabilities.embeddedLayout),
     screenListsKey: capabilities.screenListsKey,
     changes,
     files,

@@ -86,13 +86,17 @@ for (const target of ["file", "sandbox"] as const) {
       const transform = () => surface.locator(".canvas-world").evaluate((node) => getComputedStyle(node).transform);
       const fitted = await transform();
       const canvas = surface.getByRole("main", { name: "Canvas" });
-      await expect.poll(() => canvas.evaluate((node) => {
+      // Screens must be inside the canvas and clear of the Pages panel, which floats over it.
+      const framesInsideCanvas = () => canvas.evaluate((node) => {
         const bounds = node.getBoundingClientRect();
+        const panel = node.ownerDocument.querySelector(".page-panel")?.getBoundingClientRect();
         return [...node.querySelectorAll(".screen-frame")].every((frame) => {
           const rect = frame.getBoundingClientRect();
-          return rect.top >= bounds.top && rect.bottom <= bounds.bottom && rect.left >= bounds.left && rect.right <= bounds.right;
+          const clearOfPanel = !panel || rect.left >= panel.right || rect.top >= panel.bottom;
+          return rect.top >= bounds.top && rect.bottom <= bounds.bottom && rect.left >= bounds.left && rect.right <= bounds.right && clearOfPanel;
         });
-      })).toBe(true);
+      });
+      await expect.poll(framesInsideCanvas).toBe(true);
       await surface.getByRole("button", { name: "Zoom in" }).click();
       await expect.poll(transform).not.toBe(fitted);
       const zoomed = await transform();
@@ -109,10 +113,20 @@ for (const target of ["file", "sandbox"] as const) {
         await expect(surface.getByRole("figure", { name: "Details" })).toBeVisible();
         await allScreens.click();
         await expect(surface.locator("[data-ad-screen]")).toHaveCount(2);
+        // The canvas reaches the left edge under the panel, so a screen is never cut at the panel's edge.
+        // The fit leaves room for the open panel, and opening or closing the panel keeps the view.
+        const canvasLeft = () => canvas.evaluate((node) => node.getBoundingClientRect().left);
+        expect(await canvasLeft()).toBe(0);
+        await expect.poll(framesInsideCanvas).toBe(true);
         await pagesPanel.getByRole("button", { name: "Collapse pages panel" }).click();
         await expect(pageLinks).toBeHidden();
+        expect(await canvasLeft()).toBe(0);
+        expect(await transform()).toBe(fitted);
+        await expect.poll(framesInsideCanvas).toBe(true);
         await pagesPanel.getByRole("button", { name: "Expand pages panel" }).click();
         await expect(pageLinks).toBeVisible();
+        expect(await transform()).toBe(fitted);
+        await expect.poll(framesInsideCanvas).toBe(true);
       }
     } finally {
       await folder.dispose();

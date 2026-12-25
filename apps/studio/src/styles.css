@@ -65,8 +65,8 @@
     cursor: grabbing;
   }
 
+  /* The canvas fills the width, as in Studio, and the Pages panel floats over it. */
   .surface-embedded .canvas {
-    left: 72px;
     bottom: 32px;
   }
 
@@ -78,7 +78,7 @@
     width: min(216px, calc(48% - 28px));
   }
 
-  .surface-embedded:has(> .page-panel:not(.collapsed)) :is(.canvas, .toolbar) {
+  .surface-embedded:has(> .page-panel:not(.collapsed)) .toolbar {
     left: min(252px, 48%);
   }
 

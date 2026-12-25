@@ -1,6 +1,6 @@
 import { isInPage } from "@access-design/shared/pages";
 import type { ScreenRecord } from "@access-design/shared/snapshot";
-import type { CanvasMessage } from "../Canvas";
+import type { CanvasMessage, PanelSpace } from "../Canvas";
 import type { DesignSource } from "./designSource";
 import { readStudioLocation } from "./studioLocation";
 import { initialStudioState, studioReducer, type StudioState } from "./studioState";
@@ -10,6 +10,12 @@ export function shownScreens(state: Pick<StudioState, "data" | "selectedPage">, 
   if (!data) return [];
   if (selectedPage === null) return showAll ? data.screens : [];
   return data.screens.filter((screen) => isInPage(screen.page, selectedPage));
+}
+
+/** The space the Pages panel takes over the canvas. An export has a wider panel in a narrow embed. */
+export function panelSpace(panelOpen: boolean, embeddedLayout: boolean): PanelSpace {
+  if (!panelOpen) return "none";
+  return embeddedLayout ? "embedded" : "studio";
 }
 
 export function canvasMessage(state: StudioState, shownScreens: readonly ScreenRecord[]): CanvasMessage | undefined {
