@@ -239,28 +239,25 @@ test.describe("in a viewport larger than the screen", () => {
   });
 });
 
-// Some phone browsers cut off the bottom of the page, so the zoom controls
-// must sit at the top of a small viewport, beside the Pages panel.
+// A phone in landscape can be about 400px high, so the page must not have a minimum height.
 for (const viewport of [
   { name: "phone in landscape", width: 874, height: 402 },
   { name: "phone in portrait", width: 402, height: 755 },
   { name: "narrow phone", width: 320, height: 568 },
 ]) {
-  test(`shows the zoom controls at the top on a ${viewport.name}`, async ({ page }) => {
+  test(`shows the zoom controls at the bottom of a ${viewport.name}`, async ({ page }) => {
     // Studio fits the view again on resize. Wait for it, so the zoom label below is the fitted one.
     const resized = page.evaluate(
       () => new Promise<void>((resolve) => window.addEventListener("resize", () => requestAnimationFrame(() => resolve()), { once: true })),
     );
     await page.setViewportSize(viewport);
     await resized;
-    const toolbar = page.getByRole("toolbar", { name: "Canvas zoom controls" });
-    const panel = page.getByRole("complementary", { name: "Page navigation" });
-    const toolbarBox = (await toolbar.boundingBox())!;
-    const panelBox = (await panel.boundingBox())!;
+    const toolbarBox = (await page.getByRole("toolbar", { name: "Canvas zoom controls" }).boundingBox())!;
 
     expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(viewport.height);
-    expect(toolbarBox.y).toBe(panelBox.y);
-    expect(toolbarBox.x).toBeGreaterThan(panelBox.x + panelBox.width);
+    expect(toolbarBox.y).toBeGreaterThan(viewport.height / 2);
+    expect(toolbarBox.y + toolbarBox.height).toBeLessThanOrEqual(viewport.height);
+    expect(toolbarBox.x).toBeGreaterThanOrEqual(0);
     expect(toolbarBox.x + toolbarBox.width).toBeLessThanOrEqual(viewport.width);
     const fitZoom = await zoomLabel(page).textContent();
     await toolbarButton(page, "Zoom in").click();

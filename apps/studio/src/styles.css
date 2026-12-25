@@ -303,7 +303,6 @@
   }
 
   .surface-embedded .toolbar {
-    top: auto;
     left: 72px;
     right: 0;
     bottom: 8px;
@@ -432,35 +431,16 @@
     line-height: 1.5;
   }
 
-  /*
-   * Some phone browsers, such as iOS in-app browsers, draw the page taller
-   * than its visible area and cut off the bottom. The top stays visible, so
-   * the zoom controls go there on small viewports.
-   */
-  @media (max-width: 540px), (max-height: 540px) {
-    .toolbar {
-      top: 20px;
-      right: 20px;
-      bottom: auto;
-      left: auto;
-      transform: none;
-    }
-  }
-
   @media (max-width: 540px) {
     .page-panel {
       left: 12px;
       top: 12px;
-      /* Leaves room for the zoom controls on the right. */
-      width: min(184px, calc(100% - 210px));
+      width: 184px;
       max-height: calc(100dvh - 180px);
     }
 
     .toolbar {
-      top: 12px;
-      right: 12px;
-      padding: 4px;
-      gap: 2px;
+      bottom: 18px;
     }
 
     .toolbar button {
