@@ -91,7 +91,7 @@ The server serves the document unchanged, so shared pages show no banner in v1. 
 - It runs in a separate Convex project, `access-design-share`, in the team's existing Convex team, on the Starter (pay-as-you-go) plan.
 - It uses the default `<deployment>.convex.site` address. Custom domains need the Pro plan.
 - The production deployment has a per-deployment usage limit: a monthly egress disable limit of 20 GB, with an email warning at 10 GB. The team spending limit is not used, because it would pause every project in the team.
-- A maintainer deploys by hand with `npx convex deploy` from `apps/share-server`. There is no CI deploy in v1.
+- The `Share server` GitHub workflow deploys the production deployment when a change to `apps/share-server` reaches `main`. It runs the share server's typecheck and tests first. It uses a production deploy key in the `CONVEX_DEPLOY_KEY` repository secret. A maintainer can also run the workflow by hand, or deploy with `npx convex deploy` from `apps/share-server`.
 - Known risk: Convex terms §9.3(iv) say that only the customer's users may access the platform. This fits poorly with anonymous uploads. We accept the risk for now and will review it if use grows.
 
 ## Tests
@@ -118,5 +118,4 @@ The server serves the document unchanged, so shared pages show no banner in v1. 
 - Accounts, sign-in, and passwords.
 - A banner in the shared page.
 - Comments, versions, and live updates.
-- A CI deploy of the share server.
 - A takedown endpoint.

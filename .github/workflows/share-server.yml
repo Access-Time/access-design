@@ -1,0 +1,50 @@
+name: Share server
+
+# Deploys the public share server to its Convex production deployment when a
+# change to it reaches main. The CONVEX_DEPLOY_KEY secret holds a production
+# deploy key from the Convex dashboard for the access-design-share project.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/share-server/**
+      - pnpm-lock.yaml
+      - .github/workflows/share-server.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: share-server-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to production
+    # Forks have no deploy key.
+    if: github.repository == 'Access-Time/access-design'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Reads the pnpm version from `packageManager` in package.json.
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm --filter @access-design/share-server typecheck
+
+      - run: pnpm --filter @access-design/share-server test
+
+      - name: Deploy the share server
+        working-directory: apps/share-server
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+        run: pnpm exec convex deploy
