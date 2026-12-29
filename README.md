@@ -130,6 +130,7 @@ Run commands from your project's root folder.
 | `access-design build` | Write `.design/index.html` for static hosting, then exit. See [Share a static canvas](#share-a-static-canvas). |
 | `access-design build path/to/design` | Build another design folder. |
 | `access-design export "Sign in · Mobile" -o review.html` | Export selected screens as a standalone HTML canvas. See [Export screens for Notion](#export-screens-for-notion). |
+| `access-design share <selectors...> [--design-folder <path>] [--server <url>]` | Share selected screens at a temporary public link. See [Share screens with a link](#share-screens-with-a-link). |
 | `access-design validate` | Check `.design/` for authoring errors. |
 | `access-design validate path/to/design` | Check another design folder. |
 | `access-design --help` | Show commands and options. |
@@ -200,6 +201,54 @@ You can also open the HTML file directly in a browser. It contains the selected 
 Export stops if a screen loads a missing file, a file outside the design folder, or a remote asset. Copy remote assets into the design folder and update their references before you export. If an SVG `<use>` element references a separate sprite file, inline its symbol in the screen and use a `#fragment` reference.
 
 To share changes, export to a new file and upload it to the block.
+
+## Share screens with a link
+
+Use `share` to get a quick opinion on some screens, for example during a call or a chat.
+
+1. Select screens in the same way as for `export`:
+
+   ```sh
+   access-design share "Sign in · Mobile" screens/sign-in/desktop.html
+   ```
+
+   The command makes an export in memory and sends it to a share server. It writes no local file. It prints a public link on its own line, and the time when the link stops working.
+
+2. Send the link to your team. Anyone with the link can open it in a browser, with no sign-in. They see the same canvas as in an export: pages, screens, screen links, and canvas controls.
+
+A share is a snapshot. It does not show later changes to the design folder. After you change the designs, run the command again and send the new link.
+
+On the public share server, a share lasts 10 minutes. Then the share server deletes it. The link is public, so do not share confidential work. The command stops before it sends an export larger than 10 MB. To report abuse of a share, [open a GitHub issue](https://github.com/Access-Time/access-design/issues).
+
+### Run your own share server
+
+Run your own share server if you need links that last longer, or if your designs must not go to the public share server. The share server code is in this repository, in `apps/share-server`, under the same MIT licence. It runs on [Convex](https://www.convex.dev/).
+
+1. Install the dependencies. Run this command from the repository root:
+
+   ```sh
+   pnpm install
+   ```
+
+2. Create a Convex project for the share server. Run this command from `apps/share-server`. If you are not logged in to Convex, it asks you to log in. Then choose your team and a project name at the prompts:
+
+   ```sh
+   npx convex dev --once
+   ```
+
+3. Deploy the share server to the production deployment of that project. Run this command from `apps/share-server`:
+
+   ```sh
+   npx convex deploy
+   ```
+
+4. Set the share lifetime in minutes. The default is 10. For example, for 24 hours:
+
+   ```sh
+   npx convex env set --prod SHARE_LIFETIME_MINUTES 1440
+   ```
+
+5. Point the CLI at your share server. Use the `--server <url>` option for one command, or set the `ACCESS_DESIGN_SHARE_URL` environment variable for every command. If you use both, `--server` wins. The URL is the HTTP actions URL of your production deployment, which ends in `.convex.site`. The Convex dashboard shows it.
 
 ## Design folder format
 
@@ -288,11 +337,12 @@ Run `pnpm --filter @access-design/shared test:watch` to watch shared tests. Repl
 
 ### Repository structure
 
-The repository is a pnpm workspace with two private apps and a private shared package. The root package assembles and publishes one `@accesstime/access-design` npm package.
+The repository is a pnpm workspace with three private apps and a private shared package. The root package assembles and publishes one `@accesstime/access-design` npm package.
 
 ```text
 apps/
   cli/
+  share-server/
   studio/
 packages/
   shared/
@@ -306,6 +356,7 @@ tests/
 | Location | Responsibilities |
 | --- | --- |
 | `apps/cli/` | Own the `access-design` command. Read `.design` folders, discover pages and screens, parse HTML metadata, and validate files. Run the local HTTP server and file watcher. Make the entry document from the Studio template and the design folder data, serve it and the design files, and send the live events. Write the static entry document and protect authored files at its path. Handle terminal output and process shutdown. |
+| `apps/share-server/` | Own the share server, a Convex project. Store each share, serve it at its link with a strict Content Security Policy, and delete it when its lifetime ends. It is not part of the published npm package. |
 | `apps/studio/` | Own the React interface. Render screens and styles, load resources, and resolve dimensions that require browser layout. Handle page navigation, collapsed screen lists, diagnostics display, screen focus, pan, and zoom. Read the entry document once into a design source: the design folder data and its changes, access to the design files, and what the kind of document allows, such as URL history. Build `entry-document.html`, the template of the entry document, with the Studio script and styles inside. |
 | `packages/shared/` | Own types and rules that both apps need, such as screen records, change-event definitions, the screen metadata rules, and the resource rules that decide which attributes and links load design files. Both apps declare this package as a dependency. Keep it free of Node.js, DOM, and React dependencies. Add code here only when both apps need it. |
 | `skills/access-design/` | Own the installable agent instructions and example design folder. Keep the skill at the repository root and include it in the published npm package. Support installation from GitHub and from the installed package. |
@@ -323,7 +374,7 @@ Studio keeps collapsed screen lists in the browser's `localStorage`, one entry f
 
 The CLI entry point wires the command interface to its handlers. Commander declarations live in `apps/cli/src/commands/createProgram.ts`. The run, build, and validate handlers own application behavior; Commander generates help and reports argument errors.
 
-Each app owns its dependencies, TypeScript configuration, and build. Both apps declare `@access-design/shared` as a workspace dependency. Run `pnpm build` from the root to build the workspace and assemble the release in `dist/`. The private shared package exports TypeScript source through `./*` → `./src/*.ts`; test modules are excluded from its public exports. It has no separate build or `dist/` directory. Vite bundles shared source into each app build, and Vitest reads the source directly. The published package includes the CLI, the entry document template, and the agent skill; consumers do not need the private workspace packages.
+Each app owns its dependencies, TypeScript configuration, and build. The CLI and Studio declare `@access-design/shared` as a workspace dependency. Run `pnpm build` from the root to build the workspace and assemble the release in `dist/`. The private shared package exports TypeScript source through `./*` → `./src/*.ts`; test modules are excluded from its public exports. It has no separate build or `dist/` directory. Vite bundles shared source into each app build, and Vitest reads the source directly. The published package includes the CLI, the entry document template, and the agent skill; consumers do not need the private workspace packages.
 
 ## Release
 

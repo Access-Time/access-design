@@ -23,9 +23,14 @@ const contentTypes: Record<string, string> = {
  * `rootDir` below `mountPath` and answers a folder URL with its `index.html`,
  * with or without a trailing `/`. Like some hosts, it does not redirect a
  * folder URL without `/`. It has no Access Design endpoints and no directory
- * listings.
+ * listings. `headers` adds to or replaces the default response headers of a
+ * served file.
  */
-export async function startStaticServer(rootDir: string, mountPath = "/"): Promise<StaticServer> {
+export async function startStaticServer(
+  rootDir: string,
+  mountPath = "/",
+  headers: Record<string, string> = {},
+): Promise<StaticServer> {
   const requests: string[] = [];
   const server = createServer((request, response) => {
     const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
@@ -51,6 +56,7 @@ export async function startStaticServer(rootDir: string, mountPath = "/"): Promi
         response.writeHead(200, {
           "Content-Type": contentTypes[path.extname(served.filePath)] ?? "application/octet-stream",
           "Cache-Control": "no-store",
+          ...headers,
         });
         response.end(served.contents);
       }, notFound);

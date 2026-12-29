@@ -2,12 +2,20 @@ import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test } from "@playwright/test";
+import { hasExportMarker, shareContentSecurityPolicy } from "../apps/share-server/convex/shareRules.js";
 import { createDesignFolder } from "./support/designFolder.js";
 import { sampleColors, sampleDesignFiles, sampleScreenTitle } from "./support/sampleScreen.js";
 import { screenHtml, screenElement } from "./support/screenSources.js";
+import { startStaticServer, type StaticServer } from "./support/staticServer.js";
 import { runCli } from "./support/studioProcess.js";
 
-for (const target of ["file", "sandbox"] as const) {
+const shareHeaders = {
+  "Content-Type": "text/html; charset=utf-8",
+  "Content-Security-Policy": shareContentSecurityPolicy,
+  "Cache-Control": "no-store",
+};
+
+for (const target of ["file", "sandbox", "share server"] as const) {
   test(`exports an interactive offline canvas to a ${target}`, async ({ page }) => {
     const files = await sampleDesignFiles();
     const detailPath = "screens/details.html";
@@ -22,8 +30,10 @@ for (const target of ["file", "sandbox"] as const) {
       "images/other.svg": '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18"><circle cx="9" cy="9" r="9"/></svg>',
       "screens/unselected.html": screenHtml({ title: "Unselected screen" }),
     });
+    let server: StaticServer | undefined;
     try {
-      const selectors = target === "file" ? [sampleScreenTitle] : [sampleScreenTitle, detailPath];
+      const fullCanvas = target !== "file";
+      const selectors = fullCanvas ? [sampleScreenTitle, detailPath] : [sampleScreenTitle];
       const output = path.join(folder.projectDir, "review.html");
       const result = await runCli(["export", ...selectors, "--output", output], folder.projectDir);
       expect(result.exitCode, result.stderr).toBe(0);
@@ -32,9 +42,14 @@ for (const target of ["file", "sandbox"] as const) {
       const html = await readFile(output, "utf8");
       expect(html).not.toContain("Unselected screen");
       await page.setViewportSize({ width: 540, height: 380 });
-      const surface = target === "file" ? page : page.frameLocator("iframe");
+      const surface = target === "sandbox" ? page.frameLocator("iframe") : page;
       if (target === "file") {
         await page.goto(pathToFileURL(output).href);
+      } else if (target === "share server") {
+        expect(hasExportMarker(html), "the share server accepts the export that the CLI writes").toBe(true);
+        server = await startStaticServer(folder.projectDir, "/s/", shareHeaders);
+        await page.goto(`${server.url}review.html`);
+        expect(await page.evaluate(() => window.origin), "the share runs in an opaque sandbox origin").toBe("null");
       } else {
         await page.evaluate((source) => {
           const frame = document.createElement("iframe");
@@ -60,7 +75,7 @@ for (const target of ["file", "sandbox"] as const) {
       }).toBe(true);
       await expect(surface.locator("[data-ad-screen]")).toHaveCount(selectors.length);
       await expect(surface.getByText("390 × 844")).toBeVisible();
-      if (target === "sandbox") {
+      if (fullCanvas) {
         await expect(surface.getByText("320 × 440")).toBeVisible();
         const details = surface.locator('[data-ad-screen="screens/details.html"]');
         await expect(details.locator("ad-body")).toHaveCSS("background-image", /data:image\/svg\+xml/);
@@ -104,7 +119,7 @@ for (const target of ["file", "sandbox"] as const) {
       await expect.poll(transform).not.toBe(zoomed);
       await surface.getByRole("button", { name: "Fit", exact: true }).click();
       await expect.poll(transform).toBe(fitted);
-      if (target === "sandbox") {
+      if (fullCanvas) {
         await booking.click();
         await expect(surface.locator("[data-ad-screen]")).toHaveCount(1);
         await expect(heading).toBeVisible();
@@ -129,6 +144,7 @@ for (const target of ["file", "sandbox"] as const) {
         await expect.poll(framesInsideCanvas).toBe(true);
       }
     } finally {
+      await server?.close();
       await folder.dispose();
     }
   });
