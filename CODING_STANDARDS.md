@@ -105,7 +105,7 @@ Keep component-specific hooks, helpers, subparts, and tests in the component fol
 Export public components and types through `index.ts`. External callers use that entry point.
 Put hooks shared across component families in `apps/studio/src/hooks/` and shared pure helpers in `apps/studio/src/lib/`.
 Keep Node.js and domain helpers with their owning modules.
-Keep CLI commands, parsing, validation, server, and filesystem code in `apps/cli/`.
+Keep CLI commands, parsing, validation, server, and filesystem code in `apps/cli/`. Keep the share server, a Convex project, in `apps/share-server/`. It is not part of the published package.
 Put code needed by both apps in `packages/shared/` and declare it as a workspace dependency.
 Keep shared code free of Node.js, DOM, and React dependencies.
 The private shared package exports TypeScript source directly. Exclude test modules from public exports. Let the app bundlers compile shared source; do not require a separate shared build before type checks or tests.

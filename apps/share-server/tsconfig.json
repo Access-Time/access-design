@@ -1,0 +1,14 @@
+{
+  "extends": "./convex/tsconfig.json",
+  "compilerOptions": {
+    "types": [
+      "node",
+      "vite/client"
+    ]
+  },
+  "include": [
+    "convex/**/*.spec.ts",
+    "vitest.config.ts"
+  ],
+  "exclude": []
+}
