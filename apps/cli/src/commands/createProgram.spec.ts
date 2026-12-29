@@ -7,6 +7,7 @@ function setup(argv: readonly string[] = []) {
     validate: vi.fn<CommandHandlers["validate"]>().mockResolvedValue(undefined),
     build: vi.fn<CommandHandlers["build"]>().mockResolvedValue(undefined),
     export: vi.fn<CommandHandlers["export"]>().mockResolvedValue(undefined),
+    share: vi.fn<CommandHandlers["share"]>().mockResolvedValue(undefined),
   };
   const program = createProgram(handlers, argv);
   let stdout = "";
@@ -89,6 +90,24 @@ test("exports one screen from a custom design folder", async () => {
   expect(handlers.export).toHaveBeenCalledExactlyOnceWith({ designDir: "designs", selectors: ["Home"], output: "review.html" });
 });
 
+test("routes share with multiple screen selectors", async () => {
+  const argv = ["share", "Sign in · Mobile", "screens/sign-in/desktop.html"];
+  const { program, handlers } = setup(argv);
+  await program.parseAsync(argv, { from: "user" });
+  expect(handlers.share).toHaveBeenCalledExactlyOnceWith({
+    designDir: ".design",
+    selectors: ["Sign in · Mobile", "screens/sign-in/desktop.html"],
+    server: undefined,
+  });
+});
+
+test("shares one screen from a custom design folder to a given share server", async () => {
+  const argv = ["share", "--design-folder", "designs", "--server", "https://share.example.com", "Home"];
+  const { program, handlers } = setup(argv);
+  await program.parseAsync(argv, { from: "user" });
+  expect(handlers.share).toHaveBeenCalledExactlyOnceWith({ designDir: "designs", selectors: ["Home"], server: "https://share.example.com" });
+});
+
 test.each([["--help"], ["-h"], ["validate", "--help"], ["validate", "-h"], ["run", "--help"], ["build", "--help"]])("generates help without running a command for %j", async (...argv: string[]) => {
   const result = setup(argv);
   await expect(result.program.parseAsync(argv, { from: "user" })).rejects.toMatchObject({ exitCode: 0 });
@@ -100,12 +119,13 @@ test.each([["--help"], ["-h"], ["validate", "--help"], ["validate", "-h"], ["run
   expect(result.handlers.build).not.toHaveBeenCalled();
 });
 
-test("lists the run, build, export, and validate commands in the main help", async () => {
+test("lists the run, build, export, share, and validate commands in the main help", async () => {
   const result = setup(["--help"]);
   await expect(result.program.parseAsync(["--help"], { from: "user" })).rejects.toMatchObject({ exitCode: 0 });
   expect(result.stdout()).toMatch(/\n\s+run \[options\] \[design-folder\]/);
   expect(result.stdout()).toMatch(/\n\s+build \[options\] \[design-folder\]/);
   expect(result.stdout()).toMatch(/\n\s+export \[options\] <screen\.\.\.>/);
+  expect(result.stdout()).toMatch(/\n\s+share \[options\] <screen\.\.\.>/);
   expect(result.stdout()).toMatch(/\n\s+validate \[options\] \[design-folder\]/);
 });
 
@@ -136,6 +156,8 @@ test.each([
   { argv: ["build", "designs", "other"], exitCode: 1 },
   { argv: ["export", "-o", "review.html"], exitCode: 1 },
   { argv: ["export", "Home"], exitCode: 1 },
+  { argv: ["share"], exitCode: 1 },
+  { argv: ["share", "Home", "--output", "review.html"], exitCode: 1 },
 ])("reports usage errors for $argv with code $exitCode", async ({ argv, exitCode }) => {
   const result = setup(argv);
   await expect(result.program.parseAsync(argv, { from: "user" })).rejects.toMatchObject({ exitCode });
@@ -144,6 +166,7 @@ test.each([
   expect(result.handlers.validate).not.toHaveBeenCalled();
   expect(result.handlers.build).not.toHaveBeenCalled();
   expect(result.handlers.export).not.toHaveBeenCalled();
+  expect(result.handlers.share).not.toHaveBeenCalled();
 });
 
 test.each([
