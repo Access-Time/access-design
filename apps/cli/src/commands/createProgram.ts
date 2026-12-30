@@ -15,11 +15,18 @@ export interface ExportArguments {
   output: string;
 }
 
+export interface ShareArguments {
+  designDir: string;
+  selectors: string[];
+  server?: string;
+}
+
 export interface CommandHandlers {
   serve(options: ServeArguments): Promise<void>;
   validate(designDir: string): Promise<void>;
   build(designDir: string): Promise<void>;
   export(options: ExportArguments): Promise<void>;
+  share(options: ShareArguments): Promise<void>;
 }
 
 /**
@@ -79,7 +86,18 @@ export function createProgram(handlers: CommandHandlers, argv: readonly string[]
       await handlers.export({ designDir: options.designFolder, selectors, output: options.output });
     });
 
-  const commands = [run, build, exportCanvas, validation];
+  const share = new Command("share")
+    .description("Share selected screens at a temporary public link.")
+    .argument("<screen...>", "screen names or paths relative to the design folder")
+    .option("--design-folder <path>", "design folder to read", ".design")
+    .option("--server <url>", "share server to use instead of the public one")
+    .showHelpAfterError()
+    .exitOverride()
+    .action(async (selectors: string[], options: { designFolder: string; server?: string }) => {
+      await handlers.share({ designDir: options.designFolder, selectors, server: options.server });
+    });
+
+  const commands = [run, build, exportCanvas, share, validation];
   const named = commands.find((command) => command.name() === argv[0]);
   if (named) program.addCommand(named);
   program.configureHelp({ visibleCommands: () => commands });

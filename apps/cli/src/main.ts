@@ -5,6 +5,7 @@ import { createProgram } from "./commands/createProgram.js";
 import { reportCommandError, errorMessage } from "./commands/commandErrors.js";
 import { buildCommand } from "./commands/buildCommand.js";
 import { exportCommand } from "./commands/exportCommand.js";
+import { shareCommand } from "./commands/shareCommand.js";
 import { serveCommand } from "./commands/serveCommand.js";
 import { validateCommand } from "./commands/validateCommand.js";
 
@@ -22,6 +23,9 @@ const program = createProgram({
   },
   export: async (options) => {
     process.exitCode = await exportCommand({ ...options, studioDir });
+  },
+  share: async (options) => {
+    process.exitCode = await shareCommand({ ...options, studioDir, env: process.env });
   },
 }, argv);
 

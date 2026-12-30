@@ -81,7 +81,7 @@ Studio follows changes to design files. After changing application source, stop 
 
 - Follow the issue approval rule above. Keep the change within the approved scope.
 - Keep each pull request focused on one problem. Avoid unrelated cleanup and dependency updates.
-- Put CLI, server, and filesystem changes in `apps/cli/`. Put Studio changes in `apps/studio/`.
+- Put CLI, server, and filesystem changes in `apps/cli/`. Put Studio changes in `apps/studio/`. Put share server changes in `apps/share-server/`.
 - Use `packages/shared/` only for code both apps need. Keep it free of Node.js, DOM, and React dependencies.
 - Keep module tests beside the source. Use root `tests/` for application workflows and package installation tests.
 - Update documentation when behavior changes. Update `skills/access-design/` and its example when authoring guidance changes.
@@ -123,7 +123,7 @@ Run commands from the repository root.
 | `pnpm test:large` | Build the package, then run the large-folder test alone on one worker. It opens 240 screens, follows edits, pans, and zooms, and records timings in the log. The timings are evidence, not pass limits. |
 | `pnpm design:validate` | Build the CLI and validate this repository's `.design/` folder. |
 
-For a shorter feedback cycle, run `pnpm --filter @access-design/cli test:watch`. Use `@access-design/studio` or `@access-design/shared` for the other packages.
+For a shorter feedback cycle, run `pnpm --filter @access-design/cli test:watch`. Use `@access-design/studio`, `@access-design/shared`, or `@access-design/share-server` for the other packages.
 
 Add direct module tests for new or changed logic. Add a regression test for a bug fix. Cover observable behavior, relevant boundary cases, and errors. Follow the [testing standards](CODING_STANDARDS.md#testing) for details.
 

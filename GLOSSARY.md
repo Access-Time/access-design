@@ -38,3 +38,11 @@ The organization of a page's screens into rows and columns. Screens keep their o
 
 **Design library**:
 A collection of design reference screens, which can be stored in an ordinary page named `library`. Studio does not treat the library as a separate page type.
+
+**Share**:
+A self-contained entry document from `access-design export` that a **share server** serves at a temporary public link. A share is a snapshot: it does not follow later changes to the **design folder**.
+_Avoid_: Publish, deploy, upload, shared canvas
+
+**Share server**:
+The service that stores **shares**, serves each one at its link, and deletes it when its lifetime ends. The project runs a public share server, and teams can run their own.
+_Avoid_: Backend, share service
