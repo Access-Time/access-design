@@ -5,6 +5,8 @@ import type { ShareArguments } from "./createProgram.js";
 /** The production deployment of the public share server, Convex project `access-design-share`. */
 const publicShareServer = "https://savory-mastiff-837.convex.site";
 const maxShareBytes = 10 * 1024 * 1024;
+// Long enough to send 10 MB over a slow connection.
+const defaultUploadTimeoutMs = 2 * 60_000;
 
 const tooLarge = "The export is larger than 10 MB. Share fewer screens.";
 const notAvailable = "The share server is not available. Try again later, or use --server.";
@@ -19,6 +21,8 @@ export interface ShareOptions extends ShareArguments {
   env: Readonly<Record<string, string | undefined>>;
   /** Replaces the public share server, so that tests never contact it. */
   defaultServer?: string;
+  /** Replaces the upload timeout, so that tests do not wait for it. */
+  uploadTimeoutMs?: number;
 }
 
 export async function shareCommand(options: ShareOptions): Promise<number> {
@@ -26,13 +30,15 @@ export async function shareCommand(options: ShareOptions): Promise<number> {
   if ("problem" in document) return reportCommandError(document.problem);
   if (Buffer.byteLength(document.html, "utf8") > maxShareBytes) return reportCommandError(tooLarge);
 
-  const server = options.server ?? options.env.ACCESS_DESIGN_SHARE_URL ?? options.defaultServer ?? publicShareServer;
+  // An empty variable counts as unset, as CI systems often set unset variables to "".
+  const server = options.server ?? (options.env.ACCESS_DESIGN_SHARE_URL || undefined) ?? options.defaultServer ?? publicShareServer;
   let response: Response;
   try {
     response = await fetch(`${server.replace(/\/+$/, "")}/shares`, {
       method: "POST",
       headers: { "Content-Type": "text/html" },
       body: document.html,
+      signal: AbortSignal.timeout(options.uploadTimeoutMs ?? defaultUploadTimeoutMs),
     });
   } catch {
     return reportCommandError(notAvailable);
@@ -41,11 +47,17 @@ export async function shareCommand(options: ShareOptions): Promise<number> {
   if (!share) return reportCommandError(statusMessages.get(response.status) ?? notAvailable);
 
   const minutes = Math.round((share.expiresAt.getTime() - Date.now()) / 60_000);
-  const until = share.expiresAt.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-  console.log(`Shared ${screenCountText(document.screenCount)}. Anyone with the link can open it until ${until} (${minutes} minutes).`);
+  const minutesText = minutes === 1 ? "1 minute" : `${minutes} minutes`;
+  console.log(`Shared ${screenCountText(document.screenCount)}. Anyone with the link can open it until ${expiryText(share.expiresAt)} (${minutesText}).`);
   console.log(share.url);
   console.log("Do not share confidential work.");
   return 0;
+}
+
+function expiryText(expiresAt: Date): string {
+  const time = expiresAt.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  if (expiresAt.toDateString() === new Date().toDateString()) return time;
+  return `${expiresAt.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${time}`;
 }
 
 function parseShare(value: unknown): { url: string; expiresAt: Date } | undefined {

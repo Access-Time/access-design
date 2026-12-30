@@ -299,3 +299,18 @@ test("a failed share removes its stored file", async () => {
 
   expect(await storedShareCount(t)).toEqual({ rows: 0, files: 0 });
 });
+
+test("the backup sweep removes a file that has no share an hour after its lifetime", async () => {
+  const t = setUp();
+  await t.run((ctx) => ctx.storage.store(new Blob([exportHtml], { type: "text/html" })));
+  vi.setSystemTime(startTime.getTime() + 70 * minute - 1);
+  const { path } = await shareLink(t);
+
+  await t.mutation(internal.shares.deleteExpired, {});
+  expect(await storedShareCount(t)).toEqual({ rows: 1, files: 2 });
+
+  vi.setSystemTime(startTime.getTime() + 70 * minute + 1);
+  await t.mutation(internal.shares.deleteExpired, {});
+  expect(await storedShareCount(t)).toEqual({ rows: 1, files: 1 });
+  expect((await t.fetch(path)).status).toBe(200);
+});

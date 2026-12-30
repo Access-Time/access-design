@@ -80,7 +80,7 @@ If the share does not exist, or `expiresAt` has passed, the server answers 404 w
 
 1. A scheduled mutation deletes the file and the row at `expiresAt`. Convex runs a scheduled mutation exactly once and retries it after internal errors.
 2. The serve route refuses a share after `expiresAt`, even if the deletion is late.
-3. A cron job sweeps expired shares every 5 minutes, as a backup.
+3. A cron job sweeps expired shares every 5 minutes, as a backup. It also deletes files older than the lifetime plus one hour, which covers an upload that stopped after it stored the file and before it saved the row.
 
 ### Viewer notice
 
@@ -92,13 +92,14 @@ The server serves the document unchanged, so shared pages show no banner in v1. 
 - It uses the default `<deployment>.convex.site` address. Custom domains need the Pro plan.
 - The production deployment has a per-deployment usage limit: a monthly egress disable limit of 20 GB, with an email warning at 10 GB. The team spending limit is not used, because it would pause every project in the team.
 - The `Share server` GitHub workflow deploys the production deployment when a change to `apps/share-server` reaches `main`. It runs the share server's typecheck and tests first. It uses a production deploy key in the `CONVEX_DEPLOY_KEY` repository secret. A maintainer can also run the workflow by hand, or deploy with `npx convex deploy` from `apps/share-server`.
+- Known risk: a share can navigate the viewer's tab to another site, because no Content Security Policy directive blocks navigation of a top-level page. ADR 0002 records why we accept this.
 - Known risk: Convex terms §9.3(iv) say that only the customer's users may access the platform. This fits poorly with anonymous uploads. We accept the risk for now and will review it if use grows.
 
 ## Tests
 
 1. Share server: unit tests with `convex-test` for upload, the size and marker checks, the rate limits, serving and its headers, expiry, and deletion.
 2. CLI: `shareCommand.spec.ts` against a local fake HTTP server. It covers the upload body, the share server order, and each error message.
-3. Manual check on a real deployment, outside `pnpm verify`:
+3. Manual check on a real deployment, outside `pnpm verify`. Results on the dev deployment on 2026-12-30: the 404 page has the Content Security Policy, `Cache-Control` and `Content-Type` headers unchanged, and Convex replaces any `x-forwarded-for` value from the client with the one address it saw, so the first entry is the client. The other items wait for the production deployment.
    - the `Content-Security-Policy` header reaches the browser unchanged;
    - `x-forwarded-for` gives the client IP address;
    - the cron job runs;

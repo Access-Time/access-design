@@ -23,8 +23,8 @@ concurrency:
 jobs:
   deploy:
     name: Deploy to production
-    # Forks have no deploy key.
-    if: github.repository == 'Access-Time/access-design'
+    # Forks have no deploy key, and only main may reach production, also for a manual run.
+    if: github.repository == 'Access-Time/access-design' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

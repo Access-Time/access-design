@@ -39,7 +39,11 @@ async function startFakeShareServer(): Promise<FakeShareServer & { close(): Prom
     url: `http://127.0.0.1:${port}`,
     requests,
     answer: (next) => { respond = next; },
-    close: () => new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve()))),
+    close: () =>
+      new Promise((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+        server.closeAllConnections();
+      }),
   };
 }
 
@@ -127,6 +131,40 @@ test("uses the default server when no server is given", async ({ root, shareServ
   expect(await shareCommand(options(root, { defaultServer: shareServer.url }))).toBe(0);
   expect(shareServer.requests).toHaveLength(1);
   expect(output.log).toHaveLength(3);
+});
+
+test("uses the default server when the environment variable is empty", async ({ root, shareServer }) => {
+  expect(await shareCommand(options(root, { env: { ACCESS_DESIGN_SHARE_URL: "" }, defaultServer: shareServer.url }))).toBe(0);
+  expect(shareServer.requests).toHaveLength(1);
+});
+
+function answerWithLifetime(shareServer: FakeShareServer, minutes: number) {
+  const expiresAt = new Date(Date.now() + minutes * 60_000);
+  shareServer.answer((response) => {
+    response.writeHead(201, { "Content-Type": "application/json" });
+    response.end(JSON.stringify({ url: "https://share.example.com/s/abc", expiresAt: expiresAt.toISOString() }));
+  });
+  return expiresAt;
+}
+
+test("gives a lifetime of one minute in the singular", async ({ root, shareServer, output }) => {
+  answerWithLifetime(shareServer, 1);
+  expect(await shareCommand(options(root, { server: shareServer.url }))).toBe(0);
+  expect(output.log[0]).toMatch(/ \(1 minute\)\.$/);
+});
+
+test("gives the date when the share expires on another day", async ({ root, shareServer, output }) => {
+  const expiresAt = answerWithLifetime(shareServer, 1440);
+  expect(await shareCommand(options(root, { server: shareServer.url }))).toBe(0);
+  const date = expiresAt.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  expect(output.log[0]).toContain(date);
+  expect(output.log[0]).toMatch(/ \(1440 minutes\)\.$/);
+});
+
+test("reports a share server that does not answer in time as unavailable", async ({ root, shareServer, output }) => {
+  shareServer.answer(() => {});
+  expect(await shareCommand(options(root, { server: shareServer.url, uploadTimeoutMs: 200 }))).toBe(1);
+  expect(output.error).toEqual(["access-design: The share server is not available. Try again later, or use --server."]);
 });
 
 test("stops before the server when the export is larger than 10 MB", async ({ root, shareServer, output }) => {

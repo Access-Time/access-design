@@ -56,6 +56,8 @@ const serveShare = httpAction(async (ctx, request) => {
   return htmlResponse(200, await file.arrayBuffer());
 });
 
+// Convex replaces any x-forwarded-for value from the client with the one address it saw, so the
+// first entry is the client. Checked on a Convex deployment on 2026-12-30.
 function clientIp(request: Request): string {
   const forwardedFor = request.headers.get("x-forwarded-for") ?? "";
   return forwardedFor.split(",")[0]?.trim() || "unknown";
