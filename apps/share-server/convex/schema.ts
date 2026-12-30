@@ -8,5 +8,6 @@ export default defineSchema({
     expiresAt: v.number(),
   })
     .index("by_shareId", ["shareId"])
-    .index("by_expiresAt", ["expiresAt"]),
+    .index("by_expiresAt", ["expiresAt"])
+    .index("by_storageId", ["storageId"]),
 });

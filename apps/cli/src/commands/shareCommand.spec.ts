@@ -133,6 +133,12 @@ test("uses the default server when no server is given", async ({ root, shareServ
   expect(output.log).toHaveLength(3);
 });
 
+test("uses the environment variable when the server option is empty", async ({ root, shareServer }) => {
+  const env = { ACCESS_DESIGN_SHARE_URL: shareServer.url };
+  expect(await shareCommand(options(root, { server: "", env, defaultServer: "http://127.0.0.1:9" }))).toBe(0);
+  expect(shareServer.requests).toHaveLength(1);
+});
+
 test("uses the default server when the environment variable is empty", async ({ root, shareServer }) => {
   expect(await shareCommand(options(root, { env: { ACCESS_DESIGN_SHARE_URL: "" }, defaultServer: shareServer.url }))).toBe(0);
   expect(shareServer.requests).toHaveLength(1);
@@ -161,10 +167,10 @@ test("gives the date when the share expires on another day", async ({ root, shar
   expect(output.log[0]).toMatch(/ \(1440 minutes\)\.$/);
 });
 
-test("reports a share server that does not answer in time as unavailable", async ({ root, shareServer, output }) => {
+test("reports an upload that does not finish in time", async ({ root, shareServer, output }) => {
   shareServer.answer(() => {});
   expect(await shareCommand(options(root, { server: shareServer.url, uploadTimeoutMs: 200 }))).toBe(1);
-  expect(output.error).toEqual(["access-design: The share server is not available. Try again later, or use --server."]);
+  expect(output.error).toEqual(["access-design: The upload took too long. Check your connection, or share fewer screens."]);
 });
 
 test("stops before the server when the export is larger than 10 MB", async ({ root, shareServer, output }) => {

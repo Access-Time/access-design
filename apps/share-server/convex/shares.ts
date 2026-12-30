@@ -2,12 +2,11 @@ import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { shareLifetimeMs } from "./shareRules";
 
 const sweepBatchSize = 100;
-// An upload can stop after it stores the file and before it adds the row. No share keeps a file
-// longer than its lifetime, so a file older than the lifetime plus this margin is not needed.
-const lostFileMarginMs = 60 * 60_000;
+// An upload can stop after it stores the file and before it adds the row. An upload takes seconds,
+// so a file with no row an hour after it was stored is lost.
+const lostFileAgeMs = 60 * 60_000;
 
 export const create = internalMutation({
   args: { shareId: v.string(), storageId: v.id("_storage"), expiresAt: v.number() },
@@ -38,16 +37,29 @@ export const deleteExpired = internalMutation({
       .withIndex("by_expiresAt", (q) => q.lte("expiresAt", Date.now()))
       .take(sweepBatchSize);
     for (const share of expired) await deleteShare(ctx, share);
+    if (expired.length === sweepBatchSize) await ctx.scheduler.runAfter(0, internal.shares.deleteExpired, {});
+  },
+});
 
-    const fileCutoff = Date.now() - shareLifetimeMs(process.env.SHARE_LIFETIME_MINUTES) - lostFileMarginMs;
-    const oldFiles = await ctx.db.system
+export const deleteLostFiles = internalMutation({
+  args: { storedBefore: v.optional(v.number()), cursor: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    // Later pages keep the first page's cutoff, so that every page reads the same query.
+    const storedBefore = args.storedBefore ?? Date.now() - lostFileAgeMs;
+    const page = await ctx.db.system
       .query("_storage")
-      .withIndex("by_creation_time", (q) => q.lt("_creationTime", fileCutoff))
-      .take(sweepBatchSize);
-    for (const file of oldFiles) await ctx.storage.delete(file._id);
-
-    const moreToDelete = expired.length === sweepBatchSize || oldFiles.length === sweepBatchSize;
-    if (moreToDelete) await ctx.scheduler.runAfter(0, internal.shares.deleteExpired, {});
+      .withIndex("by_creation_time", (q) => q.lt("_creationTime", storedBefore))
+      .paginate({ numItems: sweepBatchSize, cursor: args.cursor ?? null });
+    for (const file of page.page) {
+      const share = await ctx.db
+        .query("shares")
+        .withIndex("by_storageId", (q) => q.eq("storageId", file._id))
+        .first();
+      if (share === null) await ctx.storage.delete(file._id);
+    }
+    if (!page.isDone) {
+      await ctx.scheduler.runAfter(0, internal.shares.deleteLostFiles, { storedBefore, cursor: page.continueCursor });
+    }
   },
 });
 

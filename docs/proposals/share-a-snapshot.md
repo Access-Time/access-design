@@ -43,6 +43,7 @@ Each failure prints one line and exits with code 1:
 | 429 | Too many shares, try again later. |
 | 400 | The share server accepts only files from access-design export. |
 | Network failure, 5xx, or an answer that is not the expected JSON | The share server is not available. Try again later, or use --server. |
+| The upload does not finish in 10 minutes | The upload took too long. Check your connection, or share fewer screens. |
 
 ## Share server
 
@@ -80,7 +81,8 @@ If the share does not exist, or `expiresAt` has passed, the server answers 404 w
 
 1. A scheduled mutation deletes the file and the row at `expiresAt`. Convex runs a scheduled mutation exactly once and retries it after internal errors.
 2. The serve route refuses a share after `expiresAt`, even if the deletion is late.
-3. A cron job sweeps expired shares every 5 minutes, as a backup. It also deletes files older than the lifetime plus one hour, which covers an upload that stopped after it stored the file and before it saved the row.
+3. A cron job sweeps expired shares every 5 minutes, as a backup.
+4. A cron job deletes, every hour, each stored file that is older than one hour and has no share row. This covers an upload that stopped after it stored the file and before it saved the row.
 
 ### Viewer notice
 

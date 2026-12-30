@@ -300,17 +300,48 @@ test("a failed share removes its stored file", async () => {
   expect(await storedShareCount(t)).toEqual({ rows: 0, files: 0 });
 });
 
-test("the backup sweep removes a file that has no share an hour after its lifetime", async () => {
+test("the lost-file sweep removes a file that has no share an hour after it was stored", async () => {
   const t = setUp();
   await t.run((ctx) => ctx.storage.store(new Blob([exportHtml], { type: "text/html" })));
-  vi.setSystemTime(startTime.getTime() + 70 * minute - 1);
+  vi.setSystemTime(startTime.getTime() + 60 * minute - 1);
   const { path } = await shareLink(t);
 
-  await t.mutation(internal.shares.deleteExpired, {});
+  await t.mutation(internal.shares.deleteLostFiles, {});
   expect(await storedShareCount(t)).toEqual({ rows: 1, files: 2 });
 
-  vi.setSystemTime(startTime.getTime() + 70 * minute + 1);
-  await t.mutation(internal.shares.deleteExpired, {});
+  vi.setSystemTime(startTime.getTime() + 60 * minute + 1);
+  await t.mutation(internal.shares.deleteLostFiles, {});
   expect(await storedShareCount(t)).toEqual({ rows: 1, files: 1 });
   expect((await t.fetch(path)).status).toBe(200);
+});
+
+test("the lost-file sweep keeps the file of a live share after the lifetime gets shorter", async () => {
+  vi.stubEnv("SHARE_LIFETIME_MINUTES", "1440");
+  const t = setUp();
+  const { path } = await shareLink(t);
+
+  vi.stubEnv("SHARE_LIFETIME_MINUTES", "10");
+  vi.setSystemTime(startTime.getTime() + 120 * minute);
+  await t.mutation(internal.shares.deleteLostFiles, {});
+  await t.mutation(internal.shares.deleteExpired, {});
+
+  expect((await t.fetch(path)).status).toBe(200);
+});
+
+test("the lost-file sweep finds lost files behind more live shares than fit in one batch", async () => {
+  const t = setUp();
+  await t.run(async (ctx) => {
+    for (let count = 0; count < 150; count++) {
+      const storageId = await ctx.storage.store(new Blob([exportHtml], { type: "text/html" }));
+      const shareId = `live${String(count).padStart(12, "0")}`;
+      await ctx.db.insert("shares", { shareId, storageId, expiresAt: startTime.getTime() + 1440 * minute });
+    }
+    await ctx.storage.store(new Blob([exportHtml], { type: "text/html" }));
+  });
+  vi.setSystemTime(startTime.getTime() + 120 * minute);
+
+  await t.mutation(internal.shares.deleteLostFiles, {});
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+  expect(await storedShareCount(t)).toEqual({ rows: 150, files: 150 });
 });
