@@ -101,7 +101,7 @@ The server serves the document unchanged, so shared pages show no banner in v1. 
 
 1. Share server: unit tests with `convex-test` for upload, the size and marker checks, the rate limits, serving and its headers, expiry, and deletion.
 2. CLI: `shareCommand.spec.ts` against a local fake HTTP server. It covers the upload body, the share server order, and each error message.
-3. Manual check on a real deployment, outside `pnpm verify`. Results on the dev deployment on 2026-12-30: the 404 page has the Content Security Policy, `Cache-Control` and `Content-Type` headers unchanged, and Convex replaces any `x-forwarded-for` value from the client with the one address it saw, so the first entry is the client. The other items wait for the production deployment.
+3. Manual check on a real deployment, outside `pnpm verify`. Results on the dev deployment on 2026-12-30: the 404 page has the Content Security Policy, `Cache-Control` and `Content-Type` headers unchanged, and Convex replaces any `x-forwarded-for` value from the client with the one address it saw, so the first entry is the client. The lost-file sweep runs on the dev deployment and keeps the file of a live share. The other items wait for the production deployment.
    - the `Content-Security-Policy` header reaches the browser unchanged;
    - `x-forwarded-for` gives the client IP address;
    - the cron job runs;
